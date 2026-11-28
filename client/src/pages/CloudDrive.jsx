@@ -237,10 +237,10 @@ export default function CloudDrive({ firm, driveFiles = [], onUpdateFile, onDele
             </span>
             <div>
               <h2 className="text-xl font-black text-slate-900 tracking-tight flex items-center gap-2">
-                <span>DATA (5x Google Cloud Drives - 75 GB Storage)</span>
+                <span>DATA Storage Drives</span>
               </h2>
               <p className="text-xs text-slate-500 font-medium">
-                4 Dedicated Active Storage Drives (60 GB) + 1 Dedicated Recycle Bin &amp; Deleted Data Recovery Vault (15 GB)
+                4 Dedicated Active Storage Drives (Drive A, B, C, D) + 1 Recycle Bin Vault (Drive E)
               </p>
             </div>
           </div>
@@ -898,7 +898,7 @@ export default function CloudDrive({ firm, driveFiles = [], onUpdateFile, onDele
             <div className="flex items-center justify-between pb-3 border-b border-slate-200">
               <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
                 <Settings className="w-5 h-5 text-blue-600" />
-                <span>5x Google Cloud Drives Architecture (75 GB Total Capacity)</span>
+                <span>Google Cloud Drives Architecture</span>
               </h3>
               <button 
                 type="button" 

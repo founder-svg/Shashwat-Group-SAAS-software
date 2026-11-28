@@ -67,7 +67,7 @@ export default function Dashboard({
             Command Center Dashboard
           </h2>
           <p className="text-xs text-slate-300 mt-1 max-w-xl">
-            Real-time tracking of warehouse stock inward (Stock In), customer dispatches (Stock Out), fleet logistics, and 5x Google Cloud storage (75 GB).
+            Real-time tracking of warehouse stock inward (Stock In), customer dispatches (Stock Out), fleet logistics, and multi-drive cloud archiving.
           </p>
         </div>
 
@@ -195,10 +195,10 @@ export default function Dashboard({
             </div>
             <div>
               <h4 className="text-base font-bold text-slate-900">
-                5x Google Cloud Drives Architecture (75 GB Total Capacity)
+                Google Cloud Drives Architecture
               </h4>
               <p className="text-xs text-slate-500">
-                4 Dedicated Active Storage Drives (60 GB) + 1 Dedicated Recycle Bin (15 GB)
+                4 Dedicated Active Storage Drives (Drive A, B, C, D) + 1 Dedicated Recycle Bin (Drive E)
               </p>
             </div>
           </div>

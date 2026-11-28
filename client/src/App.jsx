@@ -6,12 +6,14 @@ import {
   Receipt, 
   Boxes, 
   Database, 
-  History 
+  History,
+  Clock
 } from 'lucide-react';
 import Navbar from './components/Navbar';
 import Sidebar from './components/Sidebar';
 import LiquidNavbar from './components/ui/liquid-glass-navbar';
 import Dashboard from './pages/Dashboard';
+import PendingOrders from './pages/PendingOrders';
 import ProductManagement from './pages/ProductManagement';
 import VehicleManagement from './pages/VehicleManagement';
 import Billing from './pages/Billing';
@@ -63,9 +65,9 @@ const ensureFreshFirmLogo = (firm) => {
 
 const MODULE_NAV_ITEMS = [
   { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard className="w-4 h-4 text-amber-400" />, fx: 'glow' },
+  { id: 'pending_orders', label: 'Pending Orders', icon: <Clock className="w-4 h-4 text-amber-300" />, fx: 'drop' },
   { id: 'products', label: 'Products', icon: <Package className="w-4 h-4 text-emerald-400" />, fx: 'pop' },
   { id: 'vehicles', label: 'Vehicles', icon: <Truck className="w-4 h-4 text-blue-400" />, fx: 'plane' },
-  { id: 'billing', label: 'Billing', icon: <Receipt className="w-4 h-4 text-amber-300" />, fx: 'drop' },
   { id: 'inventory', label: 'Inventory', icon: <Boxes className="w-4 h-4 text-emerald-300" />, fx: 'spin' },
   { id: 'data', label: 'DATA', icon: <Database className="w-4 h-4 text-indigo-400" />, fx: 'wave' },
   { id: 'history', label: 'History Vault', icon: <History className="w-4 h-4 text-rose-400" />, fx: 'drop' },
@@ -565,7 +567,15 @@ export default function App() {
                 />
               )}
 
-              {/* Module 2: Product Management with Edit & Delete */}
+              {/* Module 2: Pending Orders (Independent Module with Part 1 Challans, Part 2 Vendor Orders & Overview) */}
+              {activeTab === 'pending_orders' && (
+                <PendingOrders
+                  firm={selectedFirm}
+                  onRefreshHistory={loadAllData}
+                />
+              )}
+
+              {/* Module 3: Product Management with Edit & Delete */}
               {activeTab === 'products' && (
                 <ProductManagement
                   firm={selectedFirm}

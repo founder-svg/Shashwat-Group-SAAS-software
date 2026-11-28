@@ -867,6 +867,215 @@ class ClientMicroPdfGenerator {
     URL.revokeObjectURL(url);
     return { fileName, sizeKB, blob };
   }
+
+  /**
+   * Generates a valid PDF Blob for Part 1: Stock Challan In/Out (< 8 KB)
+   */
+  generateChallanPdfBlob({ challan, firm }) {
+    const streamCommands = [];
+    const darkColor = '0.08 0.12 0.18';
+    const isAshapura = firm?.id === 'shashwat_ashapura_woods' || firm?.name?.toLowerCase().includes('ashapura');
+    const firmName = firm?.name || (isAshapura ? 'SHASHWAT ASHAPURA WOODS' : 'SHASHWAT WOODS');
+    const today = challan.challan_date || new Date().toISOString().split('T')[0];
+    const isIn = challan.movement_type === 'STOCK_INPUT';
+
+    // Top Auspicious line
+    streamCommands.push(`0 0 0 rg`);
+    streamCommands.push(`BT /F2 10 Tf 240 818 Td (|| Shree Ganeshay Namah ||) Tj ET`);
+
+    // Top Title Box
+    streamCommands.push(`${darkColor} rg`);
+    streamCommands.push(`40 760 515 50 re f`);
+    streamCommands.push(`1 1 1 rg`);
+    streamCommands.push(`BT /F2 16 Tf 50 790 Td (${this.escapePdfText(firmName)}) Tj ET`);
+    streamCommands.push(`BT /F1 8 Tf 50 772 Td (PLOT NO-163-164, GANDHIDHAM KUTCH GUJARAT - COMMERCIAL SAAS PORTAL) Tj ET`);
+    streamCommands.push(`BT /F2 9 Tf 360 790 Td (${isIn ? 'DELIVERY CHALLAN - INWARD (INPUT)' : 'DELIVERY CHALLAN - OUTWARD (OUTPUT)'}) Tj ET`);
+    streamCommands.push(`BT /F1 8 Tf 360 772 Td (Challan No: ${this.escapePdfText(challan.challan_number)} | Date: ${today}) Tj ET`);
+
+    // Challan Details Box
+    streamCommands.push(`0.96 0.97 0.98 rg`);
+    streamCommands.push(`40 645 515 105 re f`);
+    streamCommands.push(`0.2 0.2 0.2 RG 1 w`);
+    streamCommands.push(`40 645 515 105 re S`);
+
+    streamCommands.push(`0 0 0 rg`);
+    streamCommands.push(`BT /F2 11 Tf 55 732 Td (PARTY / DISPATCH POINT: ${this.escapePdfText(challan.party_name || 'Warehouse Yard')}) Tj ET`);
+    streamCommands.push(`BT /F1 8.5 Tf 55 715 Td (Phone: ${this.escapePdfText(challan.party_phone || '-')} | Address: ${this.escapePdfText((challan.party_address || '-').slice(0, 50))}) Tj ET`);
+    streamCommands.push(`BT /F2 9.5 Tf 55 695 Td (Vehicle No: ${this.escapePdfText(challan.vehicle_no || 'GJ-12-AZ-4821')} | Driver: ${this.escapePdfText(challan.driver_name || 'Assigned Driver')}) Tj ET`);
+    streamCommands.push(`BT /F1 9 Tf 55 675 Td (Movement Status: ${this.escapePdfText(challan.status || 'VERIFIED')} | Assigned Storage: ${(challan.drive_id || 'Drive A').toUpperCase()}) Tj ET`);
+    streamCommands.push(`BT /F1 8.5 Tf 55 655 Td (Reference Doc: size_pcs_cft_total_cft_21-11-2026.pdf) Tj ET`);
+
+    // Material & Measurements Table
+    streamCommands.push(`0.91 0.93 0.96 rg`);
+    streamCommands.push(`40 615 515 22 re f`);
+    streamCommands.push(`0.2 0.2 0.2 RG 1 w`);
+    streamCommands.push(`40 615 515 22 re S`);
+
+    streamCommands.push(`0 0 0 rg`);
+    streamCommands.push(`BT /F2 8 Tf 45 622 Td (Material / Item) Tj ET`);
+    streamCommands.push(`BT /F2 8 Tf 180 622 Td (Length) Tj ET`);
+    streamCommands.push(`BT /F2 8 Tf 230 622 Td (Width) Tj ET`);
+    streamCommands.push(`BT /F2 8 Tf 280 622 Td (Thick) Tj ET`);
+    streamCommands.push(`BT /F2 8 Tf 330 622 Td (Pieces) Tj ET`);
+    streamCommands.push(`BT /F2 8 Tf 390 622 Td (Sq.Ft) Tj ET`);
+    streamCommands.push(`BT /F2 8 Tf 460 622 Td (CFT Volume) Tj ET`);
+
+    // Material Row
+    streamCommands.push(`1 1 1 rg`);
+    streamCommands.push(`40 540 515 75 re f`);
+    streamCommands.push(`0.8 0.8 0.8 RG 0.5 w`);
+    streamCommands.push(`40 540 515 75 re S`);
+
+    streamCommands.push(`0 0 0 rg`);
+    streamCommands.push(`BT /F2 9.5 Tf 45 595 Td (${this.escapePdfText((challan.item_name || 'Timber Planks').slice(0, 24))}) Tj ET`);
+    streamCommands.push(`BT /F1 8 Tf 45 580 Td (SKU: ${this.escapePdfText(challan.sku || 'N/A')}) Tj ET`);
+    streamCommands.push(`BT /F1 8 Tf 45 565 Td (Specs: ${this.escapePdfText((challan.specifics || 'Architectural Grade').slice(0, 30))}) Tj ET`);
+
+    streamCommands.push(`BT /F1 9 Tf 180 595 Td (${this.escapePdfText(challan.length || '-')} ft) Tj ET`);
+    streamCommands.push(`BT /F1 9 Tf 230 595 Td (${this.escapePdfText(challan.width || '-')} in) Tj ET`);
+    streamCommands.push(`BT /F1 9 Tf 280 595 Td (${this.escapePdfText(challan.thickness || '-')} in) Tj ET`);
+    streamCommands.push(`BT /F2 10 Tf 330 595 Td (${this.escapePdfText(Number(challan.peace || 1).toLocaleString('en-IN'))} Pcs) Tj ET`);
+    streamCommands.push(`BT /F1 9 Tf 390 595 Td (${this.escapePdfText(challan.sqft || '-')} sqft) Tj ET`);
+    streamCommands.push(`BT /F2 10 Tf 460 595 Td (${this.escapePdfText(challan.cft || '-')} CFT) Tj ET`);
+
+    // Remarks & Signature Bar
+    streamCommands.push(`0.96 0.97 0.98 rg`);
+    streamCommands.push(`40 440 515 90 re f`);
+    streamCommands.push(`0.2 0.2 0.2 RG 1 w`);
+    streamCommands.push(`40 440 515 90 re S`);
+
+    streamCommands.push(`0 0 0 rg`);
+    streamCommands.push(`BT /F2 8.5 Tf 55 515 Td (Remarks / Instructions:) Tj ET`);
+    streamCommands.push(`BT /F1 8 Tf 55 500 Td (${this.escapePdfText(challan.description || 'Verified delivery as per timber measurement lot standards.')}) Tj ET`);
+
+    streamCommands.push(`BT /F2 8.5 Tf 55 460 Td (Receiver Signature &amp; Stamp) Tj ET`);
+    streamCommands.push(`BT /F2 8.5 Tf 380 460 Td (For ${this.escapePdfText(firmName)}) Tj ET`);
+
+    // Bottom Bar
+    streamCommands.push(`${darkColor} rg`);
+    streamCommands.push(`0 0 595 18 re f`);
+    streamCommands.push(`1 1 1 rg`);
+    streamCommands.push(`BT /F1 8 Tf 160 6 Td (${this.escapePdfText(firmName)} - Pending Orders Module Part 1) Tj ET`);
+
+    return this.buildPdfBlob(streamCommands.join('\n'));
+  }
+
+  downloadChallanPdf({ challan, firm }) {
+    const { blob, sizeKB } = this.generateChallanPdfBlob({ challan, firm });
+    const fileName = `Challan_${challan.challan_number || 'DOC'}.pdf`;
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    return { fileName, sizeKB, blob };
+  }
+
+  /**
+   * Generates a valid PDF Blob for Part 2: Vendor Pending Orders (< 8 KB)
+   */
+  generateVendorOrderPdfBlob({ order, firm }) {
+    const streamCommands = [];
+    const darkColor = '0.08 0.12 0.18';
+    const isAshapura = firm?.id === 'shashwat_ashapura_woods' || firm?.name?.toLowerCase().includes('ashapura');
+    const firmName = firm?.name || (isAshapura ? 'SHASHWAT ASHAPURA WOODS' : 'SHASHWAT WOODS');
+    const today = order.order_date || new Date().toISOString().split('T')[0];
+
+    // Top Auspicious line
+    streamCommands.push(`0 0 0 rg`);
+    streamCommands.push(`BT /F2 10 Tf 240 818 Td (|| Shree Ganeshay Namah ||) Tj ET`);
+
+    // Top Title Box
+    streamCommands.push(`${darkColor} rg`);
+    streamCommands.push(`40 760 515 50 re f`);
+    streamCommands.push(`1 1 1 rg`);
+    streamCommands.push(`BT /F2 16 Tf 50 790 Td (${this.escapePdfText(firmName)}) Tj ET`);
+    streamCommands.push(`BT /F1 8 Tf 50 772 Td (PLOT NO-163-164, GANDHIDHAM KUTCH GUJARAT - VENDOR PROCUREMENT DESK) Tj ET`);
+    streamCommands.push(`BT /F2 9 Tf 360 790 Td (PURCHASE ORDER (PO)) Tj ET`);
+    streamCommands.push(`BT /F1 8 Tf 360 772 Td (PO No: ${this.escapePdfText(order.po_number)} | Date: ${today}) Tj ET`);
+
+    // Vendor Details Card
+    streamCommands.push(`0.96 0.97 0.98 rg`);
+    streamCommands.push(`40 645 515 105 re f`);
+    streamCommands.push(`0.2 0.2 0.2 RG 1 w`);
+    streamCommands.push(`40 645 515 105 re S`);
+
+    streamCommands.push(`0 0 0 rg`);
+    streamCommands.push(`BT /F2 11 Tf 55 732 Td (VENDOR / SUPPLIER: ${this.escapePdfText(order.vendor_name)}) Tj ET`);
+    streamCommands.push(`BT /F1 8.5 Tf 55 715 Td (Contact: ${this.escapePdfText(order.contact_person || '-')} | Phone: ${this.escapePdfText(order.vendor_phone || '-')} | GSTIN: ${this.escapePdfText(order.vendor_gstin || '-')}) Tj ET`);
+    streamCommands.push(`BT /F1 8.5 Tf 55 695 Td (Address: ${this.escapePdfText((order.vendor_address || '-').slice(0, 65))}) Tj ET`);
+    streamCommands.push(`BT /F2 9.5 Tf 55 675 Td (Expected Delivery: ${this.escapePdfText(order.expected_delivery_date || '-')} | Priority: ${this.escapePdfText(order.priority || 'NORMAL')} | Status: ${this.escapePdfText(order.status || 'PENDING')}) Tj ET`);
+    streamCommands.push(`BT /F1 8.5 Tf 55 655 Td (Assigned Drive: ${(order.drive_id || 'Drive A').toUpperCase()}) Tj ET`);
+
+    // Material Details Table Header
+    streamCommands.push(`0.91 0.93 0.96 rg`);
+    streamCommands.push(`40 615 515 22 re f`);
+    streamCommands.push(`0.2 0.2 0.2 RG 1 w`);
+    streamCommands.push(`40 615 515 22 re S`);
+
+    streamCommands.push(`0 0 0 rg`);
+    streamCommands.push(`BT /F2 8 Tf 45 622 Td (Item Description) Tj ET`);
+    streamCommands.push(`BT /F2 8 Tf 180 622 Td (Dimensions) Tj ET`);
+    streamCommands.push(`BT /F2 8 Tf 270 622 Td (Quantity) Tj ET`);
+    streamCommands.push(`BT /F2 8 Tf 330 622 Td (Volume (CFT)) Tj ET`);
+    streamCommands.push(`BT /F2 8 Tf 410 622 Td (Rate (INR)) Tj ET`);
+    streamCommands.push(`BT /F2 8 Tf 480 622 Td (Total Amount) Tj ET`);
+
+    // Material Row
+    streamCommands.push(`1 1 1 rg`);
+    streamCommands.push(`40 535 515 80 re f`);
+    streamCommands.push(`0.8 0.8 0.8 RG 0.5 w`);
+    streamCommands.push(`40 535 515 80 re S`);
+
+    streamCommands.push(`0 0 0 rg`);
+    streamCommands.push(`BT /F2 9.5 Tf 45 595 Td (${this.escapePdfText((order.item_name || 'Timber Item').slice(0, 24))}) Tj ET`);
+    streamCommands.push(`BT /F1 8 Tf 45 580 Td (SKU: ${this.escapePdfText(order.sku || 'N/A')}) Tj ET`);
+    streamCommands.push(`BT /F1 8 Tf 45 565 Td (Specs: ${this.escapePdfText((order.specifics || '-').slice(0, 25))}) Tj ET`);
+
+    streamCommands.push(`BT /F1 8.5 Tf 180 595 Td (${this.escapePdfText(order.length || '-')}ft x ${this.escapePdfText(order.width || '-')}in x ${this.escapePdfText(order.thickness || '-')}in) Tj ET`);
+    streamCommands.push(`BT /F2 9.5 Tf 270 595 Td (${this.escapePdfText(Number(order.peace || 1).toLocaleString('en-IN'))} Pcs) Tj ET`);
+    streamCommands.push(`BT /F1 9 Tf 330 595 Td (${this.escapePdfText(order.cft || '-')} CFT) Tj ET`);
+    streamCommands.push(`BT /F1 9 Tf 410 595 Td (Rs. ${Number(order.rate || 0).toFixed(2)}) Tj ET`);
+    streamCommands.push(`BT /F2 10 Tf 480 595 Td (Rs. ${Number(order.total_amount || 0).toLocaleString('en-IN')}) Tj ET`);
+
+    // Financials & Advance Box
+    streamCommands.push(`0.96 0.97 0.98 rg`);
+    streamCommands.push(`40 440 515 85 re f`);
+    streamCommands.push(`0.2 0.2 0.2 RG 1 w`);
+    streamCommands.push(`40 440 515 85 re S`);
+
+    streamCommands.push(`0 0 0 rg`);
+    streamCommands.push(`BT /F2 9.5 Tf 55 505 Td (Total Order Value: Rs. ${Number(order.total_amount || 0).toLocaleString('en-IN')}) Tj ET`);
+    streamCommands.push(`BT /F1 9 Tf 55 485 Td (Advance Paid: Rs. ${Number(order.advance_paid || 0).toLocaleString('en-IN')}) Tj ET`);
+    streamCommands.push(`BT /F2 10.5 Tf 55 465 Td (BALANCE DUE ON DELIVERY: Rs. ${Number(order.balance_due || 0).toLocaleString('en-IN')}) Tj ET`);
+
+    streamCommands.push(`BT /F2 8.5 Tf 380 455 Td (Authorized Signatory) Tj ET`);
+
+    // Bottom Bar
+    streamCommands.push(`${darkColor} rg`);
+    streamCommands.push(`0 0 595 18 re f`);
+    streamCommands.push(`1 1 1 rg`);
+    streamCommands.push(`BT /F1 8 Tf 160 6 Td (${this.escapePdfText(firmName)} - Pending Orders Module Part 2) Tj ET`);
+
+    return this.buildPdfBlob(streamCommands.join('\n'));
+  }
+
+  downloadVendorOrderPdf({ order, firm }) {
+    const { blob, sizeKB } = this.generateVendorOrderPdfBlob({ order, firm });
+    const fileName = `Vendor_Order_${order.po_number || 'PO'}.pdf`;
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    return { fileName, sizeKB, blob };
+  }
 }
 
 export const clientMicroPdf = new ClientMicroPdfGenerator();

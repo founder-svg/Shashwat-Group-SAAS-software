@@ -8,19 +8,21 @@ import {
   History,
   Building2,
   ExternalLink,
-  Sparkles
+  Sparkles,
+  Clock
 } from 'lucide-react';
 import { SHASHWAT_WOODS_LOGO, SHASHWAT_ASHAPURA_WOODS_LOGO } from '../constants/firmLogos';
 
 export default function Sidebar({ activeTab, setActiveTab, firm }) {
-  // Modules per client specification: Invoice & Billing removed completely.
+  // Modules per client specification: Invoice & Billing replaced with Pending Orders.
   const modules = [
     { id: 'dashboard', number: '1', label: 'Dashboard', icon: LayoutDashboard },
-    { id: 'products', number: '2', label: 'Product Management', icon: Package },
-    { id: 'vehicles', number: '3', label: 'Vehicle Management', icon: Truck },
-    { id: 'inventory', number: '4', label: 'Inventory Management', icon: Boxes },
-    { id: 'data', number: '5', label: 'DATA', icon: Database },
-    { id: 'history', number: '6', label: 'History', icon: History },
+    { id: 'pending_orders', number: '2', label: 'Pending Orders', icon: Clock },
+    { id: 'products', number: '3', label: 'Product Management', icon: Package },
+    { id: 'vehicles', number: '4', label: 'Vehicle Management', icon: Truck },
+    { id: 'inventory', number: '5', label: 'Inventory Management', icon: Boxes },
+    { id: 'data', number: '6', label: 'DATA', icon: Database },
+    { id: 'history', number: '7', label: 'History', icon: History },
   ];
 
   return (

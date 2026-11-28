@@ -23,6 +23,8 @@ import StockSheetModal from '../components/StockSheetModal';
 import WhatsAppModal from '../components/WhatsAppModal';
 import LiquidNavbar from '../components/ui/liquid-glass-navbar';
 import { driveService } from '../services/driveService';
+import DriveSelector from '../components/DriveSelector';
+import ProductPreviewModal from '../components/ProductPreviewModal';
 
 export default function Inventory({ 
   firm,
@@ -42,6 +44,7 @@ export default function Inventory({
   const [stockSheetItem, setStockSheetItem] = useState(null);
   const [isStockSheetOpen, setIsStockSheetOpen] = useState(false);
   const [whatsAppTarget, setWhatsAppTarget] = useState(null);
+  const [previewProductItem, setPreviewProductItem] = useState(null);
   
   // Edit Item State
   const [editingItem, setEditingItem] = useState(null);
@@ -54,17 +57,30 @@ export default function Inventory({
   const [editSelling, setEditSelling] = useState('');
   const [editStock, setEditStock] = useState('0');
   const [editMinReorder, setEditMinReorder] = useState('10');
+  const [editLength, setEditLength] = useState('');
+  const [editWidth, setEditWidth] = useState('');
+  const [editThickness, setEditThickness] = useState('');
+  const [editPeace, setEditPeace] = useState('1');
+  const [editSqft, setEditSqft] = useState('');
+  const [editSpecifics, setEditSpecifics] = useState('');
+  const [editItemDriveId, setEditItemDriveId] = useState('drive_a');
 
   // New Item State
   const [sku, setSku] = useState('');
   const [name, setName] = useState('');
   const [category, setCategory] = useState('Raw Materials');
   const [itemType, setItemType] = useState('raw_material');
-  const [unit, setUnit] = useState('pcs');
+  const [unit, setUnit] = useState('Peace');
   const [costPrice, setCostPrice] = useState('');
   const [sellingPrice, setSellingPrice] = useState('');
   const [initialStock, setInitialStock] = useState('0');
   const [minReorderLevel, setMinReorderLevel] = useState('10');
+  const [length, setLength] = useState('');
+  const [width, setWidth] = useState('');
+  const [thickness, setThickness] = useState('');
+  const [peace, setPeace] = useState('1');
+  const [sqft, setSqft] = useState('');
+  const [specifics, setSpecifics] = useState('');
   const [itemDriveId, setItemDriveId] = useState(() => driveService.getDefaultTargetDrive());
 
   const openEditModal = (item) => {
@@ -78,6 +94,13 @@ export default function Inventory({
     setEditSelling(item.selling_price !== undefined ? item.selling_price.toString() : '0');
     setEditStock(item.current_stock !== undefined ? item.current_stock.toString() : '0');
     setEditMinReorder(item.min_reorder_level !== undefined ? item.min_reorder_level.toString() : '10');
+    setEditLength(item.length !== undefined ? item.length.toString() : '');
+    setEditWidth(item.width !== undefined ? item.width.toString() : '');
+    setEditThickness(item.thickness !== undefined ? item.thickness.toString() : '');
+    setEditPeace(item.peace !== undefined ? item.peace.toString() : (item.pieces ? item.pieces.toString() : '1'));
+    setEditSqft(item.sqft !== undefined ? item.sqft.toString() : (item.sq_ft ? item.sq_ft.toString() : ''));
+    setEditSpecifics(item.specifics || item.specs || '');
+    setEditItemDriveId(item.drive_id || 'drive_a');
   };
 
   const categories = ['ALL', ...new Set(inventory.filter(i => isAshapura || !isPlywoodItem(i)).map(i => i.category || 'General Timber'))];
@@ -120,12 +143,25 @@ export default function Inventory({
       return;
     }
 
+    const pCount = parseFloat(peace) || 1;
+    const lVal = parseFloat(length) || 0;
+    const wVal = parseFloat(width) || 0;
+    const tVal = parseFloat(thickness) || 0;
+    const computedSq = parseFloat(sqft) || (lVal && wVal ? (lVal * (wVal / 12) * pCount) : 0);
+
     onAddItem({
       sku,
       name,
       category,
       item_type: itemType,
-      unit,
+      unit: unit || 'Peace',
+      length: lVal,
+      width: wVal,
+      thickness: tVal,
+      peace: pCount,
+      pieces: pCount,
+      sqft: Number(computedSq).toFixed(2),
+      specifics: specifics.trim(),
       cost_price: parseFloat(costPrice) || 0,
       selling_price: parseFloat(sellingPrice) || 0,
       current_stock: parseFloat(initialStock) || 0,
@@ -140,6 +176,12 @@ export default function Inventory({
     setCostPrice('');
     setSellingPrice('');
     setInitialStock('0');
+    setLength('');
+    setWidth('');
+    setThickness('');
+    setPeace('1');
+    setSqft('');
+    setSpecifics('');
   };
 
   const handleEditSubmit = (e) => {
@@ -151,16 +193,30 @@ export default function Inventory({
       return;
     }
 
+    const editPCount = parseFloat(editPeace) || 1;
+    const editLVal = parseFloat(editLength) || 0;
+    const editWVal = parseFloat(editWidth) || 0;
+    const editTVal = parseFloat(editThickness) || 0;
+    const editComputedSq = parseFloat(editSqft) || (editLVal && editWVal ? (editLVal * (editWVal / 12) * editPCount) : 0);
+
     onUpdateItem(editingItem.id, {
       sku: editSku,
       name: editName,
       category: editCategory,
       item_type: editItemType,
       unit: editUnit,
+      length: editLVal,
+      width: editWVal,
+      thickness: editTVal,
+      peace: editPCount,
+      pieces: editPCount,
+      sqft: Number(editComputedSq).toFixed(2),
+      specifics: editSpecifics.trim(),
       cost_price: parseFloat(editCost) || 0,
       selling_price: parseFloat(editSelling) || 0,
       current_stock: parseFloat(editStock) || 0,
-      min_reorder_level: parseFloat(editMinReorder) || 10
+      min_reorder_level: parseFloat(editMinReorder) || 10,
+      drive_id: editItemDriveId || 'drive_a'
     });
 
     setEditingItem(null);
@@ -307,9 +363,14 @@ export default function Inventory({
                           <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-slate-100 text-slate-700 border border-slate-200 font-mono">
                             💾 {(item.drive_id || 'drive_a').replace('_', ' ').toUpperCase()}
                           </span>
+                          {(item.length || item.width || item.sqft) && (
+                            <span className="text-[9px] font-mono font-semibold text-blue-700 bg-blue-50 px-1.5 py-0.2 rounded border border-blue-200">
+                              📏 {item.length ? `${item.length}ft` : ''} {item.width ? `× ${item.width}"` : ''} {item.peace ? `• ${item.peace} Peace` : ''} {item.sqft ? `• ${item.sqft} sqft` : ''}
+                            </span>
+                          )}
                         </div>
                         <span className="block text-[10px] text-slate-400 font-normal">
-                          Type: {item.item_type?.replace('_', ' ')}
+                          Type: {item.item_type?.replace('_', ' ')} {item.specifics ? `• ${item.specifics}` : ''}
                         </span>
                       </td>
 
@@ -368,14 +429,11 @@ export default function Inventory({
                       {/* Actions: Preview, PDF, Print, WhatsApp, Edit, Delete */}
                       <td className="py-3 px-3 text-center whitespace-nowrap">
                         <div className="flex items-center justify-center gap-1">
-                          {/* 1. Preview Sheet */}
+                          {/* 1. Preview Full Product Specs (Eye Button) */}
                           <button
-                            onClick={() => {
-                              setStockSheetItem(item);
-                              setIsStockSheetOpen(true);
-                            }}
+                            onClick={() => setPreviewProductItem(item)}
                             className="p-1.5 bg-blue-50 text-blue-700 hover:bg-blue-100 rounded-lg transition border border-blue-200 shadow-2xs cursor-pointer"
-                            title="Preview Stock Sheet"
+                            title="Preview Product Specifications (Length, Width, Peace, Sq.Ft, Specifics, Drive)"
                           >
                             <Eye className="w-3.5 h-3.5" />
                           </button>
@@ -606,6 +664,91 @@ export default function Inventory({
                 </div>
               </div>
 
+              {/* Dimensions, Peace & Sq.Ft */}
+              <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
+                <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wider block">Dimensions &amp; Peace Specs</span>
+                <div className="grid grid-cols-3 gap-2">
+                  <div>
+                    <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">Length (ft)</label>
+                    <input
+                      type="number"
+                      step="any"
+                      placeholder="e.g. 8"
+                      value={editLength}
+                      onChange={(e) => setEditLength(e.target.value)}
+                      className="w-full text-xs px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-mono font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">Width (in/ft)</label>
+                    <input
+                      type="number"
+                      step="any"
+                      placeholder="e.g. 4"
+                      value={editWidth}
+                      onChange={(e) => setEditWidth(e.target.value)}
+                      className="w-full text-xs px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-mono font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">Thickness (in/mm)</label>
+                    <input
+                      type="number"
+                      step="any"
+                      placeholder="e.g. 18"
+                      value={editThickness}
+                      onChange={(e) => setEditThickness(e.target.value)}
+                      className="w-full text-xs px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-mono font-bold"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 pt-1">
+                  <div>
+                    <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">Peace (Quantity Count)</label>
+                    <input
+                      type="number"
+                      step="1"
+                      min="1"
+                      placeholder="1"
+                      value={editPeace}
+                      onChange={(e) => setEditPeace(e.target.value)}
+                      className="w-full text-xs px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-mono font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">Area (Sq.Ft)</label>
+                    <input
+                      type="number"
+                      step="any"
+                      placeholder="32"
+                      value={editSqft}
+                      onChange={(e) => setEditSqft(e.target.value)}
+                      className="w-full text-xs px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-mono font-bold text-blue-700"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">Specifics / Technical Attributes</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Grade A, Kiln Seasoned, Gurjan Core, Calibrated"
+                    value={editSpecifics}
+                    onChange={(e) => setEditSpecifics(e.target.value)}
+                    className="w-full text-xs px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-medium"
+                  />
+                </div>
+              </div>
+
+              {/* 1-Click Drive Selection */}
+              <DriveSelector
+                value={editItemDriveId}
+                onChange={setEditItemDriveId}
+                label="Assigned Cloud Storage Drive"
+                helpText="Change the drive where this item stock record and vouchers are synced."
+              />
+
               <div className="flex justify-end space-x-2 pt-3 border-t border-slate-200">
                 <button
                   type="button"
@@ -769,25 +912,90 @@ export default function Inventory({
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1 flex items-center gap-1.5">
-                  <HardDrive className="w-3.5 h-3.5 text-blue-600" />
-                  <span>Cloud Storage Target Drive</span>
-                </label>
-                <select
-                  value={itemDriveId}
-                  onChange={(e) => setItemDriveId(e.target.value)}
-                  className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg bg-white font-semibold text-slate-800 focus:ring-2 focus:ring-blue-500/20"
-                >
-                  <option value="drive_a">Drive A (Primary Active Storage - 15 GB)</option>
-                  <option value="drive_b">Drive B (Secondary Cloud Storage - 15 GB)</option>
-                  <option value="drive_c">Drive C (Extended Archive Storage - 15 GB)</option>
-                  <option value="drive_d">Drive D (Cold Backup Storage - 15 GB)</option>
-                </select>
-                <p className="text-[10px] text-slate-500 mt-1">
-                  Item stock record and movement vouchers will be stored in this drive.
-                </p>
+              {/* Dimensions & Peace Input Section */}
+              <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
+                <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wider block">Dimensions &amp; Peace Specs</span>
+                <div className="grid grid-cols-3 gap-2">
+                  <div>
+                    <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">Length (ft)</label>
+                    <input
+                      type="number"
+                      step="any"
+                      placeholder="e.g. 8"
+                      value={length}
+                      onChange={(e) => setLength(e.target.value)}
+                      className="w-full text-xs px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-mono font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">Width (in/ft)</label>
+                    <input
+                      type="number"
+                      step="any"
+                      placeholder="e.g. 4"
+                      value={width}
+                      onChange={(e) => setWidth(e.target.value)}
+                      className="w-full text-xs px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-mono font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">Thickness (in/mm)</label>
+                    <input
+                      type="number"
+                      step="any"
+                      placeholder="e.g. 18"
+                      value={thickness}
+                      onChange={(e) => setThickness(e.target.value)}
+                      className="w-full text-xs px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-mono font-bold"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 pt-1">
+                  <div>
+                    <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">Peace (Quantity Count)</label>
+                    <input
+                      type="number"
+                      step="1"
+                      min="1"
+                      placeholder="1"
+                      value={peace}
+                      onChange={(e) => setPeace(e.target.value)}
+                      className="w-full text-xs px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-mono font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">Area (Sq.Ft)</label>
+                    <input
+                      type="number"
+                      step="any"
+                      placeholder="32"
+                      value={sqft}
+                      onChange={(e) => setSqft(e.target.value)}
+                      className="w-full text-xs px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-mono font-bold text-blue-700"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">Specifics / Technical Attributes</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Grade A, Kiln Seasoned, Gurjan Core, Calibrated"
+                    value={specifics}
+                    onChange={(e) => setSpecifics(e.target.value)}
+                    className="w-full text-xs px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-medium"
+                  />
+                </div>
               </div>
+
+              {/* 1-Click Drive Selection */}
+              <DriveSelector
+                value={itemDriveId}
+                onChange={setItemDriveId}
+                label="Choose Storage Drive for Item"
+                helpText="Item master specs, stock ledger, and vouchers will be saved to this 15GB drive."
+              />
 
               <div className="flex justify-end space-x-2 pt-3 border-t border-slate-200">
                 <button
@@ -807,6 +1015,24 @@ export default function Inventory({
             </form>
           </div>
         </div>
+      )}
+
+      {/* Eye Button Preview Modal for Full Product Details */}
+      {previewProductItem && (
+        <ProductPreviewModal
+          isOpen={Boolean(previewProductItem)}
+          onClose={() => setPreviewProductItem(null)}
+          product={previewProductItem}
+          firm={firm}
+          onEdit={(it) => {
+            setPreviewProductItem(null);
+            openEditModal(it);
+          }}
+          onOpenWhatsApp={(it) => {
+            setPreviewProductItem(null);
+            setWhatsAppTarget({ type: 'inventory', data: { item: it, transactions } });
+          }}
+        />
       )}
     </div>
   );

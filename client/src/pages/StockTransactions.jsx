@@ -26,6 +26,7 @@ import { clientMicroPdf } from '../utils/microPdfGenerator';
 import WhatsAppModal from '../components/WhatsAppModal';
 import GlassFolder from '../components/ui/glass-folder-cards';
 import LiquidNavbar from '../components/ui/liquid-glass-navbar';
+import ProductPreviewModal from '../components/ProductPreviewModal';
 
 export default function StockTransactions({ 
   firm, 
@@ -42,6 +43,7 @@ export default function StockTransactions({
   const [searchTerm, setSearchTerm] = useState('');
   const [dateFilter, setDateFilter] = useState('ALL'); // 'ALL' | 'TODAY' | 'YESTERDAY' | 'CUSTOM' | 'WEEK' | 'MONTH'
   const [selectedDriveFilter, setSelectedDriveFilter] = useState('ALL'); // 'ALL' | 'drive_a' | 'drive_b' | 'drive_c' | 'drive_d'
+  const [historyPreviewProduct, setHistoryPreviewProduct] = useState(null);
   const [selectedCustomDate, setSelectedCustomDate] = useState(() => {
     const today = new Date();
     const y = today.getFullYear();
@@ -392,7 +394,7 @@ export default function StockTransactions({
         id: `u-prod-${item.id || item.sku}`,
         type: 'PRODUCT_LOG',
         title: `Product Catalog Entry: ${item.name}`,
-        subTitle: `SKU: ${item.sku || 'N/A'} • Category: ${item.category} • Current Stock: ${item.current_stock || 0} ${item.unit || 'pcs'}`,
+        subTitle: `SKU: ${item.sku || 'N/A'} • Category: ${item.category} • ${item.length ? `Length: ${item.length}ft · Width: ${item.width}" · Peace: ${item.peace || 1} · Sq.Ft: ${item.sqft || 0}` : `Stock: ${item.current_stock || 0} ${item.unit || 'pcs'}`}${item.specifics ? ` · ${item.specifics}` : ''}`,
         date: item.created_at || 'Recent',
         badge: 'PRODUCT ENTRY',
         badgeColor: 'bg-indigo-100 text-indigo-900 border-indigo-300',
@@ -1104,7 +1106,17 @@ export default function StockTransactions({
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
-                    {item.type === 'INVOICE_BILL' ? (
+                    {item.type === 'PRODUCT_LOG' ? (
+                      <button
+                        type="button"
+                        onClick={() => setHistoryPreviewProduct(item.raw)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 transition cursor-pointer"
+                        title="Preview Full Product Specifications & Drive Details"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        <span>Preview Product</span>
+                      </button>
+                    ) : item.type === 'INVOICE_BILL' ? (
                       <>
                         <span className="text-xs font-black text-slate-900 mr-2">
                           ₹{item.amount.toFixed(2)}
@@ -1133,6 +1145,18 @@ export default function StockTransactions({
                       </>
                     ) : (
                       <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const foundItem = inventory.find(i => i.name === item.raw?.item_name || i.id === item.raw?.item_id || i.sku === item.raw?.sku);
+                            setHistoryPreviewProduct(foundItem || item.raw);
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 transition cursor-pointer"
+                          title="Preview Item Details (Length, Width, Peace, Sq.Ft, Drive)"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>Preview</span>
+                        </button>
                         <button
                           type="button"
                           onClick={() => {
@@ -1236,6 +1260,17 @@ export default function StockTransactions({
                           <button
                             type="button"
                             onClick={() => {
+                              const foundItem = inventory.find(i => i.name === t.item_name || i.id === t.item_id || i.sku === t.sku);
+                              setHistoryPreviewProduct(foundItem || t);
+                            }}
+                            className="p-1.5 bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 rounded-lg text-xs font-bold transition cursor-pointer"
+                            title="Preview Material Specifications & Drive"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
                               setWhatsAppModalData(t);
                               setWhatsAppModalType('transaction');
                             }}
@@ -1334,6 +1369,17 @@ export default function StockTransactions({
                       </td>
                       <td className="py-3 px-4 text-center whitespace-nowrap">
                         <div className="flex items-center justify-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const foundItem = inventory.find(i => i.name === t.item_name || i.id === t.item_id || i.sku === t.sku);
+                              setHistoryPreviewProduct(foundItem || t);
+                            }}
+                            className="p-1.5 bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 rounded-lg text-xs font-bold transition cursor-pointer"
+                            title="Preview Material Specifications & Drive"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                          </button>
                           <button
                             type="button"
                             onClick={() => {
@@ -1474,6 +1520,16 @@ export default function StockTransactions({
           type={whatsAppModalType}
           data={whatsAppModalData}
           invoice={whatsAppModalType === 'invoice' ? whatsAppModalData : null}
+          firm={firm}
+        />
+      )}
+
+      {/* Eye Button Preview Modal for Full Product Details in History */}
+      {historyPreviewProduct && (
+        <ProductPreviewModal
+          isOpen={Boolean(historyPreviewProduct)}
+          onClose={() => setHistoryPreviewProduct(null)}
+          product={historyPreviewProduct}
           firm={firm}
         />
       )}

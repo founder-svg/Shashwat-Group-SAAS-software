@@ -18,6 +18,7 @@ import {
 import { moduleWhatsApp } from '../utils/moduleWhatsAppSharer';
 import WhatsAppModal from '../components/WhatsAppModal';
 import { driveService } from '../services/driveService';
+import DriveSelector from '../components/DriveSelector';
 
 export default function VehicleManagement({ 
   firm,
@@ -50,6 +51,7 @@ export default function VehicleManagement({
   const [editCapacity, setEditCapacity] = useState('');
   const [editStatus, setEditStatus] = useState('available');
   const [editDestination, setEditDestination] = useState('');
+  const [editVehicleDriveId, setEditVehicleDriveId] = useState('drive_a');
   const [editNotes, setEditNotes] = useState('');
 
   const openEditModal = (v) => {
@@ -61,6 +63,7 @@ export default function VehicleManagement({
     setEditCapacity(v.capacity_kg !== undefined ? v.capacity_kg.toString() : '2000');
     setEditStatus(v.status || 'available');
     setEditDestination(v.current_destination || 'Warehouse Base');
+    setEditVehicleDriveId(v.drive_id || 'drive_a');
     setEditNotes(v.notes || '');
   };
 
@@ -123,6 +126,7 @@ export default function VehicleManagement({
         capacity_kg: parseFloat(editCapacity) || 1000,
         status: editStatus,
         current_destination: editDestination.trim() || 'Warehouse Base',
+        drive_id: editVehicleDriveId || 'drive_a',
         notes: editNotes.trim()
       });
     }
@@ -452,25 +456,13 @@ export default function VehicleManagement({
                 />
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1 flex items-center gap-1.5">
-                  <HardDrive className="w-3.5 h-3.5 text-blue-600" />
-                  <span>Cloud Storage Target Drive</span>
-                </label>
-                <select
-                  value={vehicleDriveId}
-                  onChange={(e) => setVehicleDriveId(e.target.value)}
-                  className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg bg-white font-semibold text-slate-800 focus:ring-2 focus:ring-blue-500/20"
-                >
-                  <option value="drive_a">Drive A (Primary Active Storage - 15 GB)</option>
-                  <option value="drive_b">Drive B (Secondary Cloud Storage - 15 GB)</option>
-                  <option value="drive_c">Drive C (Extended Archive Storage - 15 GB)</option>
-                  <option value="drive_d">Drive D (Cold Backup Storage - 15 GB)</option>
-                </select>
-                <p className="text-[10px] text-slate-500 mt-1">
-                  Registration document and trip manifests will be stored in this drive.
-                </p>
-              </div>
+              {/* Interactive 1-Click Drive Selection */}
+              <DriveSelector
+                value={vehicleDriveId}
+                onChange={setVehicleDriveId}
+                label="Choose Target Drive to Save Vehicle"
+                helpText="Trip logs, insurance, vehicle manifest, and driver KYC will be saved to this 15GB drive."
+              />
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Vehicle Notes / Route Info</label>
@@ -614,6 +606,14 @@ export default function VehicleManagement({
                   className="w-full text-xs p-2.5 border border-slate-300 rounded-lg"
                 ></textarea>
               </div>
+
+              {/* Interactive 1-Click Drive Selection for Edit */}
+              <DriveSelector
+                value={editVehicleDriveId}
+                onChange={setEditVehicleDriveId}
+                label="Assigned Cloud Storage Drive"
+                helpText="Vehicle document vault and active trips will be synced to this 15GB drive."
+              />
 
               <div className="flex justify-end space-x-2 pt-3 border-t border-slate-200">
                 <button

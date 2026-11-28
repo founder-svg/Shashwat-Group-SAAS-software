@@ -19,7 +19,8 @@ import {
   FileSpreadsheet,
   Grid3X3,
   Sparkles,
-  HardDrive
+  HardDrive,
+  Eye
 } from 'lucide-react';
 import { 
   calculateCft, 
@@ -33,6 +34,8 @@ import { moduleWhatsApp } from '../utils/moduleWhatsAppSharer';
 import WhatsAppModal from '../components/WhatsAppModal';
 import LiquidNavbar from '../components/ui/liquid-glass-navbar';
 import { driveService } from '../services/driveService';
+import DriveSelector from '../components/DriveSelector';
+import ProductPreviewModal from '../components/ProductPreviewModal';
 
 export default function ProductManagement({ firm, inventory = [], onAddItem, onUpdateItem, onDeleteItem }) {
   // Determine if active firm is Shashwat Ashapura Woods (deals in Woods + Plywoods) or Shashwat Woods (strictly Woods)
@@ -44,24 +47,26 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
   const [whatsAppProduct, setWhatsAppProduct] = useState(null);
+  const [previewProduct, setPreviewProduct] = useState(null);
 
   // --------------------------------------------------------------------------
   // ADD FORM STATE
   // --------------------------------------------------------------------------
-  // In Shashwat Woods: productNature is always 'wood'
-  // In Shashwat Ashapura Woods: user can choose between 'plywood' and 'wood'
   const [productNature, setProductNature] = useState(isAshapura ? 'plywood' : 'wood');
   const [sku, setSku] = useState('');
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+  const [specifics, setSpecifics] = useState('');
   const [category, setCategory] = useState(isAshapura ? 'Marine Plywood (BWP - 710)' : 'Teak Wood');
   const [itemType, setItemType] = useState('finished_good');
-  const [unit, setUnit] = useState(isAshapura ? 'Sheet' : 'CFT');
+  const [unit, setUnit] = useState(isAshapura ? 'Sheet' : 'Peace');
 
-  // Wood dimensions (Length in ft, Width in inches, Thickness in inches)
+  // Wood & Dimension inputs
   const [length, setLength] = useState('');
   const [width, setWidth] = useState('');
   const [thickness, setThickness] = useState('');
+  const [peace, setPeace] = useState('1'); // Peace / Pieces count
+  const [sqft, setSqft] = useState(''); // Calculated / Custom Sq.Ft
   const [cft, setCft] = useState('');
   const [isManualCft, setIsManualCft] = useState(false);
 
@@ -86,13 +91,16 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
   const [editSku, setEditSku] = useState('');
   const [editName, setEditName] = useState('');
   const [editDescription, setEditDescription] = useState('');
+  const [editSpecifics, setEditSpecifics] = useState('');
   const [editCategory, setEditCategory] = useState('');
   const [editItemType, setEditItemType] = useState('finished_good');
-  const [editUnit, setEditUnit] = useState('CFT');
+  const [editUnit, setEditUnit] = useState('Peace');
 
   const [editLength, setEditLength] = useState('');
   const [editWidth, setEditWidth] = useState('');
   const [editThickness, setEditThickness] = useState('');
+  const [editPeace, setEditPeace] = useState('1');
+  const [editSqft, setEditSqft] = useState('');
   const [editCft, setEditCft] = useState('');
 
   const [editPlyLength, setEditPlyLength] = useState('8');
@@ -105,13 +113,14 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
   const [editCostPrice, setEditCostPrice] = useState('');
   const [editSellingPrice, setEditSellingPrice] = useState('');
   const [editMinReorderLevel, setEditMinReorderLevel] = useState('10');
+  const [editProductDriveId, setEditProductDriveId] = useState('drive_a');
 
   // Keep default product nature synced with firm selection
   useEffect(() => {
     if (!isAshapura) {
       setProductNature('wood');
       setCategory('Teak Wood');
-      setUnit('CFT');
+      setUnit('Peace');
     } else {
       setProductNature('plywood');
       setCategory('Marine Plywood (BWP - 710)');
@@ -127,9 +136,12 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
       setEditSku(editingItem.sku || '');
       setEditName(editingItem.name || '');
       setEditDescription(editingItem.description || '');
+      setEditSpecifics(editingItem.specifics || editingItem.specs || '');
       setEditCategory(editingItem.category || (isPly ? 'Marine Plywood (BWP - 710)' : 'Teak Wood'));
       setEditItemType(editingItem.item_type || 'finished_good');
-      setEditUnit(editingItem.unit || (isPly ? 'Sheet' : 'CFT'));
+      setEditUnit(editingItem.unit || (isPly ? 'Sheet' : 'Peace'));
+      setEditProductDriveId(editingItem.drive_id || 'drive_a');
+      setEditPeace(editingItem.peace !== undefined ? editingItem.peace.toString() : (editingItem.pieces ? editingItem.pieces.toString() : '1'));
 
       if (isPly) {
         setEditPlyLength(editingItem.length !== undefined ? editingItem.length.toString() : '8');
@@ -137,11 +149,13 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
         setEditPlyThickness(editingItem.thickness !== undefined ? editingItem.thickness.toString() : '18');
         const sqft = calculatePlywoodSqFt(editingItem.length || 8, editingItem.width || 4);
         setEditPlySqFt(sqft.toString());
+        setEditSqft(editingItem.sqft !== undefined ? editingItem.sqft.toString() : sqft.toString());
       } else {
         setEditLength(editingItem.length !== undefined ? editingItem.length.toString() : '');
         setEditWidth(editingItem.width !== undefined ? editingItem.width.toString() : '');
         setEditThickness(editingItem.thickness !== undefined ? editingItem.thickness.toString() : '');
         setEditCft(editingItem.cft !== undefined ? editingItem.cft.toString() : '');
+        setEditSqft(editingItem.sqft !== undefined ? editingItem.sqft.toString() : '');
       }
 
       setEditCostPrice(editingItem.cost_price !== undefined ? editingItem.cost_price.toString() : '');
@@ -151,50 +165,71 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
   }, [editingItem]);
 
   // --------------------------------------------------------------------------
-  // DYNAMIC CALCULATIONS: WOOD CFT
+  // DYNAMIC CALCULATIONS: WOOD CFT & SQ.FT
   // --------------------------------------------------------------------------
   useEffect(() => {
-    if (productNature === 'wood' && !isManualCft) {
+    if (productNature === 'wood') {
+      const pCount = parseFloat(peace) || 1;
       if (length && width && thickness) {
-        const computed = calculateCft(length, width, thickness);
-        setCft(computed > 0 ? computed.toString() : '');
-      } else {
+        const computed = calculateCft(length, width, thickness) * pCount;
+        if (!isManualCft) {
+          setCft(computed > 0 ? (computed).toFixed(3) : '');
+        }
+      } else if (!isManualCft) {
         setCft('');
       }
+
+      if (length && width) {
+        const computedSq = (parseFloat(length) * (parseFloat(width) / 12) * pCount);
+        setSqft(computedSq > 0 ? computedSq.toFixed(2) : '');
+      }
     }
-  }, [length, width, thickness, isManualCft, productNature]);
+  }, [length, width, thickness, peace, isManualCft, productNature]);
 
   useEffect(() => {
-    if (editingItem && editProductNature === 'wood' && editLength && editWidth && editThickness) {
-      const computed = calculateCft(editLength, editWidth, editThickness);
-      setEditCft(computed > 0 ? computed.toString() : '');
+    if (editingItem && editProductNature === 'wood') {
+      const pCount = parseFloat(editPeace) || 1;
+      if (editLength && editWidth && editThickness) {
+        const computed = calculateCft(editLength, editWidth, editThickness) * pCount;
+        setEditCft(computed > 0 ? (computed).toFixed(3) : '');
+      }
+      if (editLength && editWidth) {
+        const computedSq = (parseFloat(editLength) * (parseFloat(editWidth) / 12) * pCount);
+        setEditSqft(computedSq > 0 ? computedSq.toFixed(2) : '');
+      }
     }
-  }, [editLength, editWidth, editThickness, editProductNature, editingItem]);
+  }, [editLength, editWidth, editThickness, editPeace, editProductNature, editingItem]);
 
   // --------------------------------------------------------------------------
   // DYNAMIC CALCULATIONS: PLYWOOD SQFT & SHEET PRICE
   // --------------------------------------------------------------------------
   useEffect(() => {
     if (productNature === 'plywood') {
-      const sqft = calculatePlywoodSqFt(plyLength, plyWidth);
-      setPlySqFt(sqft > 0 ? sqft.toString() : '');
-      if (ratePerSqFt && sqft > 0) {
-        const sheetPrice = calculatePlywoodSheetPrice(ratePerSqFt, sqft);
+      const pCount = parseFloat(peace) || 1;
+      const singleSqft = calculatePlywoodSqFt(plyLength, plyWidth);
+      const totalSqFt = singleSqft * pCount;
+      setPlySqFt(singleSqft > 0 ? singleSqft.toString() : '');
+      setSqft(totalSqFt > 0 ? totalSqFt.toString() : '');
+      if (ratePerSqFt && singleSqft > 0) {
+        const sheetPrice = calculatePlywoodSheetPrice(ratePerSqFt, singleSqft);
         setSellingPrice(sheetPrice.toString());
       }
     }
-  }, [plyLength, plyWidth, ratePerSqFt, productNature]);
+  }, [plyLength, plyWidth, peace, ratePerSqFt, productNature]);
 
   useEffect(() => {
     if (editingItem && editProductNature === 'plywood') {
-      const sqft = calculatePlywoodSqFt(editPlyLength, editPlyWidth);
-      setEditPlySqFt(sqft > 0 ? sqft.toString() : '');
-      if (editRatePerSqFt && sqft > 0) {
-        const sheetPrice = calculatePlywoodSheetPrice(editRatePerSqFt, sqft);
+      const pCount = parseFloat(editPeace) || 1;
+      const singleSqft = calculatePlywoodSqFt(editPlyLength, editPlyWidth);
+      const totalSqFt = singleSqft * pCount;
+      setEditPlySqFt(singleSqft > 0 ? singleSqft.toString() : '');
+      setEditSqft(totalSqFt > 0 ? totalSqFt.toString() : '');
+      if (editRatePerSqFt && singleSqft > 0) {
+        const sheetPrice = calculatePlywoodSheetPrice(editRatePerSqFt, singleSqft);
         setEditSellingPrice(sheetPrice.toString());
       }
     }
-  }, [editPlyLength, editPlyWidth, editRatePerSqFt, editProductNature, editingItem]);
+  }, [editPlyLength, editPlyWidth, editPeace, editRatePerSqFt, editProductNature, editingItem]);
 
   // Plywood Preset Selection Handler
   const handlePlywoodPresetSelect = (preset) => {
@@ -279,24 +314,34 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
       finalWidth = parseFloat(width) || 0;
       finalThickness = parseFloat(thickness) || 0;
       finalCft = parseFloat(cft) || calculateCft(finalLength, finalWidth, finalThickness);
-      finalUnit = unit || 'CFT';
+      finalUnit = unit || 'Peace';
       finalCategory = category || 'Teak Wood';
     }
+
+    const peaceCount = parseFloat(peace) || 1;
+    const finalSqFt = parseFloat(sqft) || (productNature === 'plywood' ? (finalLength * finalWidth * peaceCount) : ((finalLength * (finalWidth / 12)) * peaceCount));
+    const finalSpecifics = (specifics || (productNature === 'plywood' ? coreType : 'Grade A Kiln Seasoned')).trim();
 
     // Assemble rich specification note if coreType or details present
     let extraSpecs = '';
     if (productNature === 'plywood' && coreType) {
-      extraSpecs = `[Plywood: ${coreType} | ${finalLength}ft × ${finalWidth}ft × ${finalThickness}mm | ${finalCft} Sq.Ft] `;
+      extraSpecs = `[Plywood: ${coreType} | ${finalLength}ft × ${finalWidth}ft × ${finalThickness}mm | ${finalSqFt} Sq.Ft | ${peaceCount} Peace] `;
+    } else if (finalLength && finalWidth && finalThickness) {
+      extraSpecs = `[Specs: ${finalLength}ft × ${finalWidth}" × ${finalThickness}" | ${finalSqFt} Sq.Ft | ${finalCft} CFT | ${peaceCount} Peace] `;
     }
 
     onAddItem({
       sku: finalSku,
       name: name.trim(),
       description: (extraSpecs + description).trim(),
+      specifics: finalSpecifics,
       length: finalLength,
       width: finalWidth,
       thickness: finalThickness,
-      cft: finalCft,
+      peace: peaceCount,
+      pieces: peaceCount,
+      sqft: Number(finalSqFt).toFixed(2),
+      cft: Number(finalCft).toFixed(3),
       category: finalCategory,
       item_type: itemType,
       unit: finalUnit,
@@ -313,9 +358,12 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
     setSku('');
     setName('');
     setDescription('');
+    setSpecifics('');
     setLength('');
     setWidth('');
     setThickness('');
+    setPeace('1');
+    setSqft('');
     setCft('');
     setCostPrice('');
     setSellingPrice('');
@@ -346,21 +394,29 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
       finalCft = parseFloat(editCft) || calculateCft(finalLength, finalWidth, finalThickness);
     }
 
+    const editPeaceCount = parseFloat(editPeace) || 1;
+    const finalEditSqFt = parseFloat(editSqft) || (editProductNature === 'plywood' ? (finalLength * finalWidth * editPeaceCount) : ((finalLength * (finalWidth / 12)) * editPeaceCount));
+
     if (onUpdateItem) {
       onUpdateItem(editingItem.id, {
         sku: editSku.trim() || editingItem.sku,
         name: editName.trim(),
         description: editDescription.trim(),
+        specifics: editSpecifics.trim(),
         length: finalLength,
         width: finalWidth,
         thickness: finalThickness,
-        cft: finalCft,
+        peace: editPeaceCount,
+        pieces: editPeaceCount,
+        sqft: Number(finalEditSqFt).toFixed(2),
+        cft: Number(finalCft).toFixed(3),
         category: editCategory,
         item_type: editItemType,
         unit: editUnit,
         cost_price: parseFloat(editCostPrice) || 0,
         selling_price: parseFloat(editSellingPrice) || 0,
-        min_reorder_level: parseFloat(editMinReorderLevel) || 10
+        min_reorder_level: parseFloat(editMinReorderLevel) || 10,
+        drive_id: editProductDriveId || 'drive_a'
       });
     }
 
@@ -665,9 +721,20 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
                         {p.unit || (isPly ? 'Sheet' : 'CFT')}
                       </td>
 
-                      {/* Prominent Action Pills for WhatsApp, Edit & Delete */}
+                      {/* Prominent Action Pills for Preview (Eye), WhatsApp, Edit & Delete */}
                       <td className="py-3.5 px-4 text-center whitespace-nowrap">
                         <div className="flex items-center justify-center space-x-1.5">
+                          {/* 1. EYE PREVIEW BUTTON FOR PRODUCT DETAILS */}
+                          <button
+                            type="button"
+                            onClick={() => setPreviewProduct(p)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 shadow-2xs transition cursor-pointer"
+                            title="Preview Full Product Details (Length, Width, Peace, Sq.Ft, Specifics, Drive)"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>Preview</span>
+                          </button>
+
                           <button
                             type="button"
                             onClick={() => setWhatsAppProduct(p)}
@@ -871,7 +938,7 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
                     </div>
                   </div>
 
-                  {/* Length, Width, Thickness mm */}
+                  {/* Length, Width, Thickness mm, Peace & Sq.Ft */}
                   <div className="grid grid-cols-3 gap-2">
                     <div>
                       <label className="block text-[11px] font-bold text-slate-700 mb-0.5">Length (ft)</label>
@@ -917,6 +984,32 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
                         <option value="30">30 mm (Door)</option>
                         <option value="32">32 mm (Door)</option>
                       </select>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-0.5">Peace (Quantity Count)</label>
+                      <input
+                        type="number"
+                        step="1"
+                        min="1"
+                        value={peace}
+                        onChange={(e) => setPeace(e.target.value)}
+                        placeholder="1"
+                        className="w-full text-xs px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-mono font-bold"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-0.5">Calculated Sq.Ft</label>
+                      <input
+                        type="number"
+                        step="any"
+                        value={sqft}
+                        onChange={(e) => setSqft(e.target.value)}
+                        placeholder="32"
+                        className="w-full text-xs px-2.5 py-1.5 bg-amber-50 border border-amber-300 rounded-lg font-mono font-bold text-amber-900"
+                      />
                     </div>
                   </div>
 
@@ -1001,10 +1094,32 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
                     </div>
                   </div>
 
-                  {/* Calculated CFT Field */}
-                  <div className="flex items-center justify-between pt-1">
-                    <span className="text-xs font-semibold text-emerald-900">Calculated Volume:</span>
-                    <div className="flex items-center space-x-1.5">
+                  <div className="grid grid-cols-3 gap-2 pt-1">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-0.5">Peace (Count)</label>
+                      <input
+                        type="number"
+                        step="1"
+                        min="1"
+                        value={peace}
+                        onChange={(e) => setPeace(e.target.value)}
+                        placeholder="1"
+                        className="w-full text-xs px-2 py-1 bg-white border border-slate-300 rounded-lg font-mono font-bold"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-emerald-900 mb-0.5">Sq.Ft (Area)</label>
+                      <input
+                        type="number"
+                        step="any"
+                        value={sqft}
+                        onChange={(e) => setSqft(e.target.value)}
+                        placeholder="0.00"
+                        className="w-full text-xs px-2 py-1 bg-emerald-50 border border-emerald-300 rounded-lg font-mono font-bold text-emerald-900"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-emerald-900 mb-0.5">Volume (CFT)</label>
                       <input
                         type="number"
                         step="any"
@@ -1014,9 +1129,8 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
                           setIsManualCft(true);
                           setCft(e.target.value);
                         }}
-                        className="w-24 text-right text-xs px-2 py-1 bg-white border border-emerald-300 rounded-lg font-mono font-bold text-emerald-900"
+                        className="w-full text-xs px-2 py-1 bg-white border border-emerald-300 rounded-lg font-mono font-bold text-emerald-900"
                       />
-                      <span className="text-xs font-bold text-emerald-900 font-mono">CFT</span>
                     </div>
                   </div>
                 </div>
@@ -1034,13 +1148,14 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
                     {productNature === 'plywood' ? (
                       <>
                         <option value="Sheet">Sheet (Full)</option>
+                        <option value="Peace">Peace / Pieces</option>
                         <option value="Sq.Ft">Sq.Ft (Square Feet)</option>
-                        <option value="pcs">Pieces (pcs)</option>
                       </>
                     ) : (
                       <>
+                        <option value="Peace">Peace / Pieces</option>
                         <option value="CFT">CFT (Cubic Feet)</option>
-                        <option value="pcs">Pieces (pcs)</option>
+                        <option value="Sq.Ft">Sq.Ft (Square Feet)</option>
                         <option value="cu.m">Cu.M (Cubic Meter)</option>
                         <option value="meter">Running Meters</option>
                       </>
@@ -1076,6 +1191,21 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
                 </div>
               </div>
 
+              {/* Specifics & Technical Attributes */}
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1 flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-amber-600" />
+                  <span>Product Specifics &amp; Technical Attributes</span>
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. Grade A, Kiln Seasoned (Moisture < 12%), Calibrated Sanded, Termite & Borer Proof"
+                  value={specifics}
+                  onChange={(e) => setSpecifics(e.target.value)}
+                  className="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500 font-medium"
+                />
+              </div>
+
               {/* Description & Technical Specifications */}
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
@@ -1083,33 +1213,20 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
                 </label>
                 <textarea
                   rows="2"
-                  placeholder="Moisture grade, seasoning details, batch codes, architectural application..."
+                  placeholder="Architectural applications, grain finish, batch notes, sawmill yard location..."
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   className="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500"
                 />
               </div>
 
-              {/* Cloud Storage Target Drive Selection */}
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1 flex items-center gap-1.5">
-                  <HardDrive className="w-3.5 h-3.5 text-blue-600" />
-                  <span>Cloud Storage Target Drive</span>
-                </label>
-                <select
-                  value={productDriveId}
-                  onChange={(e) => setProductDriveId(e.target.value)}
-                  className="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl bg-white font-semibold text-slate-800 focus:ring-2 focus:ring-blue-500/20"
-                >
-                  <option value="drive_a">Drive A (Primary Active Storage - 15 GB)</option>
-                  <option value="drive_b">Drive B (Secondary Cloud Storage - 15 GB)</option>
-                  <option value="drive_c">Drive C (Extended Archive Storage - 15 GB)</option>
-                  <option value="drive_d">Drive D (Cold Backup Storage - 15 GB)</option>
-                </select>
-                <p className="text-[10px] text-slate-500 mt-1">
-                  Product catalog specifications and rate sheets will be stored in this drive.
-                </p>
-              </div>
+              {/* Cloud Storage Target Drive Selection (Prominent Interactive Buttons) */}
+              <DriveSelector
+                value={productDriveId}
+                onChange={setProductDriveId}
+                label="Choose Cloud Storage Drive"
+                helpText="Product specifications, technical manifests and pricing will be saved to this 15GB drive."
+              />
 
               {/* Form Buttons */}
               <div className="flex items-center justify-end space-x-2 pt-2 border-t border-slate-200">
@@ -1201,7 +1318,7 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
                 <div className="bg-amber-50/60 p-3 rounded-xl border border-amber-200 space-y-2">
                   <span className="text-xs font-bold text-amber-950 flex items-center gap-1.5">
                     <Grid3X3 className="w-3.5 h-3.5 text-amber-700" />
-                    Plywood Sheet Dimensions
+                    Plywood Sheet Dimensions &amp; Peace
                   </span>
                   <div className="grid grid-cols-3 gap-2">
                     <div>
@@ -1235,12 +1352,35 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
                       />
                     </div>
                   </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-0.5">Peace (Count)</label>
+                      <input
+                        type="number"
+                        step="1"
+                        min="1"
+                        value={editPeace}
+                        onChange={(e) => setEditPeace(e.target.value)}
+                        className="w-full text-xs px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-mono font-bold"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-0.5">Sq.Ft (Area)</label>
+                      <input
+                        type="number"
+                        step="any"
+                        value={editSqft}
+                        onChange={(e) => setEditSqft(e.target.value)}
+                        className="w-full text-xs px-2.5 py-1.5 bg-amber-50 border border-amber-300 rounded-lg font-mono font-bold text-amber-900"
+                      />
+                    </div>
+                  </div>
                 </div>
               ) : (
                 <div className="bg-emerald-50/60 p-3 rounded-xl border border-emerald-200 space-y-2">
                   <span className="text-xs font-bold text-emerald-950 flex items-center gap-1.5">
                     <Ruler className="w-3.5 h-3.5 text-emerald-700" />
-                    Timber Dimensions &amp; CFT
+                    Timber Dimensions, Peace &amp; CFT
                   </span>
                   <div className="grid grid-cols-3 gap-2">
                     <div>
@@ -1271,6 +1411,39 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
                         value={editThickness}
                         onChange={(e) => setEditThickness(e.target.value)}
                         className="w-full text-xs px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-mono"
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-0.5">Peace (Count)</label>
+                      <input
+                        type="number"
+                        step="1"
+                        min="1"
+                        value={editPeace}
+                        onChange={(e) => setEditPeace(e.target.value)}
+                        className="w-full text-xs px-2 py-1 bg-white border border-slate-300 rounded-lg font-mono font-bold"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-emerald-900 mb-0.5">Sq.Ft (Area)</label>
+                      <input
+                        type="number"
+                        step="any"
+                        value={editSqft}
+                        onChange={(e) => setEditSqft(e.target.value)}
+                        className="w-full text-xs px-2 py-1 bg-emerald-50 border border-emerald-300 rounded-lg font-mono font-bold text-emerald-900"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-emerald-900 mb-0.5">CFT</label>
+                      <input
+                        type="number"
+                        step="any"
+                        value={editCft}
+                        onChange={(e) => setEditCft(e.target.value)}
+                        className="w-full text-xs px-2 py-1 bg-white border border-emerald-300 rounded-lg font-mono font-bold text-emerald-900"
                       />
                     </div>
                   </div>
@@ -1311,6 +1484,17 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
               </div>
 
               <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Specifics &amp; Technical Attributes</label>
+                <input
+                  type="text"
+                  placeholder="e.g. Grade A, Kiln Seasoned, Calibrated, Gurjan Core"
+                  value={editSpecifics}
+                  onChange={(e) => setEditSpecifics(e.target.value)}
+                  className="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl font-medium"
+                />
+              </div>
+
+              <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Description</label>
                 <textarea
                   rows="2"
@@ -1319,6 +1503,14 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
                   className="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl"
                 />
               </div>
+
+              {/* Cloud Storage Target Drive Selection */}
+              <DriveSelector
+                value={editProductDriveId}
+                onChange={setEditProductDriveId}
+                label="Assigned Cloud Storage Drive"
+                helpText="Change the storage drive where this product document will be synced."
+              />
 
               <div className="flex items-center justify-end space-x-2 pt-2 border-t border-slate-200">
                 <button
@@ -1347,6 +1539,24 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
           type="product"
           data={whatsAppProduct}
           firm={firm}
+        />
+      )}
+
+      {/* Eye Button Preview Modal for Full Product Details */}
+      {previewProduct && (
+        <ProductPreviewModal
+          isOpen={Boolean(previewProduct)}
+          onClose={() => setPreviewProduct(null)}
+          product={previewProduct}
+          firm={firm}
+          onEdit={(p) => {
+            setPreviewProduct(null);
+            setEditingItem(p);
+          }}
+          onOpenWhatsApp={(p) => {
+            setPreviewProduct(null);
+            setWhatsAppProduct(p);
+          }}
         />
       )}
     </div>

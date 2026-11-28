@@ -240,8 +240,23 @@ export function getDemoInventory() {
     }
   ].map((item, idx) => {
     const drives = ['drive_a', 'drive_b', 'drive_c', 'drive_d'];
+    const peaceCount = item.peace || item.pieces || 1;
+    let computedSqft = item.sqft || item.sqft_per_sheet || null;
+    if (!computedSqft && item.length && item.width) {
+      const l = parseFloat(item.length) || 0;
+      const w = parseFloat(item.width) || 0;
+      if (item.firm_id === 'shashwat_woods') {
+        computedSqft = Math.round(((l * w) / 12) * peaceCount * 100) / 100;
+      } else {
+        computedSqft = Math.round(l * w * peaceCount * 100) / 100;
+      }
+    }
     return {
       ...item,
+      peace: peaceCount,
+      pieces: peaceCount,
+      sqft: computedSqft || 32,
+      specifics: item.specifics || (item.firm_id === 'shashwat_woods' ? 'Kiln-Dried 12% Moisture, Termite Resistant, Architectural Grade' : 'IS:710 Certified Marine Bond, Borer Proof, Calibrated Core'),
       drive_id: item.drive_id || drives[idx % drives.length]
     };
   });

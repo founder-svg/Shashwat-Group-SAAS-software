@@ -54,18 +54,43 @@ import { parseSpecsFromDescription } from '../utils/woodCalculator';
 
 function enrichItemWithWoodSpecs(item) {
   if (!item) return item;
-  if (item.length !== undefined && item.cft !== undefined) return item;
-  const parsed = parseSpecsFromDescription(item.description);
-  if (parsed) {
-    return {
-      ...item,
-      length: item.length || parsed.length,
-      width: item.width || parsed.width,
-      thickness: item.thickness || parsed.thickness,
-      cft: item.cft || parsed.cft
-    };
+  let len = item.length;
+  let wid = item.width;
+  let thk = item.thickness;
+  let cftVal = item.cft;
+  let peaceVal = item.peace || item.pieces || 1;
+  let sqftVal = item.sqft || item.sq_ft;
+
+  if (!len || !cftVal) {
+    const parsed = parseSpecsFromDescription(item.description);
+    if (parsed) {
+      len = len || parsed.length;
+      wid = wid || parsed.width;
+      thk = thk || parsed.thickness;
+      cftVal = cftVal || parsed.cft;
+    }
   }
-  return item;
+
+  if (!sqftVal && len && wid) {
+    const isPly = (item.category || '').toLowerCase().includes('ply') || (item.name || '').toLowerCase().includes('ply');
+    if (isPly) {
+      sqftVal = (Number(len) * Number(wid) * Number(peaceVal)).toFixed(1);
+    } else {
+      sqftVal = ((Number(len) * (Number(wid) / 12)) * Number(peaceVal)).toFixed(2);
+    }
+  }
+
+  return {
+    ...item,
+    length: len,
+    width: wid,
+    thickness: thk,
+    cft: cftVal,
+    peace: peaceVal,
+    pieces: peaceVal,
+    sqft: sqftVal || item.sqft_per_sheet || '0',
+    specifics: item.specifics || item.specs || ''
+  };
 }
 
 export const inventoryService = {

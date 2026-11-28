@@ -275,19 +275,26 @@ export default function Navbar({
             </button>
           )}
 
-          {/* Active Logged-in User Profile */}
+          {/* Active Logged-in User Profile with Official Round Framed Shashwat Logo */}
           <div className="flex items-center space-x-2 pl-2 border-l border-slate-200">
-            <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center font-black text-xs shadow-xs shrink-0 ring-2 ring-white">
-              {getInitials(user?.name || user?.firstName || 'SG')}
+            <div className="w-9 h-9 rounded-full bg-white border-2 border-blue-600/70 p-0.5 flex items-center justify-center shrink-0 overflow-hidden shadow-xs ring-2 ring-blue-100">
+              <img
+                src={firm?.logo || (isAshapura ? SHASHWAT_ASHAPURA_WOODS_LOGO : SHASHWAT_WOODS_LOGO)}
+                alt="Shashwat Group Logo"
+                onError={(e) => {
+                  e.currentTarget.src = isAshapura ? SHASHWAT_ASHAPURA_WOODS_LOGO : SHASHWAT_WOODS_LOGO;
+                }}
+                className="max-h-full max-w-full object-contain"
+              />
             </div>
 
             <div className="hidden lg:block text-left leading-tight">
-              <span className="block font-bold text-slate-900 text-xs tracking-tight truncate max-w-[120px]">
-                {user?.name || `${user?.firstName || 'Authorized'} ${user?.lastName || 'User'}`}
+              <span className="block font-bold text-slate-900 text-xs tracking-tight truncate max-w-[130px]">
+                {user?.name || `${user?.firstName || 'Shashwat Enterprise'} ${user?.lastName || 'Admin'}`}
               </span>
               <span className="text-[10px] font-semibold text-blue-600 flex items-center gap-1">
                 <Shield className="w-2.5 h-2.5 text-blue-600" />
-                {user?.role || 'Administrator'}
+                {user?.role || 'Administrator (HQ)'}
               </span>
             </div>
 

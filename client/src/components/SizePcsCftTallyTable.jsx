@@ -197,7 +197,7 @@ export default function SizePcsCftTallyTable({
         </div>
 
         {/* Grand Total Summary Bar */}
-        <div className="bg-linear-to-r from-blue-900 via-slate-900 to-blue-950 text-white rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3 shadow-md">
+        <div className="bg-gradient-to-r from-blue-900 via-slate-900 to-blue-950 text-white rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3 shadow-md">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 text-emerald-400" />
             <div>

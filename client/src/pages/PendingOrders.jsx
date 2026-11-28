@@ -514,20 +514,20 @@ export default function PendingOrders({ firm, onRefreshHistory }) {
       {/* ===================================================================== */}
       {/* 1. MODULE BANNER (Clean Blue Theme)                                    */}
       {/* ===================================================================== */}
-      <div className="bg-linear-to-r from-slate-900 via-blue-950 to-slate-900 rounded-2xl p-6 text-white shadow-md flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+      <div className="bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 rounded-2xl p-6 text-white shadow-md flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
           <div className="flex items-center space-x-2">
             <span className="p-2 rounded-xl bg-blue-500/20 text-blue-300 border border-blue-400/30">
               <Clock className="w-5 h-5" />
             </span>
-            <span className="text-xs font-mono font-bold tracking-wider text-blue-400 uppercase">
+            <span className="text-xs font-mono font-black tracking-wider text-blue-300 uppercase">
               {firmName} &bull; INDEPENDENT DATA MODULE
             </span>
           </div>
           <h1 className="text-2xl font-black tracking-tight text-white mt-1">
             Pending Orders Management
           </h1>
-          <p className="text-xs text-slate-300 mt-1 max-w-2xl leading-relaxed">
+          <p className="text-xs text-slate-100 font-medium mt-1.5 max-w-2xl leading-relaxed">
             Separate Stock In &amp; Stock Out tracking, authentic multi-size measurement tallies, Avg (Average = weighted / cft) analysis, vendor procurement register, and direct multi-drive cloud archiving.
           </p>
         </div>
@@ -668,7 +668,7 @@ export default function PendingOrders({ firm, onRefreshHistory }) {
           </div>
 
           {/* Quick Shortcuts & Storage Drives Banner */}
-          <div className="bg-linear-to-r from-blue-900 to-slate-900 rounded-xl p-4 text-white shadow-sm flex flex-wrap items-center justify-between gap-4">
+          <div className="bg-gradient-to-r from-blue-900 to-slate-900 rounded-xl p-4 text-white shadow-sm flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <span className="p-2 rounded-lg bg-blue-500/20 text-blue-300">
                 <HardDrive className="w-5 h-5" />
@@ -1060,7 +1060,7 @@ export default function PendingOrders({ firm, onRefreshHistory }) {
         <div className="space-y-6 animate-in fade-in duration-200">
           
           {/* Formula Banner */}
-          <div className="bg-linear-to-r from-indigo-900 via-blue-900 to-slate-900 rounded-2xl p-6 text-white shadow-md flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+          <div className="bg-gradient-to-r from-indigo-900 via-blue-900 to-slate-900 rounded-2xl p-6 text-white shadow-md flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
             <div>
               <div className="flex items-center space-x-2">
                 <span className="p-2 rounded-xl bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">
@@ -1594,7 +1594,7 @@ export default function PendingOrders({ firm, onRefreshHistory }) {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 overflow-y-auto">
           <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl overflow-hidden my-8 animate-in fade-in zoom-in-95 duration-150">
             <div className={`p-5 text-white flex items-center justify-between ${
-              chMovement === 'STOCK_INPUT' ? 'bg-linear-to-r from-slate-900 via-emerald-950 to-slate-900' : 'bg-linear-to-r from-slate-900 via-rose-950 to-slate-900'
+              chMovement === 'STOCK_INPUT' ? 'bg-gradient-to-r from-slate-900 via-emerald-950 to-slate-900' : 'bg-gradient-to-r from-slate-900 via-rose-950 to-slate-900'
             }`}>
               <div className="flex items-center space-x-2">
                 {chMovement === 'STOCK_INPUT' ? <ArrowDownRight className="w-5 h-5 text-emerald-400" /> : <ArrowUpRight className="w-5 h-5 text-rose-400" />}
@@ -1807,7 +1807,7 @@ export default function PendingOrders({ firm, onRefreshHistory }) {
       {showAddVendorModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 overflow-y-auto">
           <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl overflow-hidden my-8 animate-in fade-in zoom-in-95 duration-150">
-            <div className="bg-linear-to-r from-slate-900 via-amber-950 to-slate-900 text-white p-5 flex items-center justify-between">
+            <div className="bg-gradient-to-r from-slate-900 via-amber-950 to-slate-900 text-white p-5 flex items-center justify-between">
               <div className="flex items-center space-x-2">
                 <Building2 className="w-5 h-5 text-amber-400" />
                 <h3 className="text-base font-black text-white">

@@ -18,7 +18,8 @@ import {
   X,
   FileSpreadsheet,
   Grid3X3,
-  Sparkles
+  Sparkles,
+  HardDrive
 } from 'lucide-react';
 import { 
   calculateCft, 
@@ -31,6 +32,7 @@ import {
 import { moduleWhatsApp } from '../utils/moduleWhatsAppSharer';
 import WhatsAppModal from '../components/WhatsAppModal';
 import LiquidNavbar from '../components/ui/liquid-glass-navbar';
+import { driveService } from '../services/driveService';
 
 export default function ProductManagement({ firm, inventory = [], onAddItem, onUpdateItem, onDeleteItem }) {
   // Determine if active firm is Shashwat Ashapura Woods (deals in Woods + Plywoods) or Shashwat Woods (strictly Woods)
@@ -75,6 +77,7 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
   const [costPrice, setCostPrice] = useState('');
   const [sellingPrice, setSellingPrice] = useState('');
   const [minReorderLevel, setMinReorderLevel] = useState('10');
+  const [productDriveId, setProductDriveId] = useState(() => driveService.getDefaultTargetDrive());
 
   // --------------------------------------------------------------------------
   // EDIT FORM STATE
@@ -301,7 +304,8 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
       selling_price: parseFloat(sellingPrice) || 0,
       current_stock: 0,
       initial_stock: 0,
-      min_reorder_level: parseFloat(minReorderLevel) || 10
+      min_reorder_level: parseFloat(minReorderLevel) || 10,
+      drive_id: productDriveId || driveService.getDefaultTargetDrive()
     });
 
     // Reset Form
@@ -582,7 +586,12 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
                       </td>
 
                       <td className="py-3.5 px-4 max-w-xs">
-                        <p className="font-bold text-slate-900 text-xs">{p.name}</p>
+                        <p className="font-bold text-slate-900 text-xs flex items-center gap-1.5 flex-wrap">
+                          <span>{p.name}</span>
+                          <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-slate-100 text-slate-700 border border-slate-200 font-mono">
+                            💾 {(p.drive_id || 'drive_a').replace('_', ' ').toUpperCase()}
+                          </span>
+                        </p>
                         {p.description && (
                           <p className="text-[11px] text-slate-500 line-clamp-1 mt-0.5">
                             {p.description}
@@ -1079,6 +1088,27 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
                   onChange={(e) => setDescription(e.target.value)}
                   className="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500"
                 />
+              </div>
+
+              {/* Cloud Storage Target Drive Selection */}
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1 flex items-center gap-1.5">
+                  <HardDrive className="w-3.5 h-3.5 text-blue-600" />
+                  <span>Cloud Storage Target Drive</span>
+                </label>
+                <select
+                  value={productDriveId}
+                  onChange={(e) => setProductDriveId(e.target.value)}
+                  className="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl bg-white font-semibold text-slate-800 focus:ring-2 focus:ring-blue-500/20"
+                >
+                  <option value="drive_a">Drive A (Primary Active Storage - 15 GB)</option>
+                  <option value="drive_b">Drive B (Secondary Cloud Storage - 15 GB)</option>
+                  <option value="drive_c">Drive C (Extended Archive Storage - 15 GB)</option>
+                  <option value="drive_d">Drive D (Cold Backup Storage - 15 GB)</option>
+                </select>
+                <p className="text-[10px] text-slate-500 mt-1">
+                  Product catalog specifications and rate sheets will be stored in this drive.
+                </p>
               </div>
 
               {/* Form Buttons */}

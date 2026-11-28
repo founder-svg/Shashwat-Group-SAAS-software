@@ -1,5 +1,6 @@
 import { supabase, isConfigured, initialDemoData } from '../config/supabaseClient';
 import { getDemoInventory, getDemoTransactions } from '../data/demoData';
+import { driveService } from './driveService';
 
 // Local storage cache for offline demo mode
 const LOCAL_STORAGE_KEY = 'shashwat_inventory_cache';
@@ -113,12 +114,25 @@ export const inventoryService = {
 
     // Always save to local cache first (guarantees immediate visibility)
     const items = getCachedItems();
+    const targetDrive = item.drive_id || driveService.getDefaultTargetDrive();
     const newItem = {
       ...payload,
+      drive_id: targetDrive,
       id: `local-${Date.now()}`
     };
     items.push(newItem);
     saveCachedItems(items);
+
+    // Automatically sync cloud document record to the chosen drive
+    try {
+      driveService.syncCrmRecord({
+        fileName: `Product_${(newItem.sku || newItem.name || 'item').replace(/[^a-zA-Z0-9_-]/g, '_')}_Specs.pdf`,
+        folderCategory: 'Operations',
+        fileSizeKB: 4.8,
+        driveId: targetDrive,
+        title: `Product Specifications & Price Sheet: ${newItem.name} (${newItem.category || 'General'})`
+      });
+    } catch (e) {}
 
     if (isConfigured && supabase) {
       try {
@@ -140,8 +154,9 @@ export const inventoryService = {
     return { data: enrichItemWithWoodSpecs(newItem), error: null };
   },
 
-  async stockIn({ itemId, quantity, unitCost, referenceNumber, partyName, notes }) {
+  async stockIn({ itemId, quantity, unitCost, referenceNumber, partyName, notes, driveId }) {
     const qty = parseFloat(quantity);
+    const targetDrive = driveId || driveService.getDefaultTargetDrive();
 
     if (!isConfigured) {
       const items = getCachedItems();
@@ -162,11 +177,23 @@ export const inventoryService = {
         reference_number: referenceNumber || `IN-${Date.now().toString().slice(-4)}`,
         party_name: partyName || 'Supplier',
         notes: notes || '',
+        drive_id: targetDrive,
         created_at: new Date().toISOString().replace('T', ' ').slice(0, 16),
         voucher_size_kb: 3.6
       };
       transList.unshift(newTrans);
       saveCachedTransactions(transList);
+
+      // Automatically sync cloud document record to the chosen drive
+      try {
+        driveService.syncCrmRecord({
+          fileName: `Stock_In_${newTrans.reference_number}.pdf`,
+          folderCategory: 'Operations',
+          fileSizeKB: 3.6,
+          driveId: targetDrive,
+          title: `Stock Inward Receipt: ${newTrans.item_name} (+${qty} ${item.unit || 'pcs'}) from ${newTrans.party_name}`
+        });
+      } catch (e) {}
 
       return { data: { item, transaction: newTrans }, error: null };
     }
@@ -206,8 +233,9 @@ export const inventoryService = {
     return { data: { currentStock: newStock, transaction: transData }, error: transErr };
   },
 
-  async stockOut({ itemId, itemName, quantity, pieces, unit, vehicleNo, referenceNumber, partyName, notes, allowNegative = true }) {
+  async stockOut({ itemId, itemName, quantity, pieces, unit, vehicleNo, referenceNumber, partyName, notes, allowNegative = true, driveId }) {
     const qty = parseFloat(quantity) || 1;
+    const targetDrive = driveId || driveService.getDefaultTargetDrive();
 
     // 1. ALWAYS UPDATE LOCAL CACHE FIRST
     const items = getCachedItems();
@@ -246,11 +274,23 @@ export const inventoryService = {
       party_name: partyName || 'Customer Dispatch',
       vehicle_no: vehicleNo || '',
       notes: notes || `Dispatched via ${referenceNumber || 'Bill'} to ${partyName || 'Customer'}${vehicleNo ? ` (Vehicle: ${vehicleNo})` : ''}`,
+      drive_id: targetDrive,
       created_at: new Date().toISOString().replace('T', ' ').slice(0, 16),
       voucher_size_kb: 4.2
     };
     transList.unshift(newTrans);
     saveCachedTransactions(transList);
+
+    // Automatically sync cloud document record to the chosen drive
+    try {
+      driveService.syncCrmRecord({
+        fileName: `Stock_Out_${newTrans.reference_number}.pdf`,
+        folderCategory: 'Operations',
+        fileSizeKB: 4.2,
+        driveId: targetDrive,
+        title: `Stock Dispatch Voucher: ${newTrans.item_name} (-${qty} ${effectiveUnit}) to ${newTrans.party_name}`
+      });
+    } catch (e) {}
 
     // 2. SYNC TO SUPABASE IF CONFIGURED
     if (isConfigured && supabase && item && item.id && !item.id.startsWith('local-')) {

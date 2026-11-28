@@ -12,10 +12,12 @@ import {
   Gauge,
   Pencil,
   Trash2,
-  X
+  X,
+  HardDrive
 } from 'lucide-react';
 import { moduleWhatsApp } from '../utils/moduleWhatsAppSharer';
 import WhatsAppModal from '../components/WhatsAppModal';
+import { driveService } from '../services/driveService';
 
 export default function VehicleManagement({ 
   firm,
@@ -37,6 +39,7 @@ export default function VehicleManagement({
   const [driverName, setDriverName] = useState('');
   const [driverPhone, setDriverPhone] = useState('');
   const [capacityKg, setCapacityKg] = useState('2000');
+  const [vehicleDriveId, setVehicleDriveId] = useState(() => driveService.getDefaultTargetDrive());
   const [notes, setNotes] = useState('');
 
   // Form State for Edit
@@ -93,6 +96,7 @@ export default function VehicleManagement({
       capacity_kg: parseFloat(capacityKg) || 1000,
       status: 'available',
       current_destination: 'Warehouse Base',
+      drive_id: vehicleDriveId || driveService.getDefaultTargetDrive(),
       notes
     });
 
@@ -247,8 +251,11 @@ export default function VehicleManagement({
                       <Truck className="w-5 h-5" />
                     </div>
                     <div>
-                      <h3 className="text-sm font-black text-slate-900 font-mono tracking-tight">
-                        {v.vehicle_number}
+                      <h3 className="text-sm font-black text-slate-900 font-mono tracking-tight flex items-center gap-2">
+                        <span>{v.vehicle_number}</span>
+                        <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-slate-100 text-slate-700 border border-slate-200">
+                          💾 {(v.drive_id || 'drive_a').replace('_', ' ').toUpperCase()}
+                        </span>
                       </h3>
                       <p className="text-[11px] font-semibold text-slate-500">{v.vehicle_type}</p>
                     </div>
@@ -443,6 +450,26 @@ export default function VehicleManagement({
                   onChange={(e) => setCapacityKg(e.target.value)}
                   className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg focus:outline-none"
                 />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1 flex items-center gap-1.5">
+                  <HardDrive className="w-3.5 h-3.5 text-blue-600" />
+                  <span>Cloud Storage Target Drive</span>
+                </label>
+                <select
+                  value={vehicleDriveId}
+                  onChange={(e) => setVehicleDriveId(e.target.value)}
+                  className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg bg-white font-semibold text-slate-800 focus:ring-2 focus:ring-blue-500/20"
+                >
+                  <option value="drive_a">Drive A (Primary Active Storage - 15 GB)</option>
+                  <option value="drive_b">Drive B (Secondary Cloud Storage - 15 GB)</option>
+                  <option value="drive_c">Drive C (Extended Archive Storage - 15 GB)</option>
+                  <option value="drive_d">Drive D (Cold Backup Storage - 15 GB)</option>
+                </select>
+                <p className="text-[10px] text-slate-500 mt-1">
+                  Registration document and trip manifests will be stored in this drive.
+                </p>
               </div>
 
               <div>

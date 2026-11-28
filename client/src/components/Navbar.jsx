@@ -438,7 +438,7 @@ export default function Navbar({
                 }`}
               >
                 <HardDrive className="w-3.5 h-3.5" />
-                <span>Cloud 5x Drives ({searchResults.driveFiles.length})</span>
+                <span>Cloud Data ({searchResults.driveFiles.length})</span>
               </button>
             </div>
 
@@ -560,7 +560,7 @@ export default function Navbar({
                 <div>
                   <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5 mb-2.5">
                     <HardDrive className="w-4 h-4 text-purple-600" />
-                    <span>Cloud Documents (5x Drives) ({searchResults.driveFiles.length})</span>
+                    <span>Cloud Documents ({searchResults.driveFiles.length})</span>
                   </h3>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">

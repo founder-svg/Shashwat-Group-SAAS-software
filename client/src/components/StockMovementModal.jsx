@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { X, ArrowDownRight, ArrowUpRight, ShieldCheck } from 'lucide-react';
+import { X, ArrowDownRight, ArrowUpRight, ShieldCheck, HardDrive } from 'lucide-react';
+import { driveService } from '../services/driveService';
 
 export default function StockMovementModal({ isOpen, onClose, onSave, inventoryItems, initialType = 'STOCK_IN' }) {
   const [type, setType] = useState(initialType);
@@ -9,6 +10,7 @@ export default function StockMovementModal({ isOpen, onClose, onSave, inventoryI
   const [referenceNumber, setReferenceNumber] = useState('');
   const [partyName, setPartyName] = useState('');
   const [notes, setNotes] = useState('');
+  const [movementDriveId, setMovementDriveId] = useState(() => driveService.getDefaultTargetDrive());
 
   // Close on Escape key press
   React.useEffect(() => {
@@ -50,6 +52,7 @@ export default function StockMovementModal({ isOpen, onClose, onSave, inventoryI
       unitCost: parseFloat(unitCost) || (selectedItem ? Number(selectedItem.cost_price) : 0),
       referenceNumber: referenceNumber || (isStockIn ? `PO-${Date.now().toString().slice(-4)}` : `DISP-${Date.now().toString().slice(-4)}`),
       partyName: partyName || (isStockIn ? 'Supplier' : 'Customer'),
+      driveId: movementDriveId || driveService.getDefaultTargetDrive(),
       notes
     });
 
@@ -185,6 +188,26 @@ export default function StockMovementModal({ isOpen, onClose, onSave, inventoryI
               onChange={(e) => setNotes(e.target.value)}
               className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg focus:outline-none"
             />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1 flex items-center gap-1.5">
+              <HardDrive className="w-3.5 h-3.5 text-blue-600" />
+              <span>Cloud Storage Target Drive</span>
+            </label>
+            <select
+              value={movementDriveId}
+              onChange={(e) => setMovementDriveId(e.target.value)}
+              className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg bg-white font-semibold text-slate-800 focus:ring-2 focus:ring-blue-500/20"
+            >
+              <option value="drive_a">Drive A (Primary Active Storage - 15 GB)</option>
+              <option value="drive_b">Drive B (Secondary Cloud Storage - 15 GB)</option>
+              <option value="drive_c">Drive C (Extended Archive Storage - 15 GB)</option>
+              <option value="drive_d">Drive D (Cold Backup Storage - 15 GB)</option>
+            </select>
+            <p className="text-[10px] text-slate-500 mt-1">
+              Transaction voucher and audit record will be stored in this drive.
+            </p>
           </div>
 
           <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-200 text-[11px] text-slate-600 flex items-center justify-between">

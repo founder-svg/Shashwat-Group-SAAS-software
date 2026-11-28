@@ -1,5 +1,6 @@
 import { supabase, isConfigured } from '../config/supabaseClient';
 import { getDemoVehicles } from '../data/demoData';
+import { driveService } from './driveService';
 
 const LOCAL_VEHICLE_KEY = 'shashwat_vehicles_cache';
 
@@ -55,13 +56,26 @@ export const vehicleService = {
 
   async addVehicle(vehicleData) {
     const list = getCachedVehicles();
+    const targetDrive = vehicleData.drive_id || driveService.getDefaultTargetDrive();
     const newV = {
       id: `v-${Date.now()}`,
       ...vehicleData,
+      drive_id: targetDrive,
       created_at: new Date().toISOString()
     };
     list.unshift(newV);
     saveCachedVehicles(list);
+
+    // Automatically sync cloud document record to the chosen drive
+    try {
+      driveService.syncCrmRecord({
+        fileName: `Vehicle_${newV.vehicle_number}_Manifest.pdf`,
+        folderCategory: 'Logistics',
+        fileSizeKB: 5.2,
+        driveId: targetDrive,
+        title: `Vehicle Registration & Driver Profile: ${newV.vehicle_number} (${newV.driver_name})`
+      });
+    } catch (e) {}
 
     if (isConfigured && supabase) {
       try {

@@ -295,5 +295,22 @@ export const driveService = {
     });
 
     return stats;
+  },
+
+  getDriveInfo(driveId) {
+    const d = MULTI_DRIVES.find(dr => dr.id === driveId);
+    return d || MULTI_DRIVES[0];
+  },
+
+  async syncCrmRecord({ fileName, folderCategory = 'Operations', fileSizeKB = 4.5, driveId, title }) {
+    const targetDrive = driveId || driveService.getDefaultTargetDrive();
+    return await driveService.addFileRecord({
+      fileName,
+      folderCategory,
+      fileSizeKB,
+      driveId: targetDrive,
+      title: title || fileName,
+      webViewLink: 'https://drive.google.com'
+    });
   }
 };

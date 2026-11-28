@@ -41,6 +41,7 @@ export default function StockTransactions({
   const [activeTab, setActiveTab] = useState('ALL'); // 'ALL' | 'BILLS' | 'STOCK_IN' | 'STOCK_OUT' | 'VEHICLES'
   const [searchTerm, setSearchTerm] = useState('');
   const [dateFilter, setDateFilter] = useState('ALL'); // 'ALL' | 'TODAY' | 'YESTERDAY' | 'CUSTOM' | 'WEEK' | 'MONTH'
+  const [selectedDriveFilter, setSelectedDriveFilter] = useState('ALL'); // 'ALL' | 'drive_a' | 'drive_b' | 'drive_c' | 'drive_d'
   const [selectedCustomDate, setSelectedCustomDate] = useState(() => {
     const today = new Date();
     const y = today.getFullYear();
@@ -52,6 +53,57 @@ export default function StockTransactions({
   // Modals
   const [whatsAppModalData, setWhatsAppModalData] = useState(null);
   const [whatsAppModalType, setWhatsAppModalType] = useState('transaction');
+
+  const getDriveBadge = (driveId) => {
+    const d = (driveId || 'drive_a').toLowerCase();
+    if (d === 'drive_b') {
+      return (
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-300 shadow-2xs whitespace-nowrap">
+          <HardDrive className="w-3 h-3 text-emerald-600" />
+          <span>Drive B (15GB)</span>
+        </span>
+      );
+    }
+    if (d === 'drive_c') {
+      return (
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-300 shadow-2xs whitespace-nowrap">
+          <HardDrive className="w-3 h-3 text-purple-600" />
+          <span>Drive C (15GB)</span>
+        </span>
+      );
+    }
+    if (d === 'drive_d') {
+      return (
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-300 shadow-2xs whitespace-nowrap">
+          <HardDrive className="w-3 h-3 text-amber-600" />
+          <span>Drive D (15GB)</span>
+        </span>
+      );
+    }
+    if (d === 'recycle_bin' || d === 'drive_e') {
+      return (
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-300 shadow-2xs whitespace-nowrap">
+          <HardDrive className="w-3 h-3 text-rose-600" />
+          <span>Drive E (Recycle)</span>
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-300 shadow-2xs whitespace-nowrap">
+        <HardDrive className="w-3 h-3 text-blue-600" />
+        <span>Drive A (15GB)</span>
+      </span>
+    );
+  };
+
+  const getDriveLabel = (driveId) => {
+    const d = (driveId || 'drive_a').toLowerCase();
+    if (d === 'drive_b') return 'Drive B (Secondary Cloud Storage - 15 GB)';
+    if (d === 'drive_c') return 'Drive C (Extended Archive Storage - 15 GB)';
+    if (d === 'drive_d') return 'Drive D (Cold Backup Storage - 15 GB)';
+    if (d === 'recycle_bin' || d === 'drive_e') return 'Drive E (Recycle Bin - 15 GB)';
+    return 'Drive A (Primary Active Storage - 15 GB)';
+  };
 
   // Filter out any legacy demo invoices and filter by active firm
   const cleanInvoices = useMemo(() => {
@@ -169,17 +221,26 @@ export default function StockTransactions({
   // 1. FILTERED TRANSACTIONS (Stock In & Stock Out)
   const filteredTransactions = useMemo(() => {
     return cleanTransactions.filter(t => {
-      const matchesSearch = 
-        t.item_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        t.reference_number?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        t.party_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        t.vehicle_no?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        t.notes?.toLowerCase().includes(searchTerm.toLowerCase());
+      const q = searchTerm.toLowerCase();
+      const driveMatch = selectedDriveFilter === 'ALL' || (t.drive_id || 'drive_a') === selectedDriveFilter;
+      if (!driveMatch) return false;
+
+      const matchesSearch = !q ||
+        t.item_name?.toLowerCase().includes(q) ||
+        t.reference_number?.toLowerCase().includes(q) ||
+        t.party_name?.toLowerCase().includes(q) ||
+        t.vehicle_no?.toLowerCase().includes(q) ||
+        (t.drive_id || '').toLowerCase().includes(q) ||
+        (t.drive_id === 'drive_a' && q.includes('drive a')) ||
+        (t.drive_id === 'drive_b' && q.includes('drive b')) ||
+        (t.drive_id === 'drive_c' && q.includes('drive c')) ||
+        (t.drive_id === 'drive_d' && q.includes('drive d')) ||
+        t.notes?.toLowerCase().includes(q);
       
       const matchesDate = isWithinDateFilter(t.created_at || t.transaction_date);
       return matchesSearch && matchesDate;
     });
-  }, [transactions, searchTerm, dateFilter, selectedCustomDate, todayYMD, yesterdayYMD]);
+  }, [cleanTransactions, searchTerm, dateFilter, selectedCustomDate, selectedDriveFilter, todayYMD, yesterdayYMD]);
 
   const stockInList = useMemo(() => {
     return filteredTransactions.filter(t => t.transaction_type === 'STOCK_IN');
@@ -192,26 +253,44 @@ export default function StockTransactions({
   // 2. FILTERED INVOICES / BILLS
   const filteredInvoices = useMemo(() => {
     return cleanInvoices.filter(inv => {
-      const matchesSearch = 
-        inv.invoice_number?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        inv.customer_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        inv.customer_phone?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        inv.vehicle_no?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (inv.items && inv.items.some(it => (it.itemName || it.item_name)?.toLowerCase().includes(searchTerm.toLowerCase())));
+      const q = searchTerm.toLowerCase();
+      const driveMatch = selectedDriveFilter === 'ALL' || (inv.drive_id || 'drive_a') === selectedDriveFilter;
+      if (!driveMatch) return false;
+
+      const matchesSearch = !q ||
+        inv.invoice_number?.toLowerCase().includes(q) ||
+        inv.customer_name?.toLowerCase().includes(q) ||
+        inv.customer_phone?.toLowerCase().includes(q) ||
+        inv.vehicle_no?.toLowerCase().includes(q) ||
+        (inv.drive_id || '').toLowerCase().includes(q) ||
+        (inv.drive_id === 'drive_a' && q.includes('drive a')) ||
+        (inv.drive_id === 'drive_b' && q.includes('drive b')) ||
+        (inv.drive_id === 'drive_c' && q.includes('drive c')) ||
+        (inv.drive_id === 'drive_d' && q.includes('drive d')) ||
+        (inv.items && inv.items.some(it => (it.itemName || it.item_name)?.toLowerCase().includes(q)));
       
       const matchesDate = isWithinDateFilter(inv.invoice_date || inv.created_at);
       return matchesSearch && matchesDate;
     });
-  }, [cleanInvoices, searchTerm, dateFilter, selectedCustomDate, todayYMD, yesterdayYMD]);
+  }, [cleanInvoices, searchTerm, dateFilter, selectedCustomDate, selectedDriveFilter, todayYMD, yesterdayYMD]);
 
   // 3. FILTERED VEHICLES & LOGGED DISPATCHES (Filtered by date & search)
   const filteredVehicles = useMemo(() => {
     return vehicles.filter(v => {
-      const matchesSearch = 
-        v.vehicle_number?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        v.driver_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        v.vehicle_type?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        v.current_destination?.toLowerCase().includes(searchTerm.toLowerCase());
+      const q = searchTerm.toLowerCase();
+      const driveMatch = selectedDriveFilter === 'ALL' || (v.drive_id || 'drive_a') === selectedDriveFilter;
+      if (!driveMatch) return false;
+
+      const matchesSearch = !q ||
+        v.vehicle_number?.toLowerCase().includes(q) ||
+        v.driver_name?.toLowerCase().includes(q) ||
+        v.vehicle_type?.toLowerCase().includes(q) ||
+        (v.drive_id || '').toLowerCase().includes(q) ||
+        (v.drive_id === 'drive_a' && q.includes('drive a')) ||
+        (v.drive_id === 'drive_b' && q.includes('drive b')) ||
+        (v.drive_id === 'drive_c' && q.includes('drive c')) ||
+        (v.drive_id === 'drive_d' && q.includes('drive d')) ||
+        v.current_destination?.toLowerCase().includes(q);
       if (!matchesSearch) return false;
 
       if (dateFilter === 'ALL') return true;
@@ -235,7 +314,7 @@ export default function StockTransactions({
 
       return matchesVehicleDate || hasInvoiceOnDate || hasTransactionOnDate;
     });
-  }, [vehicles, searchTerm, dateFilter, selectedCustomDate, cleanInvoices, transactions, todayYMD, yesterdayYMD]);
+  }, [vehicles, searchTerm, dateFilter, selectedCustomDate, selectedDriveFilter, cleanInvoices, transactions, todayYMD, yesterdayYMD]);
 
   // 4. UNIFIED ACTIVITY TIMELINE (Chronologically sorted)
   const unifiedTimeline = useMemo(() => {
@@ -254,6 +333,8 @@ export default function StockTransactions({
         amount: Number(inv.total_amount || 0),
         vehicleNo: inv.vehicle_no || '',
         party: inv.customer_name,
+        drive_id: inv.drive_id || 'drive_a',
+        folder: 'Accounts & Vouchers',
         raw: inv
       });
     });
@@ -272,12 +353,58 @@ export default function StockTransactions({
         vehicleNo: t.vehicle_no || '',
         party: t.party_name,
         balanceAfter: t.balance_after,
+        drive_id: t.drive_id || 'drive_a',
+        folder: 'Warehouse Operations',
         raw: t
       });
     });
 
+    // Add Fleet Vehicles Logged
+    filteredVehicles.forEach(v => {
+      list.push({
+        id: `u-veh-${v.id || v.vehicle_number}`,
+        type: 'VEHICLE_LOG',
+        title: `Fleet Vehicle Registered: ${v.vehicle_number}`,
+        subTitle: `Driver: ${v.driver_name || 'Unassigned'} • Capacity: ${v.capacity_kg || 2000} kg • Type: ${v.vehicle_type || 'Truck'}`,
+        date: v.created_at || v.updated_at || 'Recent',
+        badge: 'FLEET VEHICLE',
+        badgeColor: 'bg-blue-100 text-blue-900 border-blue-300',
+        vehicleNo: v.vehicle_number,
+        party: v.driver_name,
+        drive_id: v.drive_id || 'drive_b',
+        folder: 'Logistics & Fleet',
+        raw: v
+      });
+    });
+
+    // Add Product & Inventory Entries
+    (inventory || []).filter(item => {
+      if (firm?.id && item.firm_id && item.firm_id !== firm.id) return false;
+      const q = searchTerm.toLowerCase();
+      const driveMatch = selectedDriveFilter === 'ALL' || (item.drive_id || 'drive_a') === selectedDriveFilter;
+      if (!driveMatch) return false;
+      if (q && !item.name?.toLowerCase().includes(q) && !item.sku?.toLowerCase().includes(q) && !item.category?.toLowerCase().includes(q)) {
+        return false;
+      }
+      return isWithinDateFilter(item.created_at);
+    }).forEach(item => {
+      list.push({
+        id: `u-prod-${item.id || item.sku}`,
+        type: 'PRODUCT_LOG',
+        title: `Product Catalog Entry: ${item.name}`,
+        subTitle: `SKU: ${item.sku || 'N/A'} • Category: ${item.category} • Current Stock: ${item.current_stock || 0} ${item.unit || 'pcs'}`,
+        date: item.created_at || 'Recent',
+        badge: 'PRODUCT ENTRY',
+        badgeColor: 'bg-indigo-100 text-indigo-900 border-indigo-300',
+        party: item.category,
+        drive_id: item.drive_id || 'drive_c',
+        folder: 'Product Specifications',
+        raw: item
+      });
+    });
+
     return list.sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
-  }, [filteredInvoices, filteredTransactions]);
+  }, [filteredInvoices, filteredTransactions, filteredVehicles, inventory, firm, searchTerm, selectedDriveFilter, dateFilter, selectedCustomDate]);
 
   // Overall Statistics
   const totalBilledValue = cleanInvoices.reduce((sum, inv) => sum + Number(inv.total_amount || 0), 0);
@@ -621,6 +748,40 @@ export default function StockTransactions({
               </button>
             )}
           </div>
+
+          {/* Storage Drive Filter */}
+          <div className="flex items-center gap-1 bg-white p-1 rounded-xl border border-slate-200 shadow-2xs">
+            <HardDrive className="w-3.5 h-3.5 text-blue-600 ml-1" />
+            <label htmlFor="history-drive-filter" className="text-[11px] font-bold text-slate-700 cursor-pointer">
+              Storage Drive:
+            </label>
+            <select
+              id="history-drive-filter"
+              value={selectedDriveFilter}
+              onChange={(e) => setSelectedDriveFilter(e.target.value)}
+              className={`px-2 py-0.5 rounded-lg text-xs font-bold border transition cursor-pointer focus:outline-none ${
+                selectedDriveFilter !== 'ALL'
+                  ? 'bg-blue-50 border-blue-400 text-blue-900 ring-1 ring-blue-400'
+                  : 'bg-slate-50 border-slate-300 text-slate-700'
+              }`}
+            >
+              <option value="ALL">All Drives (A, B, C, D)</option>
+              <option value="drive_a">Drive A (Primary - 15 GB)</option>
+              <option value="drive_b">Drive B (Secondary - 15 GB)</option>
+              <option value="drive_c">Drive C (Archive - 15 GB)</option>
+              <option value="drive_d">Drive D (Cold Backup - 15 GB)</option>
+            </select>
+            {selectedDriveFilter !== 'ALL' && (
+              <button
+                type="button"
+                onClick={() => setSelectedDriveFilter('ALL')}
+                className="text-slate-400 hover:text-rose-600 text-[10px] px-1 font-bold cursor-pointer"
+                title="Clear drive filter"
+              >
+                ✕
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -629,7 +790,7 @@ export default function StockTransactions({
         <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
         <input
           type="text"
-          placeholder="Search by Invoice # (e.g. INV-2026-...), Material, Customer, Vehicle No (GJ-18-...), Driver..."
+          placeholder="Search by Name, Date, Invoice #, Vehicle No, Material, Driver, or Drive (e.g. Drive A, Drive B)..."
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
           className="w-full text-xs pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-2xs font-medium"
@@ -911,6 +1072,7 @@ export default function StockTransactions({
                         <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${item.badgeColor}`}>
                           {item.badge}
                         </span>
+                        {getDriveBadge(item.drive_id)}
                         <h3 className="text-xs font-bold text-slate-900">
                           {item.title}
                         </h3>
@@ -923,8 +1085,20 @@ export default function StockTransactions({
                       <p className="text-xs text-slate-600 mt-1">
                         {item.subTitle}
                       </p>
+                      <div className="flex items-center gap-2 mt-1 text-[11px] font-medium text-slate-500 flex-wrap">
+                        <span className="flex items-center gap-1 font-mono text-slate-700">
+                          <HardDrive className="w-3 h-3 text-slate-400" />
+                          <span>Stored on: <strong>{getDriveLabel(item.drive_id)}</strong></span>
+                        </span>
+                        <span className="text-slate-300">•</span>
+                        <span>Folder: <span className="font-semibold text-slate-700">{item.folder || 'Operations'}</span></span>
+                        <span className="text-slate-300">•</span>
+                        <span className="text-emerald-700 font-semibold flex items-center gap-1">
+                          <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Cloud Storage Synced
+                        </span>
+                      </div>
                       <p className="text-[10px] text-slate-400 mt-0.5 font-mono">
-                        Date: {String(item.date).slice(0, 16).replace('T', ' ')}
+                        Logged Date: {String(item.date).slice(0, 16).replace('T', ' ')}
                       </p>
                     </div>
                   </div>
@@ -1010,6 +1184,7 @@ export default function StockTransactions({
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase tracking-wider text-[11px]">
                 <tr>
                   <th className="py-3 px-4">Material / Item</th>
+                  <th className="py-3 px-3 text-center">Storage Drive</th>
                   <th className="py-3 px-4 text-center">Inward Quantity</th>
                   <th className="py-3 px-4 text-center">Balance After</th>
                   <th className="py-3 px-4">Ref Number</th>
@@ -1022,7 +1197,7 @@ export default function StockTransactions({
               <tbody className="divide-y divide-slate-100">
                 {stockInList.length === 0 ? (
                   <tr>
-                    <td colSpan="8" className="py-10 text-center text-slate-400 text-xs">
+                    <td colSpan="9" className="py-10 text-center text-slate-400 text-xs">
                       No stock inward (Stock In) records found for <strong className="text-slate-600">{getDateFilterLabel()}</strong>.
                     </td>
                   </tr>
@@ -1031,6 +1206,9 @@ export default function StockTransactions({
                     <tr key={t.id} className="hover:bg-emerald-50/40 transition">
                       <td className="py-3 px-4 font-bold text-slate-900">
                         {t.item_name}
+                      </td>
+                      <td className="py-3 px-3 text-center">
+                        {getDriveBadge(t.drive_id)}
                       </td>
                       <td className="py-3 px-4 text-center font-mono font-bold text-emerald-700">
                         +{t.quantity} {t.unit || 'pcs'}
@@ -1107,6 +1285,7 @@ export default function StockTransactions({
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase tracking-wider text-[11px]">
                 <tr>
                   <th className="py-3 px-4">Dispatched Material</th>
+                  <th className="py-3 px-3 text-center">Storage Drive</th>
                   <th className="py-3 px-4 text-center">Quantity Deducted</th>
                   <th className="py-3 px-4 text-center">Remaining Balance</th>
                   <th className="py-3 px-4">Invoice / Bill Ref</th>
@@ -1119,7 +1298,7 @@ export default function StockTransactions({
               <tbody className="divide-y divide-slate-100">
                 {stockOutList.length === 0 ? (
                   <tr>
-                    <td colSpan="8" className="py-10 text-center text-slate-400 text-xs">
+                    <td colSpan="9" className="py-10 text-center text-slate-400 text-xs">
                       No stock dispatch (Stock Out) records found for <strong className="text-slate-600">{getDateFilterLabel()}</strong>.
                     </td>
                   </tr>
@@ -1128,6 +1307,9 @@ export default function StockTransactions({
                     <tr key={t.id} className="hover:bg-rose-50/40 transition">
                       <td className="py-3 px-4 font-bold text-slate-900">
                         {t.item_name}
+                      </td>
+                      <td className="py-3 px-3 text-center">
+                        {getDriveBadge(t.drive_id)}
                       </td>
                       <td className="py-3 px-4 text-center font-mono font-bold text-rose-700">
                         -{t.quantity} {t.unit || 'pcs'}
@@ -1204,6 +1386,7 @@ export default function StockTransactions({
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase tracking-wider text-[11px]">
                 <tr>
                   <th className="py-3 px-4">Vehicle No</th>
+                  <th className="py-3 px-3 text-center">Storage Drive</th>
                   <th className="py-3 px-4">Type / Model</th>
                   <th className="py-3 px-4">Driver Name &amp; Phone</th>
                   <th className="py-3 px-4">Capacity</th>
@@ -1215,7 +1398,7 @@ export default function StockTransactions({
               <tbody className="divide-y divide-slate-100">
                 {filteredVehicles.length === 0 ? (
                   <tr>
-                    <td colSpan="7" className="py-10 text-center text-slate-400 text-xs">
+                    <td colSpan="8" className="py-10 text-center text-slate-400 text-xs">
                       No fleet vehicles or delivery trips logged for <strong className="text-slate-600">{getDateFilterLabel()}</strong>.
                     </td>
                   </tr>
@@ -1229,6 +1412,9 @@ export default function StockTransactions({
                       <tr key={v.id || v.vehicle_number} className="hover:bg-blue-50/40 transition">
                         <td className="py-3 px-4 font-mono font-black text-blue-900 text-xs">
                           🚛 {v.vehicle_number}
+                        </td>
+                        <td className="py-3 px-3 text-center">
+                          {getDriveBadge(v.drive_id)}
                         </td>
                         <td className="py-3 px-4 text-slate-700 font-medium">
                           {v.vehicle_type || 'Truck'}

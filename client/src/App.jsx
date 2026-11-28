@@ -387,12 +387,12 @@ export default function App() {
     }
   };
 
-  const handleStockMovement = async ({ type, itemId, quantity, unitCost, referenceNumber, partyName, notes }) => {
+  const handleStockMovement = async ({ type, itemId, quantity, unitCost, referenceNumber, partyName, notes, driveId }) => {
     let res;
     if (type === 'STOCK_IN') {
-      res = await inventoryService.stockIn({ itemId, quantity, unitCost, referenceNumber, partyName, notes });
+      res = await inventoryService.stockIn({ itemId, quantity, unitCost, referenceNumber, partyName, notes, driveId });
     } else {
-      res = await inventoryService.stockOut({ itemId, quantity, referenceNumber, partyName, notes });
+      res = await inventoryService.stockOut({ itemId, quantity, referenceNumber, partyName, notes, driveId });
     }
 
     if (res.error) {

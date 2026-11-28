@@ -208,7 +208,7 @@ export default function Dashboard({
             onClick={() => setActiveTab && setActiveTab('data')}
             className="px-3.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold transition border border-blue-200 cursor-pointer shadow-xs"
           >
-            Manage 5x Drives
+            Manage Cloud DATA
           </button>
         </div>
 

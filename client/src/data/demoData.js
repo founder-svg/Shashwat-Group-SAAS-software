@@ -238,7 +238,13 @@ export function getDemoInventory() {
       location: 'Plywood Warehouse - Rack 108',
       created_at: getTodayYMD(20)
     }
-  ];
+  ].map((item, idx) => {
+    const drives = ['drive_a', 'drive_b', 'drive_c', 'drive_d'];
+    return {
+      ...item,
+      drive_id: item.drive_id || drives[idx % drives.length]
+    };
+  });
 }
 
 export function getDemoVehicles() {
@@ -328,7 +334,13 @@ export function getDemoVehicles() {
       notes: 'Express delivery vehicle for urgent flush door and veneer deliveries.',
       created_at: getTodayYMD(20)
     }
-  ];
+  ].map((item, idx) => {
+    const drives = ['drive_a', 'drive_b', 'drive_c', 'drive_d'];
+    return {
+      ...item,
+      drive_id: item.drive_id || drives[idx % drives.length]
+    };
+  });
 }
 
 export function getDemoInvoices() {
@@ -595,7 +607,13 @@ export function getDemoInvoices() {
       ],
       created_at: tenDaysAgo
     }
-  ];
+  ].map((inv, idx) => {
+    const drives = ['drive_a', 'drive_b', 'drive_c', 'drive_d'];
+    return {
+      ...inv,
+      drive_id: inv.drive_id || drives[idx % drives.length]
+    };
+  });
 }
 
 export function getDemoTransactions() {
@@ -732,7 +750,13 @@ export function getDemoTransactions() {
       transaction_date: sevenDaysAgo,
       created_at: sevenDaysAgo
     }
-  ];
+  ].map((t, idx) => {
+    const drives = ['drive_a', 'drive_b', 'drive_c', 'drive_d'];
+    return {
+      ...t,
+      drive_id: t.drive_id || drives[idx % drives.length]
+    };
+  });
 }
 
 export function getDemoDriveFiles() {

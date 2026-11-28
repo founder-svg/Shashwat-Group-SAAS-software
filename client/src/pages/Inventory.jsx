@@ -15,12 +15,14 @@ import {
   Edit2,
   Trash2,
   FileSpreadsheet,
-  Send
+  Send,
+  HardDrive
 } from 'lucide-react';
 import { calculateCft, isPlywoodItem } from '../utils/woodCalculator';
 import StockSheetModal from '../components/StockSheetModal';
 import WhatsAppModal from '../components/WhatsAppModal';
 import LiquidNavbar from '../components/ui/liquid-glass-navbar';
+import { driveService } from '../services/driveService';
 
 export default function Inventory({ 
   firm,
@@ -63,6 +65,7 @@ export default function Inventory({
   const [sellingPrice, setSellingPrice] = useState('');
   const [initialStock, setInitialStock] = useState('0');
   const [minReorderLevel, setMinReorderLevel] = useState('10');
+  const [itemDriveId, setItemDriveId] = useState(() => driveService.getDefaultTargetDrive());
 
   const openEditModal = (item) => {
     setEditingItem(item);
@@ -127,7 +130,8 @@ export default function Inventory({
       selling_price: parseFloat(sellingPrice) || 0,
       current_stock: parseFloat(initialStock) || 0,
       initial_stock: parseFloat(initialStock) || 0,
-      min_reorder_level: parseFloat(minReorderLevel) || 10
+      min_reorder_level: parseFloat(minReorderLevel) || 10,
+      drive_id: itemDriveId || driveService.getDefaultTargetDrive()
     });
 
     setShowAddModal(false);
@@ -298,7 +302,12 @@ export default function Inventory({
 
                       {/* Product Name */}
                       <td className="py-3 px-3 font-semibold text-slate-900">
-                        {item.name}
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span>{item.name}</span>
+                          <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-slate-100 text-slate-700 border border-slate-200 font-mono">
+                            💾 {(item.drive_id || 'drive_a').replace('_', ' ').toUpperCase()}
+                          </span>
+                        </div>
                         <span className="block text-[10px] text-slate-400 font-normal">
                           Type: {item.item_type?.replace('_', ' ')}
                         </span>
@@ -758,6 +767,26 @@ export default function Inventory({
                     className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg focus:outline-none"
                   />
                 </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1 flex items-center gap-1.5">
+                  <HardDrive className="w-3.5 h-3.5 text-blue-600" />
+                  <span>Cloud Storage Target Drive</span>
+                </label>
+                <select
+                  value={itemDriveId}
+                  onChange={(e) => setItemDriveId(e.target.value)}
+                  className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg bg-white font-semibold text-slate-800 focus:ring-2 focus:ring-blue-500/20"
+                >
+                  <option value="drive_a">Drive A (Primary Active Storage - 15 GB)</option>
+                  <option value="drive_b">Drive B (Secondary Cloud Storage - 15 GB)</option>
+                  <option value="drive_c">Drive C (Extended Archive Storage - 15 GB)</option>
+                  <option value="drive_d">Drive D (Cold Backup Storage - 15 GB)</option>
+                </select>
+                <p className="text-[10px] text-slate-500 mt-1">
+                  Item stock record and movement vouchers will be stored in this drive.
+                </p>
               </div>
 
               <div className="flex justify-end space-x-2 pt-3 border-t border-slate-200">

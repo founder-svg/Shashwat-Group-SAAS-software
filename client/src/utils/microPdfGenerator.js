@@ -955,7 +955,7 @@ class ClientMicroPdfGenerator {
     streamCommands.push(`${darkColor} rg`);
     streamCommands.push(`0 0 595 18 re f`);
     streamCommands.push(`1 1 1 rg`);
-    streamCommands.push(`BT /F1 8 Tf 160 6 Td (${this.escapePdfText(firmName)} - Pending Orders Module Part 1) Tj ET`);
+    streamCommands.push(`BT /F1 8 Tf 160 6 Td (${this.escapePdfText(firmName)} - Pending Orders - Stock In/Out Document) Tj ET`);
 
     return this.buildPdfBlob(streamCommands.join('\n'));
   }
@@ -1058,7 +1058,7 @@ class ClientMicroPdfGenerator {
     streamCommands.push(`${darkColor} rg`);
     streamCommands.push(`0 0 595 18 re f`);
     streamCommands.push(`1 1 1 rg`);
-    streamCommands.push(`BT /F1 8 Tf 160 6 Td (${this.escapePdfText(firmName)} - Pending Orders Module Part 2) Tj ET`);
+    streamCommands.push(`BT /F1 8 Tf 160 6 Td (${this.escapePdfText(firmName)} - Pending Orders - Vendor Procurement Order) Tj ET`);
 
     return this.buildPdfBlob(streamCommands.join('\n'));
   }
@@ -1066,6 +1066,94 @@ class ClientMicroPdfGenerator {
   downloadVendorOrderPdf({ order, firm }) {
     const { blob, sizeKB } = this.generateVendorOrderPdfBlob({ order, firm });
     const fileName = `Vendor_Order_${order.po_number || 'PO'}.pdf`;
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    return { fileName, sizeKB, blob };
+  }
+
+  // --------------------------------------------------------------------------
+  // AVG (AVERAGE) ANALYSIS PDF: Formula AVG = weighted / cft
+  // --------------------------------------------------------------------------
+  generateAvgPdfBlob({ entry, firm }) {
+    const firmName = firm?.name || 'SHASHWAT GROUP';
+    const driveName = (entry.drive_id || 'drive_a').toUpperCase().replace('_', ' ');
+    const isAshapura = firmName.toLowerCase().includes('ashapura');
+    const primaryColor = isAshapura ? '0.75 0.5 0.05' : '0.1 0.45 0.9';
+    const darkColor = '0.08 0.12 0.22';
+
+    const streamCommands = [];
+
+    // Header Band
+    streamCommands.push(`${primaryColor} rg`);
+    streamCommands.push(`0 780 595 62 re f`);
+
+    streamCommands.push(`1 1 1 rg`);
+    streamCommands.push(`BT /F2 16 Tf 50 812 Td (${this.escapePdfText(firmName.toUpperCase())}) Tj ET`);
+    streamCommands.push(`BT /F1 9 Tf 50 795 Td (AVERAGE ANALYSIS CERTIFICATE - FORMULA: AVG = WEIGHTED / CFT) Tj ET`);
+
+    // Document Details Box
+    streamCommands.push(`0.95 0.97 1 rg`);
+    streamCommands.push(`40 700 515 65 re f`);
+    streamCommands.push(`0.8 0.85 0.95 RG 1 w`);
+    streamCommands.push(`40 700 515 65 re s`);
+
+    streamCommands.push(`0 0 0 rg`);
+    streamCommands.push(`BT /F2 10.5 Tf 55 745 Td (Analysis Ref: ${this.escapePdfText(entry.batch_ref || 'AVG-REF')}) Tj ET`);
+    streamCommands.push(`BT /F1 9 Tf 55 728 Td (Date: ${this.escapePdfText(entry.date || 'Today')}   |   Storage Drive: ${this.escapePdfText(driveName)}) Tj ET`);
+    streamCommands.push(`BT /F1 9 Tf 55 711 Td (Material / Lot: ${this.escapePdfText(entry.item_name || 'Timber & Plywood Consignment')}) Tj ET`);
+
+    // Formula Callout Card
+    streamCommands.push(`0.9 0.94 1 rg`);
+    streamCommands.push(`40 605 515 75 re f`);
+    streamCommands.push(`0.2 0.5 0.9 RG 1.5 w`);
+    streamCommands.push(`40 605 515 75 re s`);
+
+    streamCommands.push(`0.1 0.3 0.7 rg`);
+    streamCommands.push(`BT /F2 12 Tf 55 660 Td (CORE FORMULA:   AVG = WEIGHTED / CFT) Tj ET`);
+    streamCommands.push(`0 0 0 rg`);
+    streamCommands.push(`BT /F1 9.5 Tf 55 640 Td (Weighted Metric Input: ${Number(entry.weighted_value || 0).toLocaleString('en-IN')}) Tj ET`);
+    streamCommands.push(`BT /F1 9.5 Tf 55 622 Td (Total Volume in Cubic Feet (CFT): ${Number(entry.cft || 0).toLocaleString('en-IN')} CFT) Tj ET`);
+
+    // Calculated AVG Result Highlight Banner
+    streamCommands.push(`0.12 0.55 0.35 rg`);
+    streamCommands.push(`40 500 515 85 re f`);
+
+    streamCommands.push(`1 1 1 rg`);
+    streamCommands.push(`BT /F2 13 Tf 55 560 Td (CALCULATED AVERAGE RESULT (AVG):) Tj ET`);
+    streamCommands.push(`BT /F2 20 Tf 55 530 Td (${Number(entry.avg || 0).toFixed(2)} ${this.escapePdfText(entry.unit || 'per CFT')}) Tj ET`);
+    streamCommands.push(`BT /F1 9 Tf 55 512 Td (Result verified: ${Number(entry.weighted_value || 0).toLocaleString('en-IN')} / ${Number(entry.cft || 0).toLocaleString('en-IN')} = ${Number(entry.avg || 0).toFixed(2)}) Tj ET`);
+
+    // Notes
+    if (entry.notes) {
+      streamCommands.push(`0.96 0.96 0.96 rg`);
+      streamCommands.push(`40 440 515 45 re f`);
+      streamCommands.push(`0 0 0 rg`);
+      streamCommands.push(`BT /F2 9 Tf 55 465 Td (Notes & Operational Context:) Tj ET`);
+      streamCommands.push(`BT /F1 8.5 Tf 55 450 Td (${this.escapePdfText(entry.notes)}) Tj ET`);
+    }
+
+    // Signatures
+    streamCommands.push(`BT /F2 8.5 Tf 55 380 Td (Verified By Quality Inspector) Tj ET`);
+    streamCommands.push(`BT /F2 8.5 Tf 380 380 Td (For ${this.escapePdfText(firmName)}) Tj ET`);
+
+    // Bottom Bar
+    streamCommands.push(`${darkColor} rg`);
+    streamCommands.push(`0 0 595 18 re f`);
+    streamCommands.push(`1 1 1 rg`);
+    streamCommands.push(`BT /F1 8 Tf 160 6 Td (${this.escapePdfText(firmName)} - Pending Orders - AVG Analysis Report) Tj ET`);
+
+    return this.buildPdfBlob(streamCommands.join('\n'));
+  }
+
+  downloadAvgPdf({ entry, firm }) {
+    const { blob, sizeKB } = this.generateAvgPdfBlob({ entry, firm });
+    const fileName = `Average_Analysis_${entry.batch_ref || 'AVG'}.pdf`;
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;

@@ -25,7 +25,14 @@ import {
   BadgePercent,
   Ruler,
   TrendingUp,
-  PackageCheck
+  PackageCheck,
+  Calculator,
+  Percent,
+  Divide,
+  Scale,
+  RefreshCw,
+  Send,
+  ArrowLeftRight
 } from 'lucide-react';
 import { pendingOrdersService, getTodayYMD } from '../services/pendingOrdersService';
 import { driveService } from '../services/driveService';
@@ -36,23 +43,25 @@ import LiquidNavbar from '../components/ui/liquid-glass-navbar';
 import { clientMicroPdf } from '../utils/microPdfGenerator';
 import { computeGrandTotals } from '../data/tallyDemoData';
 
-export default function PendingOrders({ firm }) {
+export default function PendingOrders({ firm, onRefreshHistory }) {
   const isAshapura = firm?.id === 'shashwat_ashapura_woods' || firm?.name?.toLowerCase().includes('ashapura');
   const firmName = firm?.name || (isAshapura ? 'SHASHWAT ASHAPURA WOODS' : 'SHASHWAT WOODS');
 
-  // Sub-tabs: 'overview' | 'part1_challans' | 'part2_vendors'
+  // Sub-tabs: 'overview' | 'stock_in_out' | 'avg_analysis' | 'vendor_orders'
   const [activeSubTab, setActiveSubTab] = useState('overview');
 
-  // Data state
+  // Stock In / Out view filter: 'ALL' | 'STOCK_INPUT' | 'STOCK_OUTPUT'
+  const [stockViewMode, setStockViewMode] = useState('ALL');
+
+  // Data states
   const [challans, setChallans] = useState(() => pendingOrdersService.getChallans());
   const [vendorOrders, setVendorOrders] = useState(() => pendingOrdersService.getVendorOrders());
+  const [avgEntries, setAvgEntries] = useState(() => pendingOrdersService.getAvgEntries());
 
   // Search & Filter state
   const [searchTerm, setSearchTerm] = useState('');
-  const [movementFilter, setMovementFilter] = useState('ALL'); // ALL, STOCK_INPUT, STOCK_OUTPUT
   const [vendorStatusFilter, setVendorStatusFilter] = useState('ALL'); // ALL, PENDING, PARTIALLY_RECEIVED, COMPLETED
   const [driveFilter, setDriveFilter] = useState('ALL');
-  const [sortBy, setSortBy] = useState('date_desc'); // date_desc, date_asc, challan_asc
 
   // Preview Modal
   const [previewData, setPreviewData] = useState(null);
@@ -65,7 +74,7 @@ export default function PendingOrders({ firm }) {
   const [editingVendorOrder, setEditingVendorOrder] = useState(null);
 
   // --------------------------------------------------------------------------
-  // FORM STATES: PART 1 CHALLAN
+  // FORM STATES: STOCK IN / OUT
   // --------------------------------------------------------------------------
   const [chNo, setChNo] = useState('');
   const [chDate, setChDate] = useState(getTodayYMD(0));
@@ -90,7 +99,20 @@ export default function PendingOrders({ firm }) {
   const [chTallySections, setChTallySections] = useState([]);
 
   // --------------------------------------------------------------------------
-  // FORM STATES: PART 2 VENDOR ORDERS
+  // FORM STATES: AVG (AVERAGE) CALCULATOR: Formula AVG = weighted / cft
+  // --------------------------------------------------------------------------
+  const [avgBatchRef, setAvgBatchRef] = useState('');
+  const [avgDate, setAvgDate] = useState(getTodayYMD(0));
+  const [avgItemName, setAvgItemName] = useState('');
+  const [avgWeighted, setAvgWeighted] = useState('');
+  const [avgCft, setAvgCft] = useState('');
+  const [avgUnit, setAvgUnit] = useState('₹ / CFT');
+  const [avgNotes, setAvgNotes] = useState('');
+  const [avgDriveId, setAvgDriveId] = useState(() => driveService.getDefaultTargetDrive() || 'drive_a');
+  const [avgResult, setAvgResult] = useState(0);
+
+  // --------------------------------------------------------------------------
+  // FORM STATES: VENDOR ORDERS
   // --------------------------------------------------------------------------
   const [voPoNumber, setVoPoNumber] = useState('');
   const [voOrderDate, setVoOrderDate] = useState(getTodayYMD(0));
@@ -118,7 +140,7 @@ export default function PendingOrders({ firm }) {
   const [voDriveId, setVoDriveId] = useState(() => driveService.getDefaultTargetDrive() || 'drive_a');
   const [voTallySections, setVoTallySections] = useState([]);
 
-  // Auto-calculate Sq.Ft and CFT for Part 1 Challan
+  // Auto-calculate Sq.Ft and CFT for Stock In / Out
   useEffect(() => {
     const l = parseFloat(chLength) || 0;
     const w = parseFloat(chWidth) || 0;
@@ -132,7 +154,7 @@ export default function PendingOrders({ firm }) {
     }
   }, [chLength, chWidth, chThickness, chPeace]);
 
-  // Auto-calculate valuation for Part 2 Vendor Orders
+  // Auto-calculate valuation for Vendor Orders
   useEffect(() => {
     const p = parseFloat(voPeace) || 0;
     const r = parseFloat(voRate) || 0;
@@ -142,12 +164,24 @@ export default function PendingOrders({ firm }) {
     }
   }, [voPeace, voRate]);
 
+  // Real-time calculation of AVG = weighted / cft
+  useEffect(() => {
+    const w = parseFloat(avgWeighted) || 0;
+    const c = parseFloat(avgCft) || 0;
+    if (c > 0) {
+      setAvgResult(Number((w / c).toFixed(2)));
+    } else {
+      setAvgResult(0);
+    }
+  }, [avgWeighted, avgCft]);
+
   // --------------------------------------------------------------------------
-  // KPI CALCULATIONS FOR OVERVIEW
+  // KPI CALCULATIONS FOR OVERVIEW & ANALYTICS
   // --------------------------------------------------------------------------
+  const inputChallans = useMemo(() => challans.filter(c => c.movement_type === 'STOCK_INPUT'), [challans]);
+  const outputChallans = useMemo(() => challans.filter(c => c.movement_type === 'STOCK_OUTPUT'), [challans]);
+
   const kpis = useMemo(() => {
-    const inputChallans = challans.filter(c => c.movement_type === 'STOCK_INPUT');
-    const outputChallans = challans.filter(c => c.movement_type === 'STOCK_OUTPUT');
     const totalInputPcs = inputChallans.reduce((s, c) => s + (Number(c.peace) || 0), 0);
     const totalOutputPcs = outputChallans.reduce((s, c) => s + (Number(c.peace) || 0), 0);
     const totalInputCft = inputChallans.reduce((s, c) => s + (Number(c.cft) || 0), 0);
@@ -159,6 +193,12 @@ export default function PendingOrders({ firm }) {
     const totalPoPcs = pendingPOs.reduce((s, o) => s + (Number(o.peace) || 0), 0);
     const totalPoCft = pendingPOs.reduce((s, o) => s + (Number(o.cft) || 0), 0);
 
+    // Dynamic Average Calculations: Formula AVG = weighted / cft
+    const avgVendorRate = totalPoCft > 0 ? (totalPoAmount / totalPoCft).toFixed(2) : '0.00';
+    const overallAvgResult = (avgEntries.length > 0)
+      ? (avgEntries.reduce((s, a) => s + (Number(a.avg) || 0), 0) / avgEntries.length).toFixed(2)
+      : '0.00';
+
     return {
       challansCount: challans.length,
       inputChallansCount: inputChallans.length,
@@ -167,18 +207,34 @@ export default function PendingOrders({ firm }) {
       totalOutputPcs,
       totalInputCft: totalInputCft.toFixed(2),
       totalOutputCft: totalOutputCft.toFixed(2),
+      netCftBalance: (totalInputCft - totalOutputCft).toFixed(2),
       vendorOrdersCount: vendorOrders.length,
       pendingPOsCount: pendingPOs.length,
       totalPoAmount,
       totalBalanceDue,
       totalPoPcs,
-      totalPoCft: totalPoCft.toFixed(2)
+      totalPoCft: totalPoCft.toFixed(2),
+      avgVendorRate,
+      overallAvgResult,
+      avgEntriesCount: avgEntries.length
     };
-  }, [challans, vendorOrders]);
+  }, [challans, inputChallans, outputChallans, vendorOrders, avgEntries]);
 
   // --------------------------------------------------------------------------
-  // ACTIONS: CHALLAN
+  // ACTIONS: STOCK IN / OUT
   // --------------------------------------------------------------------------
+  const handleOpenAddStockIn = () => {
+    setChMovement('STOCK_INPUT');
+    setChNo(`IN-2026-${Date.now().toString().slice(-4)}`);
+    setShowAddChallanModal(true);
+  };
+
+  const handleOpenAddStockOut = () => {
+    setChMovement('STOCK_OUTPUT');
+    setChNo(`OUT-2026-${Date.now().toString().slice(-4)}`);
+    setShowAddChallanModal(true);
+  };
+
   const handleAddChallanSubmit = (e) => {
     e.preventDefault();
     if (!chPartyName.trim() || !chItemName.trim()) {
@@ -195,7 +251,7 @@ export default function PendingOrders({ firm }) {
     }
 
     const created = pendingOrdersService.addChallan({
-      challan_number: chNo.trim() || `CH-2026-${Date.now().toString().slice(-4)}`,
+      challan_number: chNo.trim() || `${chMovement === 'STOCK_INPUT' ? 'IN' : 'OUT'}-2026-${Date.now().toString().slice(-4)}`,
       challan_date: chDate,
       movement_type: chMovement,
       firm_id: firm?.id || 'shashwat_woods',
@@ -206,7 +262,7 @@ export default function PendingOrders({ firm }) {
       driver_name: chDriverName.trim(),
       driver_phone: chDriverPhone.trim(),
       item_name: chItemName.trim(),
-      sku: chSku.trim() || 'CH-ITEM',
+      sku: chSku.trim() || 'STOCK-ITEM',
       length: chLength,
       width: chWidth,
       thickness: chThickness,
@@ -224,6 +280,8 @@ export default function PendingOrders({ firm }) {
 
     setChallans(pendingOrdersService.getChallans());
     setShowAddChallanModal(false);
+    if (onRefreshHistory) onRefreshHistory();
+
     // Reset form
     setChNo('');
     setChPartyName('');
@@ -233,9 +291,97 @@ export default function PendingOrders({ firm }) {
   };
 
   const handleDeleteChallan = (id) => {
-    if (confirm('Are you sure you want to delete this challan entry?')) {
+    if (confirm('Are you sure you want to delete this record?')) {
       pendingOrdersService.deleteChallan(id);
       setChallans(pendingOrdersService.getChallans());
+      if (onRefreshHistory) onRefreshHistory();
+    }
+  };
+
+  // --------------------------------------------------------------------------
+  // ACTIONS: AVG (AVERAGE) CALCULATOR & ANALYSIS
+  // --------------------------------------------------------------------------
+  const handleAddAvgSubmit = (e) => {
+    e.preventDefault();
+    const w = parseFloat(avgWeighted);
+    const c = parseFloat(avgCft);
+    if (!w || !c || c === 0) {
+      alert('Please enter valid Weighted Value and CFT (> 0) to calculate AVG = weighted / cft.');
+      return;
+    }
+
+    const created = pendingOrdersService.addAvgEntry({
+      batch_ref: avgBatchRef.trim() || `AVG-${Date.now().toString().slice(-4)}`,
+      date: avgDate,
+      item_name: avgItemName.trim() || 'Consignment Analysis',
+      weighted_value: w,
+      cft: c,
+      unit: avgUnit,
+      notes: avgNotes.trim(),
+      drive_id: avgDriveId,
+      firm_id: firm?.id || 'shashwat_woods'
+    });
+
+    setAvgEntries(pendingOrdersService.getAvgEntries());
+    if (onRefreshHistory) onRefreshHistory();
+
+    // Reset form
+    setAvgBatchRef('');
+    setAvgItemName('');
+    setAvgWeighted('');
+    setAvgCft('');
+    setAvgNotes('');
+    alert(`✅ AVG Calculation Saved: ${created.avg} ${created.unit} recorded into ${created.drive_id.toUpperCase()}.`);
+  };
+
+  const handleDeleteAvg = (id) => {
+    if (confirm('Are you sure you want to delete this AVG analysis record?')) {
+      pendingOrdersService.deleteAvgEntry(id);
+      setAvgEntries(pendingOrdersService.getAvgEntries());
+      if (onRefreshHistory) onRefreshHistory();
+    }
+  };
+
+  const handleDownloadAvgPdf = (entry) => {
+    clientMicroPdf.downloadAvgPdf({ entry, firm });
+  };
+
+  const handleShareAvgWhatsApp = (entry) => {
+    const msg = `📐 *${firmName} - AVERAGE (AVG) ANALYSIS REPORT* 📊\n\n` +
+      `*Formula:* AVG = weighted / cft\n` +
+      `*Analysis Ref:* ${entry.batch_ref}\n` +
+      `*Date:* ${entry.date}\n` +
+      `*Consignment / Material:* ${entry.item_name}\n` +
+      `*Weighted Input:* ${Number(entry.weighted_value).toLocaleString('en-IN')}\n` +
+      `*Total Volume (CFT):* ${entry.cft} CFT\n` +
+      `*Calculated Result (AVG):* *${Number(entry.avg).toFixed(2)} ${entry.unit || ''}*\n` +
+      `*Storage Drive:* Stored in ${entry.drive_id?.toUpperCase()}\n\n` +
+      `_Official calculation certified via Shashwat Group Enterprise CRM._`;
+    const url = `https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`;
+    window.open(url, '_blank');
+  };
+
+  // Quick fill AVG from Stock In / Out or Vendor Order
+  const handleQuickFillAvgFromStockIn = () => {
+    if (inputChallans.length > 0) {
+      const first = inputChallans[0];
+      setAvgBatchRef(`AVG-${first.challan_number}`);
+      setAvgItemName(first.item_name);
+      setAvgCft(first.cft?.toString() || '100');
+      // Approximate weighted value (e.g. Rate * CFT or Pcs * weight)
+      setAvgWeighted((parseFloat(first.cft || 100) * 500).toString());
+      setAvgUnit('₹ / CFT');
+    }
+  };
+
+  const handleQuickFillAvgFromVendorOrder = () => {
+    if (vendorOrders.length > 0) {
+      const first = vendorOrders[0];
+      setAvgBatchRef(`AVG-${first.po_number}`);
+      setAvgItemName(first.item_name);
+      setAvgWeighted(first.total_amount?.toString() || '500000');
+      setAvgCft(first.cft?.toString() || '1000');
+      setAvgUnit('₹ / CFT');
     }
   };
 
@@ -257,12 +403,12 @@ export default function PendingOrders({ firm }) {
       if (grand.grandCft > 0) finalCft = grand.grandCft.toFixed(2);
     }
 
-    const tot = parseFloat(voTotalAmount) || (pCount * (parseFloat(voRate) || 0));
+    const tAmount = parseFloat(voTotalAmount) || 0;
     const adv = parseFloat(voAdvancePaid) || 0;
-    const bal = Math.max(0, tot - adv);
+    const bal = Math.max(0, tAmount - adv);
 
     const created = pendingOrdersService.addVendorOrder({
-      po_number: voPoNumber.trim() || `PO-VND-${Date.now().toString().slice(-4)}`,
+      po_number: voPoNumber.trim() || `PO-VND-2026-${Date.now().toString().slice(-4)}`,
       order_date: voOrderDate,
       expected_delivery_date: voExpectedDate,
       firm_id: firm?.id || 'shashwat_woods',
@@ -272,7 +418,7 @@ export default function PendingOrders({ firm }) {
       vendor_address: voVendorAddress.trim(),
       vendor_gstin: voVendorGstin.trim(),
       item_name: voItemName.trim(),
-      sku: voSku.trim() || 'PO-ITEM',
+      sku: voSku.trim() || 'VND-ITEM',
       length: voLength,
       width: voWidth,
       thickness: voThickness,
@@ -281,7 +427,7 @@ export default function PendingOrders({ firm }) {
       sqft: voSqft,
       cft: finalCft,
       rate: parseFloat(voRate) || 0,
-      total_amount: tot,
+      total_amount: tAmount,
       advance_paid: adv,
       balance_due: bal,
       priority: voPriority,
@@ -289,11 +435,14 @@ export default function PendingOrders({ firm }) {
       specifics: voSpecifics.trim(),
       notes: voNotes.trim(),
       drive_id: voDriveId,
-      tally_sections: voTallySections
+      tally_sections: voTallySections,
+      tally_date: voOrderDate
     });
 
     setVendorOrders(pendingOrdersService.getVendorOrders());
     setShowAddVendorModal(false);
+    if (onRefreshHistory) onRefreshHistory();
+
     // Reset form
     setVoPoNumber('');
     setVoVendorName('');
@@ -306,10 +455,11 @@ export default function PendingOrders({ firm }) {
     if (confirm('Are you sure you want to delete this vendor pending order?')) {
       pendingOrdersService.deleteVendorOrder(id);
       setVendorOrders(pendingOrdersService.getVendorOrders());
+      if (onRefreshHistory) onRefreshHistory();
     }
   };
 
-  // Filtered Challans
+  // Filtered Stock In / Out
   const filteredChallans = useMemo(() => {
     return challans.filter(c => {
       const matchesSearch = 
@@ -317,11 +467,11 @@ export default function PendingOrders({ firm }) {
         (c.party_name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
         (c.item_name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
         (c.vehicle_no || '').toLowerCase().includes(searchTerm.toLowerCase());
-      const matchesMov = movementFilter === 'ALL' || c.movement_type === movementFilter;
+      const matchesMov = stockViewMode === 'ALL' || c.movement_type === stockViewMode;
       const matchesDrive = driveFilter === 'ALL' || c.drive_id === driveFilter;
       return matchesSearch && matchesMov && matchesDrive;
     });
-  }, [challans, searchTerm, movementFilter, driveFilter]);
+  }, [challans, searchTerm, stockViewMode, driveFilter]);
 
   // Filtered Vendor Orders
   const filteredVendorOrders = useMemo(() => {
@@ -337,11 +487,24 @@ export default function PendingOrders({ firm }) {
     });
   }, [vendorOrders, searchTerm, vendorStatusFilter, driveFilter]);
 
-  // Liquid Glass Navigation Tabs definition
+  // Filtered AVG Entries
+  const filteredAvgEntries = useMemo(() => {
+    return avgEntries.filter(a => {
+      const matchesSearch =
+        (a.batch_ref || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (a.item_name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (a.notes || '').toLowerCase().includes(searchTerm.toLowerCase());
+      const matchesDrive = driveFilter === 'ALL' || a.drive_id === driveFilter;
+      return matchesSearch && matchesDrive;
+    });
+  }, [avgEntries, searchTerm, driveFilter]);
+
+  // Navigation Tabs definition (No Part 1 or Part 2 text!)
   const subTabs = [
-    { id: 'overview', label: '📊 Pending Orders Overview', fx: 'glow' },
-    { id: 'part1_challans', label: '🚚 Part 1: Challan Stock In/Out', fx: 'drop' },
-    { id: 'part2_vendors', label: '🏢 Part 2: Vendor Pending Orders', fx: 'pop' }
+    { id: 'overview', label: '📊 Overview', fx: 'glow' },
+    { id: 'stock_in_out', label: '🚚 Stock In / Out', fx: 'drop' },
+    { id: 'avg_analysis', label: '📐 Avg (Average)', fx: 'spin' },
+    { id: 'vendor_orders', label: '🏢 Vendor Pending Orders', fx: 'pop' }
   ];
   const activeSubTabIdx = Math.max(0, subTabs.findIndex(t => t.id === activeSubTab));
 
@@ -365,32 +528,54 @@ export default function PendingOrders({ firm }) {
             Pending Orders Management
           </h1>
           <p className="text-xs text-slate-300 mt-1 max-w-2xl leading-relaxed">
-            Challan-wise stock input/output tracking, authentic multi-size measurement tallies, vendor procurement register, and direct multi-drive cloud archiving.
+            Separate Stock In &amp; Stock Out tracking, authentic multi-size measurement tallies, Avg (Average = weighted / cft) analysis, vendor procurement register, and direct multi-drive cloud archiving.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => setShowAddChallanModal(true)}
-            className="flex items-center space-x-1.5 px-3.5 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
+            onClick={handleOpenAddStockIn}
+            className="flex items-center space-x-1.5 px-3 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
+            title="Record Material Inward"
           >
-            <Plus className="w-4 h-4" />
-            <span>+ New Challan (Part 1)</span>
+            <ArrowDownRight className="w-4 h-4 text-emerald-200" />
+            <span>+ Stock In (+)</span>
           </button>
+
+          <button
+            type="button"
+            onClick={handleOpenAddStockOut}
+            className="flex items-center space-x-1.5 px-3 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
+            title="Record Material Dispatch"
+          >
+            <ArrowUpRight className="w-4 h-4 text-rose-200" />
+            <span>+ Stock Out (-)</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveSubTab('avg_analysis')}
+            className="flex items-center space-x-1.5 px-3 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
+            title="Formula: AVG = weighted / cft"
+          >
+            <Calculator className="w-4 h-4 text-indigo-200" />
+            <span>Avg Calculator</span>
+          </button>
+
           <button
             type="button"
             onClick={() => setShowAddVendorModal(true)}
-            className="flex items-center space-x-1.5 px-3.5 py-2 bg-amber-600 hover:bg-amber-500 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
+            className="flex items-center space-x-1.5 px-3 py-2 bg-amber-600 hover:bg-amber-500 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
           >
             <Plus className="w-4 h-4" />
-            <span>+ New Vendor Order (Part 2)</span>
+            <span>+ Vendor Order</span>
           </button>
         </div>
       </div>
 
       {/* ===================================================================== */}
-      {/* 2. LIQUID GLASS 3-PART SUB-NAVBAR                                     */}
+      {/* 2. LIQUID GLASS SUB-NAVBAR (No Part 1 / Part 2)                       */}
       {/* ===================================================================== */}
       <div className="overflow-x-auto py-1">
         <LiquidNavbar
@@ -412,42 +597,45 @@ export default function PendingOrders({ firm }) {
           
           {/* Top KPI Grid */}
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-            {/* 1. Inward Challans */}
+            {/* 1. Inward Stock */}
             <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs">
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Inward Input</span>
+              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Stock In (Input)</span>
               <span className="text-xl font-black text-emerald-700 font-mono mt-1 block">
-                {kpis.inputChallansCount} <span className="text-xs font-normal text-slate-500">Challans</span>
+                {kpis.inputChallansCount} <span className="text-xs font-normal text-slate-500">Entries</span>
               </span>
               <span className="text-[11px] text-emerald-800 font-bold font-mono block mt-0.5">
                 +{kpis.totalInputPcs.toLocaleString('en-IN')} Pcs &bull; {kpis.totalInputCft} CFT
               </span>
             </div>
 
-            {/* 2. Outward Challans */}
+            {/* 2. Outward Stock */}
             <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs">
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Outward Output</span>
+              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Stock Out (Output)</span>
               <span className="text-xl font-black text-rose-700 font-mono mt-1 block">
-                {kpis.outputChallansCount} <span className="text-xs font-normal text-slate-500">Challans</span>
+                {kpis.outputChallansCount} <span className="text-xs font-normal text-slate-500">Entries</span>
               </span>
               <span className="text-[11px] text-rose-800 font-bold font-mono block mt-0.5">
                 -{kpis.totalOutputPcs.toLocaleString('en-IN')} Pcs &bull; {kpis.totalOutputCft} CFT
               </span>
             </div>
 
-            {/* 3. Pending Vendor POs */}
-            <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs">
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Pending POs</span>
-              <span className="text-xl font-black text-amber-700 font-mono mt-1 block">
-                {kpis.pendingPOsCount} <span className="text-xs font-normal text-slate-500">Orders</span>
+            {/* 3. Average Metric (AVG = weighted / cft) */}
+            <div className="bg-white p-4 rounded-xl border border-indigo-200 shadow-2xs bg-indigo-50/20">
+              <span className="text-[10px] font-bold text-indigo-700 uppercase tracking-wider block flex items-center gap-1">
+                <Calculator className="w-3 h-3 text-indigo-600" />
+                Avg (Average)
               </span>
-              <span className="text-[11px] text-amber-800 font-bold block mt-0.5">
-                {kpis.totalPoPcs.toLocaleString('en-IN')} Pcs awaiting delivery
+              <span className="text-xl font-black text-indigo-800 font-mono mt-1 block">
+                {kpis.avgVendorRate} <span className="text-xs font-normal text-slate-600">₹/CFT</span>
+              </span>
+              <span className="text-[10px] text-indigo-600 font-mono font-bold block mt-0.5">
+                Formula: AVG = weighted / cft
               </span>
             </div>
 
             {/* 4. Total Volume Pending */}
             <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs">
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Volume in Transit</span>
+              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Pending PO Volume</span>
               <span className="text-xl font-black text-blue-700 font-mono mt-1 block">
                 {kpis.totalPoCft} <span className="text-xs font-normal text-slate-500">CFT</span>
               </span>
@@ -488,41 +676,48 @@ export default function PendingOrders({ firm }) {
               <div>
                 <span className="text-xs font-black uppercase tracking-wider block">Multi-Drive Cloud Storage Architecture</span>
                 <span className="text-[11px] text-blue-200">
-                  Every challan and PO PDF automatically synchronizes into the designated 15GB Drive (Drive A, B, C, or D).
+                  Every stock inward/outward note, AVG calculation, and PO document saves to your chosen 15GB Drive (A, B, C, or D).
                 </span>
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={() => setActiveSubTab('part1_challans')}
+                onClick={() => setActiveSubTab('stock_in_out')}
                 className="px-3 py-1.5 bg-white/10 hover:bg-white/20 text-white rounded-lg text-xs font-bold transition cursor-pointer"
               >
-                Go to Part 1: Challans &rarr;
+                Stock In / Out &rarr;
               </button>
               <button
                 type="button"
-                onClick={() => setActiveSubTab('part2_vendors')}
+                onClick={() => setActiveSubTab('avg_analysis')}
+                className="px-3 py-1.5 bg-indigo-500 hover:bg-indigo-400 text-white rounded-lg text-xs font-bold transition cursor-pointer"
+              >
+                Avg Calculator &rarr;
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveSubTab('vendor_orders')}
                 className="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-lg text-xs font-bold transition cursor-pointer"
               >
-                Go to Part 2: Vendor Orders &rarr;
+                Vendor Orders &rarr;
               </button>
             </div>
           </div>
 
-          {/* Dual Feed: Recent Challans & Recent Vendor Orders */}
+          {/* Dual Feed: Recent Stock In/Out & Recent Vendor Orders */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-            {/* Left: Recent Challans */}
+            {/* Left: Recent Stock In / Out */}
             <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs space-y-3">
               <div className="flex items-center justify-between pb-2 border-b border-slate-200">
                 <span className="text-xs font-black uppercase tracking-wider text-slate-800 flex items-center gap-1.5">
-                  <Truck className="w-4 h-4 text-blue-600" />
-                  Recent Stock In/Out Challans
+                  <ArrowLeftRight className="w-4 h-4 text-blue-600" />
+                  Recent Stock In / Out
                 </span>
                 <button
                   type="button"
-                  onClick={() => setActiveSubTab('part1_challans')}
+                  onClick={() => setActiveSubTab('stock_in_out')}
                   className="text-[11px] text-blue-600 font-bold hover:underline"
                 >
                   View All ({challans.length}) &rarr;
@@ -544,7 +739,7 @@ export default function PendingOrders({ firm }) {
                         <span className={`text-[9px] font-bold px-1.5 py-0.2 rounded font-mono ${
                           c.movement_type === 'STOCK_INPUT' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
                         }`}>
-                          {c.movement_type === 'STOCK_INPUT' ? '📥 INWARD' : '📤 OUTWARD'}
+                          {c.movement_type === 'STOCK_INPUT' ? '📥 STOCK IN' : '📤 STOCK OUT'}
                         </span>
                         <span className="text-xs font-mono font-bold text-slate-900">{c.challan_number}</span>
                         <span className="text-[10px] text-slate-400 font-medium">📅 {c.challan_date}</span>
@@ -578,7 +773,7 @@ export default function PendingOrders({ firm }) {
                 </span>
                 <button
                   type="button"
-                  onClick={() => setActiveSubTab('part2_vendors')}
+                  onClick={() => setActiveSubTab('vendor_orders')}
                   className="text-[11px] text-amber-700 font-bold hover:underline"
                 >
                   View All ({vendorOrders.length}) &rarr;
@@ -629,69 +824,114 @@ export default function PendingOrders({ firm }) {
       )}
 
       {/* ===================================================================== */}
-      {/* SUB-VIEW 2: PART 1 - CHALLAN STOCK IN / OUT                           */}
+      {/* SUB-VIEW 2: STOCK IN / OUT (Distinct In & Out Views)                  */}
       {/* ===================================================================== */}
-      {activeSubTab === 'part1_challans' && (
+      {activeSubTab === 'stock_in_out' && (
         <div className="space-y-4 animate-in fade-in duration-200">
           
-          {/* Controls Bar */}
+          {/* Distinct Segmented Controls for In and Out */}
           <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2.5 flex-1 max-w-2xl">
-              <div className="relative flex-1 min-w-[200px]">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
-                <input
-                  type="text"
-                  placeholder="Search Challan No, Party, Material, Vehicle..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-full text-xs pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 font-medium"
-                />
-              </div>
-
-              {/* Movement Filter */}
-              <select
-                value={movementFilter}
-                onChange={(e) => setMovementFilter(e.target.value)}
-                className="text-xs px-2.5 py-2 bg-white border border-slate-300 rounded-lg font-bold"
+            
+            {/* Segmented Switcher for Distinct In & Out */}
+            <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
+              <button
+                type="button"
+                onClick={() => setStockViewMode('ALL')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                  stockViewMode === 'ALL'
+                    ? 'bg-white text-slate-900 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
               >
-                <option value="ALL">All Movements (In &amp; Out)</option>
-                <option value="STOCK_INPUT">📥 Stock Input (Inward)</option>
-                <option value="STOCK_OUTPUT">📤 Stock Output (Outward)</option>
-              </select>
+                All Movements ({challans.length})
+              </button>
 
-              {/* Drive Filter */}
-              <select
-                value={driveFilter}
-                onChange={(e) => setDriveFilter(e.target.value)}
-                className="text-xs px-2.5 py-2 bg-white border border-slate-300 rounded-lg font-bold font-mono"
+              <button
+                type="button"
+                onClick={() => setStockViewMode('STOCK_INPUT')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                  stockViewMode === 'STOCK_INPUT'
+                    ? 'bg-emerald-600 text-white shadow-xs'
+                    : 'text-emerald-700 hover:bg-emerald-50'
+                }`}
               >
-                <option value="ALL">All Cloud Drives</option>
-                <option value="drive_a">💾 Drive A (15GB)</option>
-                <option value="drive_b">💾 Drive B (15GB)</option>
-                <option value="drive_c">💾 Drive C (15GB)</option>
-                <option value="drive_d">💾 Drive D (15GB)</option>
-              </select>
+                <ArrowDownRight className="w-3.5 h-3.5" />
+                <span>Stock In ({inputChallans.length})</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setStockViewMode('STOCK_OUTPUT')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                  stockViewMode === 'STOCK_OUTPUT'
+                    ? 'bg-rose-600 text-white shadow-xs'
+                    : 'text-rose-700 hover:bg-rose-50'
+                }`}
+              >
+                <ArrowUpRight className="w-3.5 h-3.5" />
+                <span>Stock Out ({outputChallans.length})</span>
+              </button>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setShowAddChallanModal(true)}
-              className="flex items-center space-x-1.5 px-3.5 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              <span>+ Record New Challan</span>
-            </button>
+            {/* Quick In / Out Action Buttons */}
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleOpenAddStockIn}
+                className="flex items-center space-x-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold transition shadow-xs cursor-pointer"
+              >
+                <ArrowDownRight className="w-4 h-4 text-emerald-200" />
+                <span>+ Stock In (+)</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleOpenAddStockOut}
+                className="flex items-center space-x-1.5 px-3 py-1.5 bg-rose-600 hover:bg-rose-500 text-white rounded-lg text-xs font-bold transition shadow-xs cursor-pointer"
+              >
+                <ArrowUpRight className="w-4 h-4 text-rose-200" />
+                <span>+ Stock Out (-)</span>
+              </button>
+            </div>
           </div>
 
-          {/* Challans Table */}
+          {/* Search & Cloud Drive Filters */}
+          <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-2xs flex flex-wrap items-center justify-between gap-3">
+            <div className="relative flex-1 min-w-[200px]">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+              <input
+                type="text"
+                placeholder="Search by Reference, Party, Material, Vehicle..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="w-full text-xs pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 font-medium"
+              />
+            </div>
+
+            <select
+              value={driveFilter}
+              onChange={(e) => setDriveFilter(e.target.value)}
+              className="text-xs px-3 py-2 bg-white border border-slate-300 rounded-lg font-bold font-mono"
+            >
+              <option value="ALL">All Cloud Drives</option>
+              <option value="drive_a">💾 Drive A (Primary - 15GB)</option>
+              <option value="drive_b">💾 Drive B (Secondary - 15GB)</option>
+              <option value="drive_c">💾 Drive C (Archive - 15GB)</option>
+              <option value="drive_d">💾 Drive D (Backup - 15GB)</option>
+            </select>
+          </div>
+
+          {/* Stock In / Out Table */}
           <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs text-slate-700">
                 <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider text-[11px]">
                   <tr>
-                    <th className="py-3 px-3.5">Challan No &amp; Date</th>
-                    <th className="py-3 px-3.5">Type</th>
-                    <th className="py-3 px-3.5">Party / Consignee</th>
+                    <th className="py-3 px-3.5">Ref &amp; Date</th>
+                    <th className="py-3 px-3.5">Movement Type</th>
+                    <th className="py-3 px-3.5">
+                      {stockViewMode === 'STOCK_INPUT' ? 'Supplier / Source' : (stockViewMode === 'STOCK_OUTPUT' ? 'Customer / Consignee' : 'Party / Consignee')}
+                    </th>
                     <th className="py-3 px-3.5">Vehicle &amp; Driver</th>
                     <th className="py-3 px-3.5">Material &amp; Dimensions</th>
                     <th className="py-3 px-3.5 text-right">Pcs</th>
@@ -704,7 +944,7 @@ export default function PendingOrders({ firm }) {
                   {filteredChallans.length === 0 ? (
                     <tr>
                       <td colSpan="9" className="py-10 text-center text-slate-400">
-                        No challans found. Click &quot;+ Record New Challan&quot; to register input/output delivery notes.
+                        No stock records found for this view. Click &quot;+ Stock In&quot; or &quot;+ Stock Out&quot; above.
                       </td>
                     </tr>
                   ) : (
@@ -722,7 +962,7 @@ export default function PendingOrders({ firm }) {
                               isIn ? 'bg-emerald-50 text-emerald-800 border-emerald-300' : 'bg-rose-50 text-rose-800 border-rose-300'
                             }`}>
                               {isIn ? <ArrowDownRight className="w-3 h-3 text-emerald-600" /> : <ArrowUpRight className="w-3 h-3 text-rose-600" />}
-                              {isIn ? 'INWARD' : 'OUTWARD'}
+                              {isIn ? 'STOCK IN (INPUT)' : 'STOCK OUT (OUTPUT)'}
                             </span>
                           </td>
 
@@ -750,51 +990,53 @@ export default function PendingOrders({ firm }) {
                             </span>
                           </td>
 
-                          <td className="py-3 px-3.5 text-right font-mono font-black text-slate-900">
-                            {Number(c.peace || 1).toLocaleString('en-IN')}
+                          <td className="py-3 px-3.5 text-right font-mono font-bold whitespace-nowrap">
+                            <span className={isIn ? 'text-emerald-700' : 'text-rose-700'}>
+                              {isIn ? '+' : '-'}{Number(c.peace || 1).toLocaleString('en-IN')}
+                            </span>
                           </td>
 
-                          <td className="py-3 px-3.5 text-right font-mono font-black text-blue-900">
-                            {c.cft || '-'}
+                          <td className="py-3 px-3.5 text-right font-mono font-bold whitespace-nowrap">
+                            <span className="text-slate-900">{c.cft || '-'} CFT</span>
                           </td>
 
                           <td className="py-3 px-3.5 text-center whitespace-nowrap">
-                            <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-800 border border-blue-200">
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 font-mono">
                               💾 {(c.drive_id || 'drive_a').replace('_', ' ').toUpperCase()}
                             </span>
                           </td>
 
                           <td className="py-3 px-3.5 text-center whitespace-nowrap">
-                            <div className="flex items-center justify-center space-x-1">
-                              {/* Eye Preview */}
+                            <div className="flex items-center justify-center gap-1.5">
+                              {/* Preview Eye */}
                               <button
                                 type="button"
                                 onClick={() => {
                                   setPreviewData(c);
                                   setPreviewType('challan');
                                 }}
-                                className="p-1.5 rounded-lg text-blue-600 hover:bg-blue-50 border border-blue-200 transition cursor-pointer"
-                                title="Inspect Challan &amp; Tally Sheet Details"
+                                className="p-1.5 text-blue-600 hover:bg-blue-50 rounded transition cursor-pointer"
+                                title="Preview Document"
                               >
-                                <Eye className="w-3.5 h-3.5" />
+                                <Eye className="w-4 h-4" />
                               </button>
 
                               {/* Download PDF */}
                               <button
                                 type="button"
                                 onClick={() => clientMicroPdf.downloadChallanPdf({ challan: c, firm })}
-                                className="p-1.5 rounded-lg text-emerald-600 hover:bg-emerald-50 border border-emerald-200 transition cursor-pointer"
-                                title="Download PDF Challan"
+                                className="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded transition cursor-pointer"
+                                title="Download PDF"
                               >
-                                <Download className="w-3.5 h-3.5" />
+                                <Download className="w-4 h-4" />
                               </button>
 
                               {/* Delete */}
                               <button
                                 type="button"
                                 onClick={() => handleDeleteChallan(c.id)}
-                                className="p-1.5 rounded-lg text-red-500 hover:bg-red-50 border border-red-200 transition cursor-pointer"
-                                title="Delete Challan"
+                                className="p-1.5 text-rose-600 hover:bg-rose-50 rounded transition cursor-pointer"
+                                title="Delete"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
@@ -812,9 +1054,355 @@ export default function PendingOrders({ firm }) {
       )}
 
       {/* ===================================================================== */}
-      {/* SUB-VIEW 3: PART 2 - VENDOR PENDING ORDERS                            */}
+      {/* SUB-VIEW 3: AVG (AVERAGE): Formula AVG = weighted / cft               */}
       {/* ===================================================================== */}
-      {activeSubTab === 'part2_vendors' && (
+      {activeSubTab === 'avg_analysis' && (
+        <div className="space-y-6 animate-in fade-in duration-200">
+          
+          {/* Formula Banner */}
+          <div className="bg-linear-to-r from-indigo-900 via-blue-900 to-slate-900 rounded-2xl p-6 text-white shadow-md flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+            <div>
+              <div className="flex items-center space-x-2">
+                <span className="p-2 rounded-xl bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">
+                  <Calculator className="w-5 h-5" />
+                </span>
+                <span className="text-xs font-mono font-bold tracking-wider text-indigo-300 uppercase">
+                  TIMBER &amp; PLYWOOD AVERAGE CALCULATION ENGINE
+                </span>
+              </div>
+              <h2 className="text-2xl font-black tracking-tight text-white mt-1">
+                Average Analysis (AVG)
+              </h2>
+              <div className="mt-2 inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/10 border border-white/20">
+                <span className="text-xs font-black uppercase text-amber-300">CORE FORMULA:</span>
+                <code className="text-sm font-mono font-black text-white bg-slate-950/60 px-2.5 py-0.5 rounded-lg border border-amber-400/40">
+                  AVG = weighted / cft
+                </code>
+              </div>
+              <p className="text-xs text-indigo-200 mt-2 max-w-xl">
+                Calculates weighted average rate (₹/CFT), density (kg/CFT), or size distribution by dividing total weighted metric by volume in Cubic Feet (CFT).
+              </p>
+            </div>
+
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+              <button
+                type="button"
+                onClick={handleQuickFillAvgFromStockIn}
+                className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer flex items-center justify-center gap-1.5"
+                title="Fill inputs using latest Stock In record"
+              >
+                <ArrowDownRight className="w-4 h-4" />
+                <span>Fill from Stock In</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleQuickFillAvgFromVendorOrder}
+                className="px-3.5 py-2 bg-amber-600 hover:bg-amber-500 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer flex items-center justify-center gap-1.5"
+                title="Fill inputs using latest Vendor PO"
+              >
+                <Building2 className="w-4 h-4" />
+                <span>Fill from Vendor PO</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Interactive Live AVG Calculator */}
+          <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+            <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+              <div>
+                <h3 className="text-sm font-black text-slate-900 uppercase tracking-wider flex items-center gap-2">
+                  <Scale className="w-4 h-4 text-indigo-600" />
+                  Interactive AVG Calculator &bull; Formula: AVG = weighted / cft
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Enter Weighted Metric and Total CFT to calculate and record into your designated 15GB Cloud Drive.
+                </p>
+              </div>
+
+              {/* Live Computed Display */}
+              <div className="bg-indigo-50 border border-indigo-200 rounded-xl px-4 py-2 text-right">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600 block">Calculated Result (AVG)</span>
+                <span className="text-2xl font-black font-mono text-indigo-950 block">
+                  {avgResult.toFixed(2)} <span className="text-xs font-bold text-slate-600">{avgUnit}</span>
+                </span>
+              </div>
+            </div>
+
+            <form onSubmit={handleAddAvgSubmit} className="mt-5 space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+                {/* 1. Date */}
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Calculation Date</label>
+                  <input
+                    type="date"
+                    value={avgDate}
+                    onChange={(e) => setAvgDate(e.target.value)}
+                    className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg font-mono"
+                  />
+                </div>
+
+                {/* 2. Batch Reference */}
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Batch / Consignment Ref</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. BATCH-TK-2026-05"
+                    value={avgBatchRef}
+                    onChange={(e) => setAvgBatchRef(e.target.value)}
+                    className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg font-mono font-bold"
+                  />
+                </div>
+
+                {/* 3. Material Description */}
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Consignment / Item Description</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Teak Sawn Timber Grade A Planks"
+                    value={avgItemName}
+                    onChange={(e) => setAvgItemName(e.target.value)}
+                    className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg"
+                  />
+                </div>
+              </div>
+
+              {/* Core Math Inputs */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 p-4 rounded-xl bg-slate-50 border border-slate-200">
+                {/* Input: Weighted */}
+                <div>
+                  <label className="block text-xs font-black text-slate-800 mb-1 flex items-center justify-between">
+                    <span>Weighted Value / Metric *</span>
+                    <span className="text-[10px] font-mono text-indigo-600 font-bold">Numerator</span>
+                  </label>
+                  <input
+                    type="number"
+                    step="any"
+                    required
+                    placeholder="e.g. 4425230 (₹ or Kg)"
+                    value={avgWeighted}
+                    onChange={(e) => setAvgWeighted(e.target.value)}
+                    className="w-full text-sm px-3 py-2.5 bg-white border border-indigo-300 rounded-lg font-mono font-black text-indigo-950 focus:ring-2 focus:ring-indigo-400"
+                  />
+                  <span className="text-[10px] text-slate-500 mt-0.5 block">
+                    Gross valuation ₹, total kg weight, or weighted sum
+                  </span>
+                </div>
+
+                {/* Input: CFT */}
+                <div>
+                  <label className="block text-xs font-black text-slate-800 mb-1 flex items-center justify-between">
+                    <span>Volume in CFT *</span>
+                    <span className="text-[10px] font-mono text-indigo-600 font-bold">Denominator</span>
+                  </label>
+                  <input
+                    type="number"
+                    step="any"
+                    required
+                    placeholder="e.g. 8850.46"
+                    value={avgCft}
+                    onChange={(e) => setAvgCft(e.target.value)}
+                    className="w-full text-sm px-3 py-2.5 bg-white border border-indigo-300 rounded-lg font-mono font-black text-indigo-950 focus:ring-2 focus:ring-indigo-400"
+                  />
+                  <span className="text-[10px] text-slate-500 mt-0.5 block">
+                    Total volume in Cubic Feet (CFT)
+                  </span>
+                </div>
+
+                {/* Unit Selector */}
+                <div>
+                  <label className="block text-xs font-black text-slate-800 mb-1">Average Unit</label>
+                  <select
+                    value={avgUnit}
+                    onChange={(e) => setAvgUnit(e.target.value)}
+                    className="w-full text-xs px-3 py-2.5 bg-white border border-slate-300 rounded-lg font-bold"
+                  >
+                    <option value="₹ / CFT">₹ / CFT (Average Rate)</option>
+                    <option value="Kg / CFT">Kg / CFT (Timber Density)</option>
+                    <option value="Inches / CFT">Inches / CFT (Dimension Ratio)</option>
+                    <option value="Ratio">Pure Ratio</option>
+                  </select>
+                  <span className="text-[10px] text-slate-500 mt-0.5 block">
+                    Unit of the calculated AVG result
+                  </span>
+                </div>
+              </div>
+
+              {/* Cloud Drive & Notes */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <DriveSelector
+                    selectedDrive={avgDriveId}
+                    onChange={setAvgDriveId}
+                    label="Save AVG Record To Cloud Drive"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Notes / Context</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Verified against physical invoice and weight bridge receipt"
+                    value={avgNotes}
+                    onChange={(e) => setAvgNotes(e.target.value)}
+                    className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg"
+                  />
+                </div>
+              </div>
+
+              {/* Submit Buttons */}
+              <div className="flex items-center justify-between pt-2">
+                <span className="text-xs font-mono font-bold text-slate-600">
+                  {avgWeighted && avgCft ? `${avgWeighted} ÷ ${avgCft} = ${avgResult.toFixed(2)} ${avgUnit}` : 'Formula: AVG = weighted / cft'}
+                </span>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAvgWeighted('');
+                      setAvgCft('');
+                      setAvgBatchRef('');
+                      setAvgItemName('');
+                    }}
+                    className="px-4 py-2 border border-slate-300 hover:bg-slate-100 text-slate-700 rounded-xl text-xs font-bold transition cursor-pointer"
+                  >
+                    Clear Form
+                  </button>
+
+                  <button
+                    type="submit"
+                    className="flex items-center space-x-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
+                  >
+                    <HardDrive className="w-4 h-4" />
+                    <span>💾 Save AVG Record to Drive</span>
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+
+          {/* Saved Average Analyses Table */}
+          <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
+            <div className="p-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+              <div>
+                <h4 className="text-xs font-black uppercase tracking-wider text-slate-800 flex items-center gap-1.5">
+                  <FileSpreadsheet className="w-4 h-4 text-indigo-600" />
+                  Saved Average (AVG) Calculations Register
+                </h4>
+                <p className="text-[11px] text-slate-500">
+                  Historical archive of all consignment averages computed via AVG = weighted / cft.
+                </p>
+              </div>
+
+              <span className="text-xs font-mono font-bold px-2.5 py-1 rounded-full bg-indigo-100 text-indigo-900 border border-indigo-300">
+                {avgEntries.length} Records Stored
+              </span>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs text-slate-700">
+                <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider text-[11px]">
+                  <tr>
+                    <th className="py-3 px-3.5">Ref &amp; Date</th>
+                    <th className="py-3 px-3.5">Material / Consignment</th>
+                    <th className="py-3 px-3.5 text-right">Weighted Input</th>
+                    <th className="py-3 px-3.5 text-right">CFT Volume</th>
+                    <th className="py-3 px-3.5 text-right">Computed AVG</th>
+                    <th className="py-3 px-3.5">Unit</th>
+                    <th className="py-3 px-3.5 text-center">Drive</th>
+                    <th className="py-3 px-3.5 text-center">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {filteredAvgEntries.length === 0 ? (
+                    <tr>
+                      <td colSpan="8" className="py-8 text-center text-slate-400">
+                        No average analysis records found. Use the calculator above to compute and save your first record.
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredAvgEntries.map((a) => (
+                      <tr key={a.id} className="hover:bg-slate-50/80 transition">
+                        <td className="py-3 px-3.5 whitespace-nowrap">
+                          <span className="font-mono font-bold text-slate-900 block">{a.batch_ref}</span>
+                          <span className="text-[10px] text-slate-500">📅 {a.date}</span>
+                        </td>
+
+                        <td className="py-3 px-3.5">
+                          <span className="font-bold text-slate-900 block">{a.item_name}</span>
+                          {a.notes && <span className="text-[10px] text-slate-500 block truncate max-w-xs">{a.notes}</span>}
+                        </td>
+
+                        <td className="py-3 px-3.5 text-right font-mono font-bold text-slate-800 whitespace-nowrap">
+                          {Number(a.weighted_value).toLocaleString('en-IN')}
+                        </td>
+
+                        <td className="py-3 px-3.5 text-right font-mono font-bold text-blue-900 whitespace-nowrap">
+                          {Number(a.cft).toLocaleString('en-IN')} CFT
+                        </td>
+
+                        <td className="py-3 px-3.5 text-right font-mono font-black text-indigo-700 whitespace-nowrap">
+                          {Number(a.avg).toFixed(2)}
+                        </td>
+
+                        <td className="py-3 px-3.5 whitespace-nowrap">
+                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-mono">
+                            {a.unit || '₹ / CFT'}
+                          </span>
+                        </td>
+
+                        <td className="py-3 px-3.5 text-center whitespace-nowrap">
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 font-mono">
+                            💾 {(a.drive_id || 'drive_a').replace('_', ' ').toUpperCase()}
+                          </span>
+                        </td>
+
+                        <td className="py-3 px-3.5 text-center whitespace-nowrap">
+                          <div className="flex items-center justify-center gap-1.5">
+                            {/* Download PDF */}
+                            <button
+                              type="button"
+                              onClick={() => handleDownloadAvgPdf(a)}
+                              className="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded transition cursor-pointer"
+                              title="Download PDF Analysis Report"
+                            >
+                              <Download className="w-4 h-4" />
+                            </button>
+
+                            {/* Share to WhatsApp */}
+                            <button
+                              type="button"
+                              onClick={() => handleShareAvgWhatsApp(a)}
+                              className="p-1.5 text-green-600 hover:bg-green-50 rounded transition cursor-pointer"
+                              title="Send to WhatsApp"
+                            >
+                              <Send className="w-3.5 h-3.5" />
+                            </button>
+
+                            {/* Delete */}
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteAvg(a.id)}
+                              className="p-1.5 text-rose-600 hover:bg-rose-50 rounded transition cursor-pointer"
+                              title="Delete"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ===================================================================== */}
+      {/* SUB-VIEW 4: VENDOR PENDING ORDERS (No Part 2)                         */}
+      {/* ===================================================================== */}
+      {activeSubTab === 'vendor_orders' && (
         <div className="space-y-4 animate-in fade-in duration-200">
           
           {/* Controls Bar */}
@@ -824,7 +1412,7 @@ export default function PendingOrders({ firm }) {
                 <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
                 <input
                   type="text"
-                  placeholder="Search PO Number, Vendor, Material, Contact..."
+                  placeholder="Search PO Number, Vendor Name, Material, Contact..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   className="w-full text-xs pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-amber-500 font-medium"
@@ -837,10 +1425,10 @@ export default function PendingOrders({ firm }) {
                 onChange={(e) => setVendorStatusFilter(e.target.value)}
                 className="text-xs px-2.5 py-2 bg-white border border-slate-300 rounded-lg font-bold"
               >
-                <option value="ALL">All Order Statuses</option>
-                <option value="PENDING">⏳ Pending Orders</option>
-                <option value="PARTIALLY_RECEIVED">📦 Partially Received</option>
-                <option value="COMPLETED">✅ Completed Orders</option>
+                <option value="ALL">All PO Statuses</option>
+                <option value="PENDING">Pending Delivery</option>
+                <option value="PARTIALLY_RECEIVED">Partially Received</option>
+                <option value="COMPLETED">Completed</option>
               </select>
 
               {/* Drive Filter */}
@@ -873,13 +1461,13 @@ export default function PendingOrders({ firm }) {
               <table className="w-full text-left text-xs text-slate-700">
                 <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider text-[11px]">
                   <tr>
-                    <th className="py-3 px-3.5">PO Ref &amp; Date</th>
-                    <th className="py-3 px-3.5">Vendor / Supplier Details</th>
-                    <th className="py-3 px-3.5">Material Ordered</th>
+                    <th className="py-3 px-3.5">PO Number &amp; Date</th>
+                    <th className="py-3 px-3.5">Vendor Name &amp; Contact</th>
+                    <th className="py-3 px-3.5">Material &amp; Dimensions</th>
                     <th className="py-3 px-3.5 text-right">Pcs</th>
-                    <th className="py-3 px-3.5 text-right">CFT Volume</th>
-                    <th className="py-3 px-3.5 text-right">Total PO Value (₹)</th>
-                    <th className="py-3 px-3.5 text-right">Balance Due (₹)</th>
+                    <th className="py-3 px-3.5 text-right">CFT</th>
+                    <th className="py-3 px-3.5 text-right">Total Amount</th>
+                    <th className="py-3 px-3.5 text-right">Balance Due</th>
                     <th className="py-3 px-3.5 text-center">Status</th>
                     <th className="py-3 px-3.5 text-center">Drive</th>
                     <th className="py-3 px-3.5 text-center">Actions</th>
@@ -889,7 +1477,7 @@ export default function PendingOrders({ firm }) {
                   {filteredVendorOrders.length === 0 ? (
                     <tr>
                       <td colSpan="10" className="py-10 text-center text-slate-400">
-                        No vendor pending orders found. Click &quot;+ Record Vendor Order&quot; to issue purchase orders.
+                        No vendor pending orders found. Click &quot;+ Record Vendor Order&quot; to register new procurement orders.
                       </td>
                     </tr>
                   ) : (
@@ -897,85 +1485,93 @@ export default function PendingOrders({ firm }) {
                       <tr key={o.id} className="hover:bg-slate-50/80 transition">
                         <td className="py-3 px-3.5 whitespace-nowrap">
                           <span className="font-mono font-bold text-slate-900 block">{o.po_number}</span>
-                          <span className="text-[10px] text-slate-500">📅 {o.order_date} &bull; Due: {o.expected_delivery_date || '-'}</span>
+                          <span className="text-[10px] text-slate-500">📅 {o.order_date} &bull; Due: {o.expected_delivery_date}</span>
                         </td>
 
                         <td className="py-3 px-3.5 max-w-xs">
                           <span className="font-bold text-slate-900 block truncate">{o.vendor_name}</span>
-                          <span className="text-[10px] text-slate-500 flex items-center gap-1">
-                            <Phone className="w-3 h-3 text-emerald-600" />
-                            {o.contact_person} ({o.vendor_phone})
+                          <span className="text-[10px] text-slate-500 truncate block">
+                            👤 {o.contact_person} &bull; 📞 {o.vendor_phone}
                           </span>
                         </td>
 
                         <td className="py-3 px-3.5 max-w-xs">
-                          <span className="font-bold text-slate-900 block">{o.item_name}</span>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="font-bold text-slate-900">{o.item_name}</span>
+                            {o.tally_sections?.length > 0 && (
+                              <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-amber-100 text-amber-900 border border-amber-300 font-mono">
+                                📐 {o.tally_sections.length} Tally Sections
+                              </span>
+                            )}
+                          </div>
                           <span className="text-[10px] font-mono text-slate-500 block">
-                            {o.length}ft × {o.width}&quot; × {o.thickness}&quot; &bull; {o.specifics}
+                            {o.length}ft × {o.width}&quot; × {o.thickness}&quot; &bull; {o.specifics || '-'}
                           </span>
                         </td>
 
-                        <td className="py-3 px-3.5 text-right font-mono font-black text-slate-900">
+                        <td className="py-3 px-3.5 text-right font-mono font-bold whitespace-nowrap">
                           {Number(o.peace || 1).toLocaleString('en-IN')}
                         </td>
 
-                        <td className="py-3 px-3.5 text-right font-mono font-black text-amber-900">
-                          {o.cft || '-'}
+                        <td className="py-3 px-3.5 text-right font-mono font-bold text-slate-900 whitespace-nowrap">
+                          {o.cft || '-'} CFT
                         </td>
 
-                        <td className="py-3 px-3.5 text-right font-mono font-bold text-slate-700">
+                        <td className="py-3 px-3.5 text-right font-mono font-bold text-slate-800 whitespace-nowrap">
                           ₹{Number(o.total_amount || 0).toLocaleString('en-IN')}
                         </td>
 
-                        <td className="py-3 px-3.5 text-right font-mono font-black text-rose-700">
+                        <td className="py-3 px-3.5 text-right font-mono font-black text-rose-700 whitespace-nowrap">
                           ₹{Number(o.balance_due || 0).toLocaleString('en-IN')}
                         </td>
 
                         <td className="py-3 px-3.5 text-center whitespace-nowrap">
-                          <span className={`inline-flex items-center gap-1 font-mono text-[9px] font-bold px-2 py-0.5 rounded border ${
-                            o.status === 'PENDING' ? 'bg-amber-50 text-amber-900 border-amber-300' : 'bg-emerald-50 text-emerald-900 border-emerald-300'
+                          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                            o.status === 'PENDING'
+                              ? 'bg-amber-50 text-amber-800 border-amber-300'
+                              : 'bg-emerald-50 text-emerald-800 border-emerald-300'
                           }`}>
                             {o.status}
                           </span>
                         </td>
 
                         <td className="py-3 px-3.5 text-center whitespace-nowrap">
-                          <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-amber-50 text-amber-900 border border-amber-200">
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 font-mono">
                             💾 {(o.drive_id || 'drive_a').replace('_', ' ').toUpperCase()}
                           </span>
                         </td>
 
                         <td className="py-3 px-3.5 text-center whitespace-nowrap">
-                          <div className="flex items-center justify-center space-x-1">
-                            {/* Eye Preview */}
+                          <div className="flex items-center justify-center gap-1.5">
+                            {/* Preview Eye */}
                             <button
                               type="button"
                               onClick={() => {
                                 setPreviewData(o);
                                 setPreviewType('vendor_order');
                               }}
-                              className="p-1.5 rounded-lg text-blue-600 hover:bg-blue-50 border border-blue-200 transition cursor-pointer"
-                              title="Inspect Vendor Order"
+                              className="p-1.5 text-blue-600 hover:bg-blue-50 rounded transition cursor-pointer"
+                              title="Preview Document"
                             >
-                              <Eye className="w-3.5 h-3.5" />
+                              <Eye className="w-4 h-4" />
                             </button>
 
                             {/* Download PDF */}
                             <button
                               type="button"
                               onClick={() => clientMicroPdf.downloadVendorOrderPdf({ order: o, firm })}
-                              className="p-1.5 rounded-lg text-emerald-600 hover:bg-emerald-50 border border-emerald-200 transition cursor-pointer"
-                              title="Download PO PDF"
+                              className="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded transition cursor-pointer"
+                              title="Download PDF"
                             >
-                              <Download className="w-3.5 h-3.5" />
+                              <Download className="w-4 h-4" />
                             </button>
 
                             {/* Delete */}
                             <button
                               type="button"
                               onClick={() => handleDeleteVendorOrder(o.id)}
-                              className="p-1.5 rounded-lg text-red-500 hover:bg-red-50 border border-red-200 transition cursor-pointer"
-                              title="Delete Order"
+                              className="p-1.5 text-rose-600 hover:bg-rose-50 rounded transition cursor-pointer"
+                              title="Delete"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -992,16 +1588,18 @@ export default function PendingOrders({ firm }) {
       )}
 
       {/* ===================================================================== */}
-      {/* MODAL 1: ADD NEW CHALLAN (PART 1)                                     */}
+      {/* MODAL 1: ADD NEW STOCK IN / OUT                                       */}
       {/* ===================================================================== */}
       {showAddChallanModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 overflow-y-auto">
           <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl overflow-hidden my-8 animate-in fade-in zoom-in-95 duration-150">
-            <div className="bg-linear-to-r from-slate-900 via-blue-950 to-slate-900 text-white p-5 flex items-center justify-between">
+            <div className={`p-5 text-white flex items-center justify-between ${
+              chMovement === 'STOCK_INPUT' ? 'bg-linear-to-r from-slate-900 via-emerald-950 to-slate-900' : 'bg-linear-to-r from-slate-900 via-rose-950 to-slate-900'
+            }`}>
               <div className="flex items-center space-x-2">
-                <Truck className="w-5 h-5 text-blue-400" />
+                {chMovement === 'STOCK_INPUT' ? <ArrowDownRight className="w-5 h-5 text-emerald-400" /> : <ArrowUpRight className="w-5 h-5 text-rose-400" />}
                 <h3 className="text-base font-black text-white">
-                  + Record Stock In/Out Delivery Challan (Part 1)
+                  {chMovement === 'STOCK_INPUT' ? '📥 Record Stock In (Material Inward)' : '📤 Record Stock Out (Material Dispatch)'}
                 </h3>
               </div>
               <button
@@ -1014,31 +1612,31 @@ export default function PendingOrders({ firm }) {
             </div>
 
             <form onSubmit={handleAddChallanSubmit} className="p-6 space-y-4 max-h-[75vh] overflow-y-auto">
-              {/* Movement Type & Number */}
+              {/* Distinct Movement Type Switcher */}
               <div className="grid grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Challan Type *</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Movement Type *</label>
                   <select
                     value={chMovement}
                     onChange={(e) => setChMovement(e.target.value)}
                     className="w-full text-xs px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg font-bold"
                   >
-                    <option value="STOCK_INPUT">📥 Stock Input (Inward)</option>
-                    <option value="STOCK_OUTPUT">📤 Stock Output (Outward)</option>
+                    <option value="STOCK_INPUT">📥 Stock In (Input)</option>
+                    <option value="STOCK_OUTPUT">📤 Stock Out (Output)</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Challan Number</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Reference Number</label>
                   <input
                     type="text"
-                    placeholder="e.g. CH-2026-IN-105"
+                    placeholder="e.g. IN-2026-105"
                     value={chNo}
                     onChange={(e) => setChNo(e.target.value)}
                     className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg font-mono font-bold"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Challan Date</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Date</label>
                   <input
                     type="date"
                     value={chDate}
@@ -1051,18 +1649,20 @@ export default function PendingOrders({ firm }) {
               {/* Party & Fleet */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Party / Consignor / Consignee *</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    {chMovement === 'STOCK_INPUT' ? 'Supplier / Inward From *' : 'Customer / Dispatched To *'}
+                  </label>
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Forest Depot Gandhidham / Modern Interiors"
+                    placeholder={chMovement === 'STOCK_INPUT' ? 'e.g. Forest Depot Gandhidham' : 'e.g. Modern Joiners & Interiors'}
                     value={chPartyName}
                     onChange={(e) => setChPartyName(e.target.value)}
                     className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Vehicle No</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Transit Vehicle No</label>
                   <input
                     type="text"
                     placeholder="e.g. GJ-12-AZ-4821"
@@ -1078,123 +1678,122 @@ export default function PendingOrders({ firm }) {
                 <span className="text-[11px] font-bold text-slate-800 uppercase tracking-wider block">Material Specifications</span>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Item Name *</label>
+                    <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">Item / Timber Name *</label>
                     <input
                       type="text"
                       required
-                      placeholder="e.g. Teak Sawn Timber Planks (Grade A)"
+                      placeholder="e.g. Teak Sawn Timber Planks"
                       value={chItemName}
                       onChange={(e) => setChItemName(e.target.value)}
-                      className="w-full text-xs px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg"
+                      className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg"
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Specifics / Grade</label>
+                    <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">Specifics / Grade</label>
                     <input
                       type="text"
-                      placeholder="e.g. Kiln Seasoned, Grade A"
+                      placeholder="e.g. Kiln Dried, Grade A"
                       value={chSpecifics}
                       onChange={(e) => setChSpecifics(e.target.value)}
-                      className="w-full text-xs px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg"
+                      className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg"
                     />
                   </div>
                 </div>
 
-                <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 pt-1">
+                {/* Dimensions */}
+                <div className="grid grid-cols-4 gap-2 pt-1">
                   <div>
-                    <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Length (ft)</label>
+                    <label className="block text-[10px] font-bold text-slate-600">Length (ft)</label>
                     <input
                       type="number"
                       step="any"
                       value={chLength}
                       onChange={(e) => setChLength(e.target.value)}
-                      className="w-full text-xs px-2 py-1 bg-white border border-slate-300 rounded-lg font-mono font-bold"
+                      className="w-full text-xs px-2 py-1.5 border border-slate-300 rounded-lg font-mono"
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Width (in)</label>
+                    <label className="block text-[10px] font-bold text-slate-600">Width (in)</label>
                     <input
                       type="number"
                       step="any"
                       value={chWidth}
                       onChange={(e) => setChWidth(e.target.value)}
-                      className="w-full text-xs px-2 py-1 bg-white border border-slate-300 rounded-lg font-mono font-bold"
+                      className="w-full text-xs px-2 py-1.5 border border-slate-300 rounded-lg font-mono"
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Thick (in)</label>
+                    <label className="block text-[10px] font-bold text-slate-600">Thickness (in)</label>
                     <input
                       type="number"
                       step="any"
                       value={chThickness}
                       onChange={(e) => setChThickness(e.target.value)}
-                      className="w-full text-xs px-2 py-1 bg-white border border-slate-300 rounded-lg font-mono font-bold"
+                      className="w-full text-xs px-2 py-1.5 border border-slate-300 rounded-lg font-mono"
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Peace (Pcs)</label>
+                    <label className="block text-[10px] font-bold text-slate-600">Pieces (Peace)</label>
                     <input
                       type="number"
-                      step="1"
-                      min="1"
                       value={chPeace}
                       onChange={(e) => setChPeace(e.target.value)}
-                      className="w-full text-xs px-2 py-1 bg-white border border-slate-300 rounded-lg font-mono font-bold text-blue-900"
+                      className="w-full text-xs px-2 py-1.5 border border-slate-300 rounded-lg font-mono font-bold"
                     />
                   </div>
-                  <div>
-                    <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Sq.Ft</label>
-                    <input
-                      type="number"
-                      step="any"
-                      value={chSqft}
-                      onChange={(e) => setChSqft(e.target.value)}
-                      className="w-full text-xs px-2 py-1 bg-white border border-slate-300 rounded-lg font-mono text-emerald-800"
-                    />
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 pt-1">
+                  <div className="p-2 rounded bg-white border border-slate-200">
+                    <span className="text-[10px] font-bold text-slate-400 block uppercase">Calculated Sq.Ft</span>
+                    <span className="text-xs font-mono font-bold text-slate-900">{chSqft || '0.00'} sq.ft</span>
                   </div>
-                  <div>
-                    <label className="block text-[10px] font-bold text-slate-600 mb-0.5">CFT Volume</label>
-                    <input
-                      type="number"
-                      step="any"
-                      value={chCft}
-                      onChange={(e) => setChCft(e.target.value)}
-                      className="w-full text-xs px-2 py-1 bg-white border border-slate-300 rounded-lg font-mono font-bold text-amber-900"
-                    />
+                  <div className="p-2 rounded bg-white border border-slate-200">
+                    <span className="text-[10px] font-bold text-slate-400 block uppercase">Calculated CFT</span>
+                    <span className="text-xs font-mono font-black text-blue-700">{chCft || '0.000'} CFT</span>
                   </div>
                 </div>
               </div>
 
-              {/* Multi-Size Tally Sheet */}
-              <SizePcsCftTallyTable
-                sections={chTallySections}
-                onChange={(secs) => setChTallySections(secs)}
-                defaultWidth={chWidth || '3.875'}
-                defaultThickness={chThickness || '2.75'}
-                defaultLength={chLength || '8'}
-              />
+              {/* Multi-Section Tally Table */}
+              <div className="border border-slate-200 rounded-xl p-3 bg-white space-y-2">
+                <span className="text-xs font-bold text-slate-800 uppercase tracking-wider block">
+                  Detailed Size, Pcs &amp; CFT Tally Sheet (Adobe 21/11/2026 Format)
+                </span>
+                <p className="text-[11px] text-slate-500">
+                  Optional multi-row measurement breakdown. You can load the 21/11/2026 sheet with one click.
+                </p>
+                <SizePcsCftTallyTable
+                  sections={chTallySections}
+                  onChange={setChTallySections}
+                  firm={firm}
+                  editable={true}
+                />
+              </div>
 
-              {/* Drive Selection */}
+              {/* Cloud Drive Target */}
               <DriveSelector
-                value={chDriveId}
+                selectedDrive={chDriveId}
                 onChange={setChDriveId}
-                label="Target Cloud Drive for Challan Storage"
-                helpText="Official vector PDF and measurement tally will be registered in this 15GB drive."
+                label="Target Cloud Drive for Document Archival"
               />
 
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
+              {/* Buttons */}
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
                 <button
                   type="button"
                   onClick={() => setShowAddChallanModal(false)}
-                  className="px-4 py-2 text-xs font-bold text-slate-600 hover:text-slate-800"
+                  className="px-4 py-2 border border-slate-300 text-slate-700 rounded-xl text-xs font-bold hover:bg-slate-100 transition cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-500 rounded-xl shadow-xs"
+                  className={`px-5 py-2 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer ${
+                    chMovement === 'STOCK_INPUT' ? 'bg-emerald-600 hover:bg-emerald-500' : 'bg-rose-600 hover:bg-rose-500'
+                  }`}
                 >
-                  Save Challan Record
+                  {chMovement === 'STOCK_INPUT' ? 'Save Stock In (+) Entry' : 'Save Stock Out (-) Entry'}
                 </button>
               </div>
             </form>
@@ -1203,7 +1802,7 @@ export default function PendingOrders({ firm }) {
       )}
 
       {/* ===================================================================== */}
-      {/* MODAL 2: ADD NEW VENDOR ORDER (PART 2)                                */}
+      {/* MODAL 2: ADD NEW VENDOR ORDER                                         */}
       {/* ===================================================================== */}
       {showAddVendorModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 overflow-y-auto">
@@ -1212,7 +1811,7 @@ export default function PendingOrders({ firm }) {
               <div className="flex items-center space-x-2">
                 <Building2 className="w-5 h-5 text-amber-400" />
                 <h3 className="text-base font-black text-white">
-                  + Record Vendor Procurement Order (Part 2)
+                  + Record Vendor Procurement Order
                 </h3>
               </div>
               <button
@@ -1264,7 +1863,7 @@ export default function PendingOrders({ firm }) {
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Malaysian Hardwood & Timber Importers"
+                    placeholder="e.g. Malaysian Hardwood &amp; Timber Importers"
                     value={voVendorName}
                     onChange={(e) => setVoVendorName(e.target.value)}
                     className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg"
@@ -1282,162 +1881,146 @@ export default function PendingOrders({ firm }) {
                 </div>
               </div>
 
-              {/* Material Specs */}
+              {/* Financials: Rate, Total, Advance */}
+              <div className="p-3 bg-amber-50/60 rounded-xl border border-amber-200/80 space-y-2">
+                <span className="text-[11px] font-bold text-amber-900 uppercase tracking-wider block">Financial Terms &bull; ₹ Valuation</span>
+                <div className="grid grid-cols-3 gap-2">
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-600">Rate / Unit (₹)</label>
+                    <input
+                      type="number"
+                      placeholder="e.g. 550"
+                      value={voRate}
+                      onChange={(e) => setVoRate(e.target.value)}
+                      className="w-full text-xs px-2 py-1.5 border border-slate-300 rounded-lg font-mono font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-600">Total PO Amount (₹)</label>
+                    <input
+                      type="number"
+                      placeholder="e.g. 275000"
+                      value={voTotalAmount}
+                      onChange={(e) => setVoTotalAmount(e.target.value)}
+                      className="w-full text-xs px-2 py-1.5 border border-slate-300 rounded-lg font-mono font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-600">Advance Paid (₹)</label>
+                    <input
+                      type="number"
+                      placeholder="e.g. 75000"
+                      value={voAdvancePaid}
+                      onChange={(e) => setVoAdvancePaid(e.target.value)}
+                      className="w-full text-xs px-2 py-1.5 border border-slate-300 rounded-lg font-mono"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Material Details */}
               <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
                 <span className="text-[11px] font-bold text-slate-800 uppercase tracking-wider block">Material Specifications</span>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Material Name *</label>
+                    <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">Item / Timber Name *</label>
                     <input
                       type="text"
                       required
-                      placeholder="e.g. Malaysian Sal Wood Heavy Beams"
+                      placeholder="e.g. Gurjan Hardwood Logs"
                       value={voItemName}
                       onChange={(e) => setVoItemName(e.target.value)}
-                      className="w-full text-xs px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg"
+                      className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg"
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Specifics / Grade</label>
+                    <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">Quantity / Pcs</label>
                     <input
-                      type="text"
-                      placeholder="e.g. Termite Proof Construction Hardwood"
-                      value={voSpecifics}
-                      onChange={(e) => setVoSpecifics(e.target.value)}
-                      className="w-full text-xs px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg"
+                      type="number"
+                      value={voPeace}
+                      onChange={(e) => setVoPeace(e.target.value)}
+                      className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg font-mono font-bold"
                     />
                   </div>
                 </div>
 
-                <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 pt-1">
+                <div className="grid grid-cols-4 gap-2 pt-1">
                   <div>
-                    <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Length (ft)</label>
+                    <label className="block text-[10px] font-bold text-slate-600">Length (ft)</label>
                     <input
                       type="number"
                       step="any"
                       value={voLength}
                       onChange={(e) => setVoLength(e.target.value)}
-                      className="w-full text-xs px-2 py-1 bg-white border border-slate-300 rounded-lg font-mono font-bold"
+                      className="w-full text-xs px-2 py-1.5 border border-slate-300 rounded-lg font-mono"
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Width (in)</label>
+                    <label className="block text-[10px] font-bold text-slate-600">Width (in)</label>
                     <input
                       type="number"
                       step="any"
                       value={voWidth}
                       onChange={(e) => setVoWidth(e.target.value)}
-                      className="w-full text-xs px-2 py-1 bg-white border border-slate-300 rounded-lg font-mono font-bold"
+                      className="w-full text-xs px-2 py-1.5 border border-slate-300 rounded-lg font-mono"
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Thick (in)</label>
+                    <label className="block text-[10px] font-bold text-slate-600">Thickness (in)</label>
                     <input
                       type="number"
                       step="any"
                       value={voThickness}
                       onChange={(e) => setVoThickness(e.target.value)}
-                      className="w-full text-xs px-2 py-1 bg-white border border-slate-300 rounded-lg font-mono font-bold"
+                      className="w-full text-xs px-2 py-1.5 border border-slate-300 rounded-lg font-mono"
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Pieces</label>
-                    <input
-                      type="number"
-                      step="1"
-                      min="1"
-                      value={voPeace}
-                      onChange={(e) => setVoPeace(e.target.value)}
-                      className="w-full text-xs px-2 py-1 bg-white border border-slate-300 rounded-lg font-mono font-bold text-amber-900"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Sq.Ft</label>
+                    <label className="block text-[10px] font-bold text-slate-600">Volume CFT</label>
                     <input
                       type="number"
                       step="any"
-                      value={voSqft}
-                      onChange={(e) => setVoSqft(e.target.value)}
-                      className="w-full text-xs px-2 py-1 bg-white border border-slate-300 rounded-lg font-mono"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[10px] font-bold text-slate-600 mb-0.5">CFT Volume</label>
-                    <input
-                      type="number"
-                      step="any"
+                      placeholder="Auto / CFT"
                       value={voCft}
                       onChange={(e) => setVoCft(e.target.value)}
-                      className="w-full text-xs px-2 py-1 bg-white border border-slate-300 rounded-lg font-mono font-bold text-amber-900"
+                      className="w-full text-xs px-2 py-1.5 border border-slate-300 rounded-lg font-mono font-black text-amber-800"
                     />
                   </div>
                 </div>
               </div>
 
-              {/* Commercials: Rate, Amount, Advance */}
-              <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Rate per Unit (₹)</label>
-                  <input
-                    type="number"
-                    step="any"
-                    placeholder="e.g. 1250"
-                    value={voRate}
-                    onChange={(e) => setVoRate(e.target.value)}
-                    className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg font-mono font-bold"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Total PO Amount (₹)</label>
-                  <input
-                    type="number"
-                    step="any"
-                    value={voTotalAmount}
-                    onChange={(e) => setVoTotalAmount(e.target.value)}
-                    className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg font-mono font-bold"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Advance Paid (₹)</label>
-                  <input
-                    type="number"
-                    step="any"
-                    placeholder="0"
-                    value={voAdvancePaid}
-                    onChange={(e) => setVoAdvancePaid(e.target.value)}
-                    className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg font-mono font-bold text-emerald-700"
-                  />
-                </div>
+              {/* Tally Sheet for Vendor PO */}
+              <div className="border border-slate-200 rounded-xl p-3 bg-white space-y-2">
+                <span className="text-xs font-bold text-slate-800 uppercase tracking-wider block">
+                  Procurement Measurement Tally Sheet (Adobe Format)
+                </span>
+                <SizePcsCftTallyTable
+                  sections={voTallySections}
+                  onChange={setVoTallySections}
+                  firm={firm}
+                  editable={true}
+                />
               </div>
 
-              {/* Multi-Size Tally Sheet */}
-              <SizePcsCftTallyTable
-                sections={voTallySections}
-                onChange={(secs) => setVoTallySections(secs)}
-                defaultWidth={voWidth || '4'}
-                defaultThickness={voThickness || '2'}
-                defaultLength={voLength || '10'}
-              />
-
-              {/* Drive Selection */}
+              {/* Cloud Drive Target */}
               <DriveSelector
-                value={voDriveId}
+                selectedDrive={voDriveId}
                 onChange={setVoDriveId}
-                label="Target Cloud Drive for Vendor PO"
-                helpText="Official purchase order PDF and procurement record will be saved in this 15GB drive."
+                label="Target Cloud Drive for PO Archival"
               />
 
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
+              {/* Buttons */}
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
                 <button
                   type="button"
                   onClick={() => setShowAddVendorModal(false)}
-                  className="px-4 py-2 text-xs font-bold text-slate-600 hover:text-slate-800"
+                  className="px-4 py-2 border border-slate-300 text-slate-700 rounded-xl text-xs font-bold hover:bg-slate-100 transition cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 text-xs font-bold text-white bg-amber-600 hover:bg-amber-500 rounded-xl shadow-xs"
+                  className="px-5 py-2 bg-amber-600 hover:bg-amber-500 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
                 >
                   Save Vendor Order
                 </button>
@@ -1448,10 +2031,10 @@ export default function PendingOrders({ firm }) {
       )}
 
       {/* ===================================================================== */}
-      {/* PREVIEW MODAL (Part 1 Challan OR Part 2 Vendor Order)                 */}
+      {/* PREVIEW MODAL (Stock In/Out OR Vendor Order)                          */}
       {/* ===================================================================== */}
       <PendingOrderPreviewModal
-        isOpen={Boolean(previewData)}
+        isOpen={!!previewData}
         onClose={() => setPreviewData(null)}
         data={previewData}
         type={previewType}

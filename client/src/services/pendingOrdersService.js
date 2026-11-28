@@ -3,6 +3,7 @@ import { DEMO_SIZE_PCS_CFT_SECTIONS, DEMO_TALLY_DATE } from '../data/tallyDemoDa
 
 const LOCAL_CHALLANS_KEY = 'shashwat_pending_challans_cache';
 const LOCAL_VENDOR_ORDERS_KEY = 'shashwat_pending_vendor_orders_cache';
+const LOCAL_AVG_ENTRIES_KEY = 'shashwat_pending_avg_entries_cache';
 
 export function getTodayYMD(offsetDays = 0) {
   const d = new Date();
@@ -211,9 +212,56 @@ export function getInitialDemoVendorOrders() {
   ];
 }
 
+export function getInitialDemoAvgEntries() {
+  return [
+    {
+      id: 'avg-01',
+      date: '2026-11-21',
+      batch_ref: 'BATCH-TK-2026-01',
+      item_name: 'Teak Sawn Timber Planks (Grade A Lot)',
+      weighted_value: 4425230,
+      cft: 8850.46,
+      avg: 500.00,
+      formula: 'AVG = weighted / cft',
+      unit: '₹ / CFT',
+      notes: 'Adobe Tally Sheet Consignment 21/11/2026 - Weighted Average Rate',
+      drive_id: 'drive_a',
+      created_at: '2026-11-21 12:00'
+    },
+    {
+      id: 'avg-02',
+      date: getTodayYMD(1),
+      batch_ref: 'BATCH-PN-2026-08',
+      item_name: 'Imported Pine Wood Sawn Planks',
+      weighted_value: 224910,
+      cft: 374.85,
+      avg: 600.00,
+      formula: 'AVG = weighted / cft',
+      unit: '₹ / CFT',
+      notes: 'European Pine Furniture Framing Consignment Average',
+      drive_id: 'drive_b',
+      created_at: getTodayYMD(1) + ' 15:30'
+    },
+    {
+      id: 'avg-03',
+      date: getTodayYMD(2),
+      batch_ref: 'BATCH-SAL-2026-12',
+      item_name: 'Malaysian Sal Wood Beams',
+      weighted_value: 700000,
+      cft: 700.00,
+      avg: 1000.00,
+      formula: 'AVG = weighted / cft',
+      unit: '₹ / CFT',
+      notes: 'Heavy Structural Sal Wood Average Valuation',
+      drive_id: 'drive_c',
+      created_at: getTodayYMD(2) + ' 10:15'
+    }
+  ];
+}
+
 export const pendingOrdersService = {
   // --------------------------------------------------------------------------
-  // PART 1: CHALLAN STOCK IN / OUT
+  // STOCK IN / OUT
   // --------------------------------------------------------------------------
   getChallans() {
     if (typeof window !== 'undefined' && localStorage.getItem('shashwat_factory_reset_done') === 'true') {
@@ -302,7 +350,7 @@ export const pendingOrdersService = {
         party_name: challan.party_name || 'Challan Party',
         vehicle_no: challan.vehicle_no || 'GJ-12-AZ-4821',
         drive_id: challan.drive_id || 'drive_a',
-        notes: `[Pending Orders Module - Part 1 Challan] Length: ${challan.length || '-'}ft, Width: ${challan.width || '-'}in, Thick: ${challan.thickness || '-'}in, CFT: ${challan.cft || '-'}`,
+        notes: `[Pending Orders - Stock In/Out] Length: ${challan.length || '-'}ft, Width: ${challan.width || '-'}in, Thick: ${challan.thickness || '-'}in, CFT: ${challan.cft || '-'}`,
         transaction_date: challan.challan_date || getTodayYMD(0),
         created_at: challan.created_at || new Date().toISOString()
       };
@@ -404,7 +452,7 @@ export const pendingOrdersService = {
         party_name: `[VENDOR] ${order.vendor_name || 'Vendor Supplier'}`,
         vehicle_no: 'Pending Transit',
         drive_id: order.drive_id || 'drive_a',
-        notes: `[Pending Orders Module - Part 2 Vendor PO] Expected: ${order.expected_delivery_date || '-'}, Amount: ₹${Number(order.total_amount || 0).toLocaleString('en-IN')}, Balance Due: ₹${Number(order.balance_due || 0).toLocaleString('en-IN')}`,
+        notes: `[Pending Orders - Vendor PO] Expected: ${order.expected_delivery_date || '-'}, Amount: ₹${Number(order.total_amount || 0).toLocaleString('en-IN')}, Balance Due: ₹${Number(order.balance_due || 0).toLocaleString('en-IN')}`,
         transaction_date: order.order_date || getTodayYMD(0),
         created_at: order.created_at || new Date().toISOString()
       };
@@ -412,6 +460,109 @@ export const pendingOrdersService = {
       localStorage.setItem(LOCAL_TRANS_KEY, JSON.stringify(transactions));
     } catch (e) {
       console.warn('Could not sync vendor order to history cache:', e);
+    }
+  },
+
+  // --------------------------------------------------------------------------
+  // AVG (AVERAGE) MODULE: Formula AVG = weighted / cft
+  // --------------------------------------------------------------------------
+  calculateAvg(weighted, cft) {
+    const w = parseFloat(weighted) || 0;
+    const c = parseFloat(cft) || 0;
+    if (c === 0) return 0;
+    return Number((w / c).toFixed(2));
+  },
+
+  getAvgEntries() {
+    if (typeof window !== 'undefined' && localStorage.getItem('shashwat_factory_reset_done') === 'true') {
+      const cached = localStorage.getItem(LOCAL_AVG_ENTRIES_KEY);
+      return cached ? JSON.parse(cached) : [];
+    }
+    const cached = localStorage.getItem(LOCAL_AVG_ENTRIES_KEY);
+    if (cached) {
+      try {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      } catch (e) {}
+    }
+    const initial = getInitialDemoAvgEntries();
+    this.saveAvgEntries(initial);
+    return initial;
+  },
+
+  saveAvgEntries(list) {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(LOCAL_AVG_ENTRIES_KEY, JSON.stringify(list));
+    }
+  },
+
+  addAvgEntry(entry) {
+    const list = this.getAvgEntries();
+    const targetDrive = entry.drive_id || driveService.getDefaultTargetDrive() || 'drive_a';
+    const computedAvg = this.calculateAvg(entry.weighted_value, entry.cft);
+    const newRecord = {
+      ...entry,
+      id: entry.id || `avg-${Date.now()}`,
+      batch_ref: entry.batch_ref || `AVG-${Date.now().toString().slice(-4)}`,
+      date: entry.date || getTodayYMD(0),
+      weighted_value: Number(entry.weighted_value) || 0,
+      cft: Number(entry.cft) || 0,
+      avg: computedAvg,
+      formula: 'AVG = weighted / cft',
+      unit: entry.unit || '₹ / CFT',
+      drive_id: targetDrive,
+      created_at: new Date().toISOString().replace('T', ' ').slice(0, 16)
+    };
+    list.unshift(newRecord);
+    this.saveAvgEntries(list);
+
+    // Sync file record into Drive Storage
+    driveService.addFileRecord({
+      fileName: `Average_Analysis_${newRecord.batch_ref}.pdf`,
+      folderCategory: 'Average (AVG) Analyses',
+      fileSizeKB: 18.5,
+      driveId: targetDrive,
+      webViewLink: 'https://drive.google.com'
+    });
+
+    // Reflect in History Vault
+    this.syncAvgToHistory(newRecord);
+
+    return newRecord;
+  },
+
+  deleteAvgEntry(id) {
+    let list = this.getAvgEntries();
+    list = list.filter(a => a.id !== id);
+    this.saveAvgEntries(list);
+    return true;
+  },
+
+  syncAvgToHistory(entry) {
+    try {
+      const LOCAL_TRANS_KEY = 'shashwat_transactions_cache';
+      const cached = localStorage.getItem(LOCAL_TRANS_KEY);
+      let transactions = cached ? JSON.parse(cached) : [];
+      const historyItem = {
+        id: `trans-avg-${entry.id || Date.now()}`,
+        firm_id: entry.firm_id || 'shashwat_woods',
+        transaction_type: 'STOCK_IN',
+        item_name: `AVG Analysis: ${entry.batch_ref || entry.item_name} (AVG: ${entry.avg} ${entry.unit || ''})`,
+        sku: 'AVG-METRIC',
+        quantity: Math.round(Number(entry.cft) || 1),
+        unit: 'CFT',
+        reference_number: entry.batch_ref,
+        party_name: `[AVERAGE] Formula: AVG = weighted / cft`,
+        vehicle_no: 'Analysis Metric',
+        drive_id: entry.drive_id || 'drive_a',
+        notes: `[AVG Analysis] Weighted: ${Number(entry.weighted_value).toLocaleString('en-IN')} / CFT: ${entry.cft} = AVG: ${entry.avg} ${entry.unit || ''}`,
+        transaction_date: entry.date || getTodayYMD(0),
+        created_at: entry.created_at || new Date().toISOString()
+      };
+      transactions.unshift(historyItem);
+      localStorage.setItem(LOCAL_TRANS_KEY, JSON.stringify(transactions));
+    } catch (e) {
+      console.warn('Could not sync avg entry to history cache:', e);
     }
   }
 };

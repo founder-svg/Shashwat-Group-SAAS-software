@@ -3,7 +3,6 @@ import {
   LayoutDashboard, 
   Package, 
   Truck, 
-  Receipt, 
   Boxes, 
   Database, 
   History,
@@ -14,23 +13,24 @@ import {
 import { SHASHWAT_WOODS_LOGO, SHASHWAT_ASHAPURA_WOODS_LOGO } from '../constants/firmLogos';
 
 export default function Sidebar({ activeTab, setActiveTab, firm }) {
+  // Modules per client specification: Invoice & Billing removed completely.
   const modules = [
     { id: 'dashboard', number: '1', label: 'Dashboard', icon: LayoutDashboard },
     { id: 'products', number: '2', label: 'Product Management', icon: Package },
     { id: 'vehicles', number: '3', label: 'Vehicle Management', icon: Truck },
-    { id: 'billing', number: '4', label: 'Invoice Bill', icon: Receipt },
-    { id: 'inventory', number: '5', label: 'Inventory Management', icon: Boxes },
-    { id: 'data', number: '6', label: 'DATA', icon: Database },
-    { id: 'history', number: '7', label: 'History', icon: History },
+    { id: 'inventory', number: '4', label: 'Inventory Management', icon: Boxes },
+    { id: 'data', number: '5', label: 'DATA (4x Drives - 60 GB)', icon: Database },
+    { id: 'history', number: '6', label: 'History', icon: History },
   ];
 
   return (
-    <aside className="w-64 bg-slate-950/70 backdrop-blur-2xl text-slate-300 flex flex-col justify-between shrink-0 shadow-2xl min-h-[calc(100vh-61px)] border-r border-white/10">
+    <aside className="w-64 bg-slate-900 text-slate-300 flex flex-col justify-between shrink-0 shadow-xl min-h-[calc(100vh-61px)] border-r border-slate-800">
       <div>
         {/* Top Left: Active Division / Firm Branding */}
         <div className="p-4 border-b border-slate-800/80 bg-slate-950/40">
           <div className="flex items-center space-x-3">
-            <div className="w-11 h-11 rounded-full bg-white/95 border-2 border-amber-400/60 p-1 flex items-center justify-center shrink-0 overflow-hidden shadow-sm">
+            {/* Circular Logo Frame */}
+            <div className="w-11 h-11 rounded-full bg-white/95 border-2 border-blue-500/60 p-1 flex items-center justify-center shrink-0 overflow-hidden shadow-sm">
               <img
                 src={firm?.logo || (firm?.id === 'shashwat_ashapura_woods' ? SHASHWAT_ASHAPURA_WOODS_LOGO : SHASHWAT_WOODS_LOGO)}
                 alt={firm?.name || 'Firm Logo'}
@@ -41,7 +41,7 @@ export default function Sidebar({ activeTab, setActiveTab, firm }) {
               />
             </div>
             <div className="overflow-hidden">
-              <span className="block text-[10px] font-mono font-bold text-amber-400 tracking-wider uppercase truncate">
+              <span className="block text-[10px] font-mono font-bold text-blue-400 tracking-wider uppercase truncate">
                 {firm?.shortName || 'SHASHWAT'} DIVISION
               </span>
               <h2 className="text-xs font-black text-white tracking-tight truncate uppercase">
@@ -61,7 +61,7 @@ export default function Sidebar({ activeTab, setActiveTab, firm }) {
           </p>
         </div>
 
-        {/* 7 Modules Navigation */}
+        {/* Modules Navigation */}
         <nav className="px-3 space-y-1">
           {modules.map((item) => {
             const Icon = item.icon;
@@ -70,15 +70,15 @@ export default function Sidebar({ activeTab, setActiveTab, firm }) {
               <button
                 key={item.id}
                 onClick={() => setActiveTab(item.id)}
-                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-all duration-150 group ${
+                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-all duration-150 group cursor-pointer ${
                   isActive
-                    ? 'bg-brand-600 text-white shadow-md shadow-brand-900/40'
+                    ? 'bg-blue-600 text-white shadow-md shadow-blue-900/40'
                     : 'text-slate-300 hover:text-white hover:bg-slate-800/80'
                 }`}
               >
                 <div className="flex items-center space-x-3">
                   <div className={`p-1.5 rounded-lg transition ${
-                    isActive ? 'bg-white/10 text-white' : 'bg-slate-800 text-slate-400 group-hover:text-white group-hover:bg-slate-700'
+                    isActive ? 'bg-white/15 text-white' : 'bg-slate-800 text-slate-400 group-hover:text-white group-hover:bg-slate-700'
                   }`}>
                     <Icon className="w-4 h-4" />
                   </div>
@@ -99,10 +99,10 @@ export default function Sidebar({ activeTab, setActiveTab, firm }) {
           className="block group transition"
         >
           <div className="flex items-center justify-between mb-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-amber-500/90 flex items-center gap-1">
-              <Sparkles className="w-3 h-3 text-amber-400" /> Technology Partner
+            <span className="text-[10px] font-bold uppercase tracking-wider text-blue-400 flex items-center gap-1">
+              <Sparkles className="w-3 h-3 text-blue-400" /> Technology Partner
             </span>
-            <ExternalLink className="w-3 h-3 text-slate-400 group-hover:text-amber-400 transition" />
+            <ExternalLink className="w-3 h-3 text-slate-400 group-hover:text-blue-400 transition" />
           </div>
 
           <div className="flex items-center space-x-2.5">
@@ -124,11 +124,11 @@ export default function Sidebar({ activeTab, setActiveTab, firm }) {
             </div>
 
             <div className="overflow-hidden">
-              <h3 className="text-xs font-black text-white group-hover:text-amber-300 transition tracking-tight truncate flex items-center gap-1">
+              <h3 className="text-xs font-black text-white group-hover:text-blue-300 transition tracking-tight truncate flex items-center gap-1">
                 <span>Wix<span className="text-[#FF6B00]">Fox</span></span>
                 <span className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider">Technologies</span>
               </h3>
-              <p className="text-[10px] text-amber-400/90 font-mono font-medium truncate">
+              <p className="text-[10px] text-blue-400 font-mono font-medium truncate">
                 www.wixfox.com
               </p>
             </div>
@@ -136,7 +136,7 @@ export default function Sidebar({ activeTab, setActiveTab, firm }) {
 
           <div className="mt-2.5 pt-2 border-t border-slate-800 flex items-center justify-between text-[10px] text-slate-400">
             <span>Engineering & Design</span>
-            <span className="text-emerald-400 font-semibold font-mono">v1.2.0</span>
+            <span className="text-emerald-400 font-semibold font-mono">v1.3.0</span>
           </div>
         </a>
       </div>

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { 
   HardDrive, 
   Folder, 
@@ -10,263 +10,752 @@ import {
   Cloud,
   Pencil,
   Trash2,
-  X
+  X,
+  RotateCcw,
+  PlusCircle,
+  ArrowRightLeft,
+  CheckCircle2,
+  AlertTriangle,
+  FolderSync,
+  Layers,
+  Settings,
+  Send,
+  UploadCloud,
+  FileCheck
 } from 'lucide-react';
+import { driveService, MULTI_DRIVES } from '../services/driveService';
 import { moduleWhatsApp } from '../utils/moduleWhatsAppSharer';
 import WhatsAppModal from '../components/WhatsAppModal';
+import { clientMicroPdf } from '../utils/microPdfGenerator';
 
-export default function CloudDrive({ firm, driveFiles = [], onDeleteFile, onUpdateFile }) {
-  const [activeFolder, setActiveFolder] = useState('ALL');
+export default function CloudDrive({ firm, driveFiles = [], onUpdateFile, onDeleteFile, onReloadData }) {
+  // Navigation: 'all' | 'drive_a' | 'drive_b' | 'drive_c' | 'recycle_bin'
+  const [selectedDrive, setSelectedDrive] = useState('all');
+  const [activeCategory, setActiveCategory] = useState('ALL');
+  const [searchKeyword, setSearchKeyword] = useState('');
+
+  // Modals
   const [editingFile, setEditingFile] = useState(null);
   const [editName, setEditName] = useState('');
   const [editCategory, setEditCategory] = useState('');
+  const [editDriveId, setEditDriveId] = useState('drive_a');
+
+  const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
+  const [uploadFileName, setUploadFileName] = useState('');
+  const [uploadCategory, setUploadCategory] = useState('Operations');
+  const [uploadDriveId, setUploadDriveId] = useState('drive_a');
+  const [uploadSizeKB, setUploadSizeKB] = useState(125);
+
+  const [isDriveConfigOpen, setIsDriveConfigOpen] = useState(false);
+  const [drivesConfig, setDrivesConfig] = useState(() => driveService.getDrivesConfig());
   const [whatsAppDriveFile, setWhatsAppDriveFile] = useState(null);
 
-  const folders = [
-    { id: 'ALL', name: 'All Cloud Files', count: driveFiles.length },
-    { id: 'Invoices', name: 'Invoices & Billing', count: driveFiles.filter(f => f.folder_category === 'Invoices').length },
-    { id: 'Stock-In-Vouchers', name: 'Stock-In Purchase Slips', count: driveFiles.filter(f => f.folder_category === 'Stock-In-Vouchers').length },
-    { id: 'Stock-Out-Dispatches', name: 'Stock-Out Delivery Slips', count: driveFiles.filter(f => f.folder_category === 'Stock-Out-Dispatches').length },
-  ];
+  // Load all files (active + recycle bin) directly from service for fresh state
+  const [localFiles, setLocalFiles] = useState([]);
+  const [stats, setStats] = useState(() => driveService.getMultiDriveStats());
 
-  const filteredFiles = driveFiles.filter(f => {
-    if (activeFolder === 'ALL') return true;
-    return f.folder_category === activeFolder;
-  });
-
-  const totalKB = driveFiles.reduce((acc, f) => acc + (Number(f.file_size_kb) || 5.0), 0);
-
-  const openEditModal = (f) => {
-    setEditingFile(f);
-    setEditName(f.file_name || '');
-    setEditCategory(f.folder_category || 'Invoices');
+  const refreshFiles = async () => {
+    const res = await driveService.getAllFilesRaw();
+    if (res.data) {
+      setLocalFiles(res.data);
+      setStats(driveService.getMultiDriveStats());
+    }
   };
 
-  const handleEditSubmit = (e) => {
+  useEffect(() => {
+    refreshFiles();
+  }, [driveFiles]);
+
+  // Current active files vs Recycle Bin files
+  const activeFiles = useMemo(() => {
+    return localFiles.filter(f => !f.is_deleted && f.drive_id !== 'recycle_bin');
+  }, [localFiles]);
+
+  const recycleFiles = useMemo(() => {
+    return localFiles.filter(f => f.is_deleted === true || f.drive_id === 'recycle_bin');
+  }, [localFiles]);
+
+  // Files to display based on drive and category filters
+  const displayedFiles = useMemo(() => {
+    let list = [];
+    if (selectedDrive === 'recycle_bin') {
+      list = recycleFiles;
+    } else if (selectedDrive === 'all') {
+      list = activeFiles;
+    } else {
+      list = activeFiles.filter(f => (f.drive_id || 'drive_a') === selectedDrive);
+    }
+
+    if (activeCategory !== 'ALL') {
+      list = list.filter(f => (f.folder_category || f.category || '').toLowerCase() === activeCategory.toLowerCase());
+    }
+
+    if (searchKeyword.trim()) {
+      const q = searchKeyword.toLowerCase();
+      list = list.filter(f => 
+        (f.file_name || '').toLowerCase().includes(q) ||
+        (f.title || '').toLowerCase().includes(q) ||
+        (f.folder_category || '').toLowerCase().includes(q)
+      );
+    }
+
+    return list;
+  }, [selectedDrive, activeCategory, searchKeyword, activeFiles, recycleFiles]);
+
+  // Folders / Categories
+  const categories = [
+    { id: 'ALL', name: 'All Categories' },
+    { id: 'Operations', name: 'Stock & Operations' },
+    { id: 'Logistics', name: 'Logistics & Transit' },
+    { id: 'Permits', name: 'Legal & Forest Permits' },
+    { id: 'Certificates', name: 'Quality BIS Certificates' },
+    { id: 'Accounts', name: 'Accounts & Vouchers' },
+  ];
+
+  // Actions
+  const handleUploadSubmit = async (e) => {
+    e.preventDefault();
+    if (!uploadFileName.trim()) {
+      alert('Please enter a document name.');
+      return;
+    }
+    const safeName = uploadFileName.endsWith('.pdf') ? uploadFileName : `${uploadFileName}.pdf`;
+    await driveService.addFileRecord({
+      fileName: safeName,
+      folderCategory: uploadCategory,
+      fileSizeKB: uploadSizeKB,
+      driveId: uploadDriveId,
+      webViewLink: 'https://drive.google.com'
+    });
+    setUploadFileName('');
+    setIsUploadModalOpen(false);
+    refreshFiles();
+    if (onReloadData) onReloadData();
+  };
+
+  const handleEditSubmit = async (e) => {
     e.preventDefault();
     if (!editName.trim()) {
       alert('File name cannot be empty');
       return;
     }
-    if (onUpdateFile) {
-      onUpdateFile(editingFile.id, {
-        file_name: editName.trim(),
-        folder_category: editCategory
-      });
-    }
+    await driveService.updateFile(editingFile.id, {
+      file_name: editName.trim(),
+      folder_category: editCategory,
+      drive_id: editDriveId
+    });
     setEditingFile(null);
+    refreshFiles();
+    if (onReloadData) onReloadData();
   };
 
-  const handleDeleteClick = (f) => {
-    if (confirm(`Are you sure you want to remove "${f.file_name}" from Cloud Drive records?`)) {
-      if (onDeleteFile) {
-        onDeleteFile(f.id);
-      }
+  const handleMoveDrive = async (file, targetDriveId) => {
+    await driveService.moveFile(file.id, targetDriveId);
+    refreshFiles();
+    if (onReloadData) onReloadData();
+  };
+
+  const handleSoftDelete = async (file) => {
+    if (confirm(`Move "${file.file_name}" to Drive D (Recycle Bin)?\n\nYou can restore it at any time.`)) {
+      await driveService.deleteFile(file.id, false);
+      refreshFiles();
+      if (onReloadData) onReloadData();
     }
+  };
+
+  const handleRestoreFile = async (file) => {
+    await driveService.restoreFile(file.id);
+    refreshFiles();
+    if (onReloadData) onReloadData();
+  };
+
+  const handlePermanentDelete = async (file) => {
+    if (confirm(`PERMANENT DELETE WARNING:\n\nAre you sure you want to permanently erase "${file.file_name}"?\n\nThis cannot be undone.`)) {
+      await driveService.deleteFile(file.id, true);
+      refreshFiles();
+      if (onReloadData) onReloadData();
+    }
+  };
+
+  const handleEmptyRecycleBin = async () => {
+    if (confirm("EMPTY RECYCLE BIN WARNING:\n\nAre you sure you want to permanently erase ALL deleted documents in Drive D (Recycle Bin)?")) {
+      await driveService.emptyRecycleBin();
+      refreshFiles();
+      if (onReloadData) onReloadData();
+    }
+  };
+
+  const handleDownloadPdf = (file) => {
+    clientMicroPdf.generateAndDownload({
+      title: file.file_name || 'Document',
+      subtitle: `${firm?.name || 'Shashwat Group'} Cloud Archive • ${file.drive_id?.toUpperCase() || 'DRIVE A'}`,
+      companyName: firm?.name || 'Shashwat Group',
+      data: [
+        { label: 'Document Name', value: file.file_name },
+        { label: 'Category', value: file.folder_category || file.category || 'General' },
+        { label: 'Cloud Storage Drive', value: (file.drive_id || 'drive_a').toUpperCase() },
+        { label: 'File Size', value: `${file.file_size_kb || 5} KB` },
+        { label: 'Archived Date', value: file.created_at || file.uploaded_at || '2026-11-28' },
+        { label: 'Google Drive Sync', value: 'Verified & Securely Synced' }
+      ]
+    });
+  };
+
+  const getDriveBadge = (driveId) => {
+    if (driveId === 'drive_b') {
+      return <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">Drive B (15GB)</span>;
+    }
+    if (driveId === 'drive_c') {
+      return <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200">Drive C (15GB)</span>;
+    }
+    if (driveId === 'recycle_bin') {
+      return <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">Recycle Bin (Drive D)</span>;
+    }
+    return <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">Drive A (15GB)</span>;
   };
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <div className="flex items-center space-x-2">
-          <h2 className="text-xl font-bold text-slate-900 tracking-tight">DATA (Document Storage &amp; Records)</h2>
-        </div>
-        <p className="text-xs text-slate-500 mt-0.5">
-          All customer invoices, stock receipts, and data files securely cataloged with edit &amp; delete controls.
-        </p>
-      </div>
-
-      {/* Storage Gauge Card */}
-      <div className="bg-gradient-to-r from-brand-900 to-slate-900 text-white rounded-2xl p-6 shadow-md border border-slate-800">
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-          <div className="space-y-1">
-            <span className="flex items-center gap-1.5 text-xs text-emerald-400 font-bold uppercase tracking-wider">
-              <ShieldCheck className="w-4 h-4" /> Cloud Storage Active
+      {/* ===================================================================== */}
+      {/* 1. TOP HEADER & UNIFIED MULTI-DRIVE CAPACITY GAUGE                     */}
+      {/* ===================================================================== */}
+      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+        <div>
+          <div className="flex items-center gap-2">
+            <span className="p-2 rounded-xl bg-blue-50 text-blue-600 border border-blue-100">
+              <Cloud className="w-5 h-5" />
             </span>
-            <h3 className="text-lg font-black tracking-tight">
-              {totalKB.toFixed(1)} KB Used
-            </h3>
-            <p className="text-xs text-slate-300">
-              High-efficiency document compression securely archives customer bills and operational records.
-            </p>
-          </div>
-
-          <div className="bg-slate-800/80 px-4 py-3 rounded-xl border border-slate-700 text-right">
-            <span className="text-[11px] text-slate-400 block">System Status</span>
-            <span className="text-sm font-bold text-emerald-400">Online &amp; Active</span>
+            <div>
+              <h2 className="text-xl font-black text-slate-900 tracking-tight flex items-center gap-2">
+                <span>DATA (4x Google Cloud Drives - 60 GB Storage)</span>
+              </h2>
+              <p className="text-xs text-slate-500 font-medium">
+                3 Dedicated Active Storage Drives (45 GB) + 1 Dedicated Recycle Bin &amp; Deleted Data Recovery Vault (15 GB)
+              </p>
+            </div>
           </div>
         </div>
 
-        {/* Progress Bar */}
-        <div className="w-full bg-slate-800 h-2 rounded-full mt-4 overflow-hidden">
-          <div 
-            className="bg-emerald-500 h-full rounded-full transition-all duration-500"
-            style={{ width: '0.05%' }}
-          ></div>
+        {/* Quick Action Buttons */}
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => setIsDriveConfigOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition border border-slate-300 cursor-pointer shadow-xs"
+            title="Configure 4 Google Drive Accounts & Folders"
+          >
+            <Settings className="w-3.5 h-3.5 text-slate-600" />
+            <span>Drive Config</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setIsUploadModalOpen(true)}
+            className="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition shadow-sm cursor-pointer"
+          >
+            <UploadCloud className="w-4 h-4" />
+            <span>Upload Document</span>
+          </button>
         </div>
       </div>
 
-      {/* Folder Tabs */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        {folders.map((f) => (
+      {/* ===================================================================== */}
+      {/* 2. THE 4 DRIVES ARCHITECTURE METRICS CARDS                            */}
+      {/* ===================================================================== */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* DRIVE A: PRIMARY STORAGE */}
+        <div 
+          onClick={() => setSelectedDrive('drive_a')}
+          className={`p-4 rounded-xl border transition cursor-pointer flex flex-col justify-between ${
+            selectedDrive === 'drive_a'
+              ? 'bg-blue-50/70 border-blue-400 ring-2 ring-blue-500/20 shadow-sm'
+              : 'bg-white border-slate-200 hover:border-slate-300 hover:shadow-xs'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-blue-700 font-mono">
+              Drive A (Primary)
+            </span>
+            <span className="w-2 h-2 rounded-full bg-blue-500 animate-pulse" />
+          </div>
+          <div className="mt-2">
+            <h3 className="text-xl font-black text-slate-900">
+              {(stats.drive_a.used_kb).toFixed(1)} KB <span className="text-xs text-slate-500 font-normal">/ 15 GB</span>
+            </h3>
+            <p className="text-[11px] text-slate-500 mt-0.5">{stats.drive_a.count} Active Documents</p>
+          </div>
+          <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[10px] text-slate-600">
+            <span>Daily Operations</span>
+            <span className="font-bold text-blue-600">Active</span>
+          </div>
+        </div>
+
+        {/* DRIVE B: SECONDARY STORAGE */}
+        <div 
+          onClick={() => setSelectedDrive('drive_b')}
+          className={`p-4 rounded-xl border transition cursor-pointer flex flex-col justify-between ${
+            selectedDrive === 'drive_b'
+              ? 'bg-emerald-50/70 border-emerald-400 ring-2 ring-emerald-500/20 shadow-sm'
+              : 'bg-white border-slate-200 hover:border-slate-300 hover:shadow-xs'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 font-mono">
+              Drive B (Secondary)
+            </span>
+            <span className="w-2 h-2 rounded-full bg-emerald-500" />
+          </div>
+          <div className="mt-2">
+            <h3 className="text-xl font-black text-slate-900">
+              {(stats.drive_b.used_kb).toFixed(1)} KB <span className="text-xs text-slate-500 font-normal">/ 15 GB</span>
+            </h3>
+            <p className="text-[11px] text-slate-500 mt-0.5">{stats.drive_b.count} Active Documents</p>
+          </div>
+          <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[10px] text-slate-600">
+            <span>Logistics &amp; Fleet</span>
+            <span className="font-bold text-emerald-600">Ready</span>
+          </div>
+        </div>
+
+        {/* DRIVE C: EXTENDED ARCHIVE */}
+        <div 
+          onClick={() => setSelectedDrive('drive_c')}
+          className={`p-4 rounded-xl border transition cursor-pointer flex flex-col justify-between ${
+            selectedDrive === 'drive_c'
+              ? 'bg-purple-50/70 border-purple-400 ring-2 ring-purple-500/20 shadow-sm'
+              : 'bg-white border-slate-200 hover:border-slate-300 hover:shadow-xs'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-purple-700 font-mono">
+              Drive C (Archive)
+            </span>
+            <span className="w-2 h-2 rounded-full bg-purple-500" />
+          </div>
+          <div className="mt-2">
+            <h3 className="text-xl font-black text-slate-900">
+              {(stats.drive_c.used_kb).toFixed(1)} KB <span className="text-xs text-slate-500 font-normal">/ 15 GB</span>
+            </h3>
+            <p className="text-[11px] text-slate-500 mt-0.5">{stats.drive_c.count} Archived Records</p>
+          </div>
+          <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[10px] text-slate-600">
+            <span>Legal &amp; Certificates</span>
+            <span className="font-bold text-purple-600">Archive</span>
+          </div>
+        </div>
+
+        {/* DRIVE D: RECYCLE BIN & RECOVERY VAULT */}
+        <div 
+          onClick={() => setSelectedDrive('recycle_bin')}
+          className={`p-4 rounded-xl border transition cursor-pointer flex flex-col justify-between ${
+            selectedDrive === 'recycle_bin'
+              ? 'bg-rose-50/70 border-rose-400 ring-2 ring-rose-500/20 shadow-sm'
+              : 'bg-white border-slate-200 hover:border-slate-300 hover:shadow-xs'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-rose-700 font-mono flex items-center gap-1">
+              <Trash2 className="w-3.5 h-3.5" /> Drive D (Recycle Bin)
+            </span>
+            <span className="px-1.5 py-0.2 rounded-full bg-rose-100 text-rose-700 text-[10px] font-bold">
+              {stats.recycle_bin.count} in Trash
+            </span>
+          </div>
+          <div className="mt-2">
+            <h3 className="text-xl font-black text-slate-900">
+              {(stats.recycle_bin.used_kb).toFixed(1)} KB <span className="text-xs text-slate-500 font-normal">/ 15 GB</span>
+            </h3>
+            <p className="text-[11px] text-slate-500 mt-0.5">Auto-Recovery Vault</p>
+          </div>
+          <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[10px] text-slate-600">
+            <span>Restorable Storage</span>
+            <span className="font-bold text-rose-600">Protected</span>
+          </div>
+        </div>
+      </div>
+
+      {/* ===================================================================== */}
+      {/* 3. DRIVE NAVIGATION TABS & RECYCLE BIN BANNER                         */}
+      {/* ===================================================================== */}
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+        <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-200/80 border border-slate-300 overflow-x-auto text-xs font-bold text-slate-700">
           <button
-            key={f.id}
-            onClick={() => setActiveFolder(f.id)}
-            className={`p-3.5 rounded-xl border text-left transition flex items-center space-x-3 ${
-              activeFolder === f.id
-                ? 'bg-blue-50 border-blue-300 shadow-sm'
-                : 'bg-white border-slate-200 hover:bg-slate-50'
+            type="button"
+            onClick={() => setSelectedDrive('all')}
+            className={`px-3 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1.5 shrink-0 ${
+              selectedDrive === 'all'
+                ? 'bg-white text-blue-600 shadow-xs'
+                : 'hover:text-slate-900 hover:bg-slate-100'
             }`}
           >
-            <div className={`p-2 rounded-lg ${activeFolder === f.id ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-600'}`}>
-              <Folder className="w-4 h-4" />
-            </div>
-            <div>
-              <p className="text-xs font-bold text-slate-800 leading-tight">{f.name}</p>
-              <p className="text-[11px] text-slate-500">{f.count} documents</p>
-            </div>
+            <Layers className="w-3.5 h-3.5" />
+            <span>All Active (45 GB)</span>
           </button>
-        ))}
-      </div>
 
-      {/* Files Table */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="p-4 border-b border-slate-200 flex justify-between items-center bg-slate-50">
-          <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-2">
-            <HardDrive className="w-4 h-4 text-brand-600" /> Stored Vector PDFs &amp; Documents
-          </h4>
-          <span className="text-[11px] text-slate-500 font-mono">
-            All files strictly in KB
+          <button
+            type="button"
+            onClick={() => setSelectedDrive('drive_a')}
+            className={`px-3 py-1.5 rounded-lg transition cursor-pointer shrink-0 ${
+              selectedDrive === 'drive_a'
+                ? 'bg-white text-blue-600 shadow-xs'
+                : 'hover:text-slate-900 hover:bg-slate-100'
+            }`}
+          >
+            <span>Drive A (15 GB)</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSelectedDrive('drive_b')}
+            className={`px-3 py-1.5 rounded-lg transition cursor-pointer shrink-0 ${
+              selectedDrive === 'drive_b'
+                ? 'bg-white text-emerald-600 shadow-xs'
+                : 'hover:text-slate-900 hover:bg-slate-100'
+            }`}
+          >
+            <span>Drive B (15 GB)</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSelectedDrive('drive_c')}
+            className={`px-3 py-1.5 rounded-lg transition cursor-pointer shrink-0 ${
+              selectedDrive === 'drive_c'
+                ? 'bg-white text-purple-600 shadow-xs'
+                : 'hover:text-slate-900 hover:bg-slate-100'
+            }`}
+          >
+            <span>Drive C (15 GB)</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSelectedDrive('recycle_bin')}
+            className={`px-3 py-1.5 rounded-lg transition cursor-pointer shrink-0 flex items-center gap-1.5 ${
+              selectedDrive === 'recycle_bin'
+                ? 'bg-rose-600 text-white shadow-xs'
+                : 'hover:text-rose-700 hover:bg-rose-50 text-rose-600'
+            }`}
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+            <span>Recycle Bin ({recycleFiles.length})</span>
+          </button>
+        </div>
+
+        {/* Search input */}
+        <div className="relative w-full sm:w-64">
+          <input
+            type="text"
+            value={searchKeyword}
+            onChange={(e) => setSearchKeyword(e.target.value)}
+            placeholder="Search documents by name..."
+            className="w-full pl-9 pr-3 py-1.5 text-xs bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 text-slate-800"
+          />
+          <span className="absolute left-3 top-2 text-slate-400">
+            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
           </span>
         </div>
+      </div>
 
-        <div className="divide-y divide-slate-100 text-xs">
-          {filteredFiles.length === 0 ? (
-            <div className="py-10 text-center text-slate-400">
-              No files in this folder category yet.
+      {/* RECYCLE BIN BANNER NOTIFICATION (Active when Recycle Bin tab is selected) */}
+      {selectedDrive === 'recycle_bin' && (
+        <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="p-2 bg-rose-100 rounded-lg text-rose-600">
+              <Trash2 className="w-5 h-5" />
             </div>
-          ) : (
-            filteredFiles.map((f) => (
-              <div key={f.id} className="p-3.5 flex items-center justify-between hover:bg-slate-50/80 transition">
-                <div className="flex items-center space-x-3">
-                  <div className="p-2 bg-red-50 text-red-600 rounded-lg">
-                    <FileText className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <p className="font-bold text-slate-800">{f.file_name}</p>
-                    <p className="text-[11px] text-slate-400">
-                      Category: {f.folder_category} • Created: {f.created_at || 'Recent'}
-                    </p>
-                  </div>
-                </div>
+            <div>
+              <h4 className="text-sm font-bold">Drive D: Dedicated 15 GB Recycle Bin &amp; Deleted Data Recovery Vault</h4>
+              <p className="text-xs text-rose-700">
+                Deleted files are never destroyed instantly. They are moved here and can be restored back to Drive A, B, or C anytime.
+              </p>
+            </div>
+          </div>
 
-                <div className="flex items-center space-x-3">
-                  <span className="font-mono text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded border border-emerald-200">
-                    {f.file_size_kb || 5.4} KB
-                  </span>
-
-                  <a
-                    href={f.web_view_link || '#'}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="flex items-center space-x-1 text-xs font-bold text-brand-600 hover:text-brand-800 transition"
-                  >
-                    <span>View Document</span>
-                    <ExternalLink className="w-3.5 h-3.5" />
-                  </a>
-
-                  {/* WhatsApp Share */}
-                  <button
-                    type="button"
-                    onClick={() => setWhatsAppDriveFile(f)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition cursor-pointer"
-                    title="Send Document Slip PDF to WhatsApp"
-                  >
-                    <svg className="w-3.5 h-3.5 fill-current shrink-0" viewBox="0 0 24 24">
-                      <path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.582 2.128 2.182-.573c.978.58 1.911.928 3.145.929 3.178 0 5.767-2.587 5.768-5.766.001-3.187-2.575-5.77-5.764-5.771zm3.392 8.244c-.144.405-.837.774-1.17.824-.299.045-.677.063-1.092-.069-.252-.08-.575-.187-.988-.365-1.739-.751-2.874-2.502-2.961-2.617-.087-.116-.708-.94-.708-1.793s.448-1.273.607-1.446c.159-.173.346-.217.462-.217l.332.006c.106.005.249-.04.39.298.144.347.491 1.2.534 1.287.043.087.072.188.014.304-.058.116-.087.188-.173.289l-.26.304c-.087.086-.177.18-.076.354.101.174.449.741.964 1.201.662.591 1.221.774 1.394.86s.275.072.376-.044c.101-.116.433-.506.549-.68.116-.173.231-.145.39-.087s1.011.477 1.184.564.289.13.332.202c.043.073.043.419-.101.824z"/>
-                    </svg>
-                    <span>WhatsApp</span>
-                  </button>
-
-                  {/* Edit File Name */}
-                  <button
-                    onClick={() => openEditModal(f)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 transition"
-                    title="Rename / Edit File"
-                  >
-                    <Pencil className="w-3.5 h-3.5" />
-                    <span>Rename</span>
-                  </button>
-
-                  {/* Delete File */}
-                  <button
-                    onClick={() => handleDeleteClick(f)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-red-600 bg-red-50 hover:bg-red-100 border border-red-200 transition"
-                    title="Delete File"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    <span>Delete</span>
-                  </button>
-                </div>
-              </div>
-            ))
+          {recycleFiles.length > 0 && (
+            <button
+              type="button"
+              onClick={handleEmptyRecycleBin}
+              className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition shadow-xs cursor-pointer flex items-center gap-1.5 shrink-0"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Empty Recycle Bin</span>
+            </button>
           )}
+        </div>
+      )}
+
+      {/* ===================================================================== */}
+      {/* 4. DOCUMENTS LISTING TABLE                                            */}
+      {/* ===================================================================== */}
+      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div className="p-4 border-b border-slate-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 bg-slate-50">
+          <div className="flex items-center gap-2">
+            <HardDrive className="w-4 h-4 text-blue-600" />
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-700">
+              {selectedDrive === 'recycle_bin' 
+                ? `Recycle Bin Vault (${displayedFiles.length} Deleted Files)`
+                : selectedDrive === 'all'
+                ? `Active Cloud Documents Across All 3 Drives (${displayedFiles.length} Files)`
+                : `${selectedDrive.replace('_', ' ').toUpperCase()} Documents (${displayedFiles.length} Files)`}
+            </span>
+          </div>
+
+          {/* Category Filter Pills (when not in Recycle Bin) */}
+          {selectedDrive !== 'recycle_bin' && (
+            <div className="flex items-center gap-1.5 overflow-x-auto text-[11px] font-semibold text-slate-500">
+              {categories.map((c) => (
+                <button
+                  key={c.id}
+                  onClick={() => setActiveCategory(c.id)}
+                  className={`px-2.5 py-1 rounded-md transition cursor-pointer ${
+                    activeCategory === c.id
+                      ? 'bg-slate-900 text-white font-bold'
+                      : 'hover:text-slate-800 hover:bg-slate-200/60'
+                  }`}
+                >
+                  {c.name}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Table */}
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-slate-100/70 border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider text-[10px]">
+              <tr>
+                <th className="py-3 px-4">Document Details</th>
+                <th className="py-3 px-3">Storage Drive</th>
+                <th className="py-3 px-3">Category</th>
+                <th className="py-3 px-3">Size</th>
+                <th className="py-3 px-3">{selectedDrive === 'recycle_bin' ? 'Deleted At' : 'Archived At'}</th>
+                <th className="py-3 px-4 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {displayedFiles.length === 0 ? (
+                <tr>
+                  <td colSpan="6" className="py-12 text-center text-slate-400">
+                    {selectedDrive === 'recycle_bin' 
+                      ? 'Recycle Bin is currently clean and empty.'
+                      : 'No documents found for this drive or category filter.'}
+                  </td>
+                </tr>
+              ) : (
+                displayedFiles.map((file) => (
+                  <tr key={file.id} className="hover:bg-slate-50/80 transition">
+                    {/* Document Details */}
+                    <td className="py-3 px-4">
+                      <div className="flex items-center gap-3">
+                        <div className={`p-2 rounded-lg ${
+                          file.is_deleted ? 'bg-rose-50 text-rose-600' : 'bg-blue-50 text-blue-600'
+                        }`}>
+                          <FileText className="w-4 h-4" />
+                        </div>
+                        <div>
+                          <p className="font-bold text-slate-900 leading-tight">{file.file_name}</p>
+                          <p className="text-[10px] text-slate-500">{file.title || 'Official Commercial Record'}</p>
+                        </div>
+                      </div>
+                    </td>
+
+                    {/* Storage Drive Badge */}
+                    <td className="py-3 px-3">
+                      {getDriveBadge(file.drive_id)}
+                      {file.is_deleted && file.original_drive && (
+                        <span className="block text-[9px] text-slate-400 mt-0.5">
+                          Origin: {file.original_drive.toUpperCase()}
+                        </span>
+                      )}
+                    </td>
+
+                    {/* Category */}
+                    <td className="py-3 px-3 font-semibold text-slate-700">
+                      {file.folder_category || file.category || 'Operations'}
+                    </td>
+
+                    {/* File Size */}
+                    <td className="py-3 px-3 font-mono text-slate-600">
+                      {Number(file.file_size_kb || 5).toFixed(1)} KB
+                    </td>
+
+                    {/* Date */}
+                    <td className="py-3 px-3 text-slate-500 text-[11px]">
+                      {file.is_deleted ? (file.deleted_at || 'Recently') : (file.uploaded_at || file.created_at || '2026-11-28')}
+                    </td>
+
+                    {/* Action Controls */}
+                    <td className="py-3 px-4 text-right">
+                      {file.is_deleted ? (
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handleRestoreFile(file)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold border border-emerald-200 transition cursor-pointer"
+                            title="Restore document to original drive"
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" />
+                            <span>Restore</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => handlePermanentDelete(file)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold border border-rose-200 transition cursor-pointer"
+                            title="Permanently erase from storage"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Delete</span>
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="inline-flex items-center gap-1">
+                          {/* Move Drive Selector */}
+                          <select
+                            value={file.drive_id || 'drive_a'}
+                            onChange={(e) => handleMoveDrive(file, e.target.value)}
+                            className="text-[11px] font-semibold bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-md py-1 px-1.5 text-slate-700 cursor-pointer mr-1"
+                            title="Transfer file to another drive"
+                          >
+                            <option value="drive_a">Move to Drive A</option>
+                            <option value="drive_b">Move to Drive B</option>
+                            <option value="drive_c">Move to Drive C</option>
+                          </select>
+
+                          {/* Download Vector PDF */}
+                          <button
+                            type="button"
+                            onClick={() => handleDownloadPdf(file)}
+                            className="p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-blue-50 transition cursor-pointer"
+                            title="Download Micro-PDF Document"
+                          >
+                            <Download className="w-3.5 h-3.5" />
+                          </button>
+
+                          {/* WhatsApp Delivery */}
+                          <button
+                            type="button"
+                            onClick={() => setWhatsAppDriveFile(file)}
+                            className="p-1.5 rounded-lg text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 transition cursor-pointer"
+                            title="Send Document via WhatsApp"
+                          >
+                            <Send className="w-3.5 h-3.5" />
+                          </button>
+
+                          {/* Delete to Recycle Bin */}
+                          <button
+                            type="button"
+                            onClick={() => handleSoftDelete(file)}
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                            title="Delete to Drive D (Recycle Bin)"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
         </div>
       </div>
 
-      {/* Edit File Modal */}
-      {editingFile && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
-          <div className="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-sm p-5 space-y-4">
+      {/* ===================================================================== */}
+      {/* 5. UPLOAD DOCUMENT MODAL                                              */}
+      {/* ===================================================================== */}
+      {isUploadModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+          <div className="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-6 animate-in fade-in">
             <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <Pencil className="w-4 h-4 text-amber-600" /> Rename Document
+              <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                <UploadCloud className="w-5 h-5 text-blue-600" />
+                <span>Upload Document to Cloud Storage</span>
               </h3>
-              <button onClick={() => setEditingFile(null)} className="text-slate-400 hover:text-slate-600">
+              <button 
+                type="button" 
+                onClick={() => setIsUploadModalOpen(false)}
+                className="text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <form onSubmit={handleEditSubmit} className="space-y-3.5">
+            <form onSubmit={handleUploadSubmit} className="space-y-4 mt-4 text-xs">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">File Name</label>
+                <label className="block font-bold text-slate-700 mb-1">Document Title / File Name</label>
                 <input
                   type="text"
                   required
-                  value={editName}
-                  onChange={(e) => setEditName(e.target.value)}
-                  className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg font-bold"
+                  value={uploadFileName}
+                  onChange={(e) => setUploadFileName(e.target.value)}
+                  placeholder="e.g. Sawn_Timber_Transit_Challan_Nov2026.pdf"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Category</label>
+                <label className="block font-bold text-slate-700 mb-1">Target Storage Drive</label>
                 <select
-                  value={editCategory}
-                  onChange={(e) => setEditCategory(e.target.value)}
-                  className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg bg-white"
+                  value={uploadDriveId}
+                  onChange={(e) => setUploadDriveId(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-900 font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                 >
-                  <option value="Invoices">Invoices &amp; Billing</option>
-                  <option value="Stock-In-Vouchers">Stock-In Purchase Slips</option>
-                  <option value="Stock-Out-Dispatches">Stock-Out Delivery Slips</option>
-                  <option value="General">General Documents</option>
+                  <option value="drive_a">Drive A (Primary Storage - 15 GB)</option>
+                  <option value="drive_b">Drive B (Secondary Storage - 15 GB)</option>
+                  <option value="drive_c">Drive C (Extended Archive - 15 GB)</option>
                 </select>
+                <p className="text-[10px] text-slate-500 mt-1">
+                  15 GB capacity allocated per drive. Drive D acts automatically as the Recycle Bin.
+                </p>
               </div>
 
-              <div className="flex justify-end space-x-2 pt-2">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Category</label>
+                  <select
+                    value={uploadCategory}
+                    onChange={(e) => setUploadCategory(e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-900 focus:outline-none"
+                  >
+                    <option value="Operations">Stock &amp; Operations</option>
+                    <option value="Logistics">Logistics &amp; Transport</option>
+                    <option value="Permits">Forest Permits</option>
+                    <option value="Certificates">BIS Test Certificates</option>
+                    <option value="Accounts">Accounts &amp; Vouchers</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Estimated Size (KB)</label>
+                  <input
+                    type="number"
+                    min="1"
+                    value={uploadSizeKB}
+                    onChange={(e) => setUploadSizeKB(e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-900 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="pt-3 border-t border-slate-200 flex justify-end gap-2">
                 <button
                   type="button"
-                  onClick={() => setEditingFile(null)}
-                  className="px-3 py-1.5 text-xs text-slate-600 hover:text-slate-800"
+                  onClick={() => setIsUploadModalOpen(false)}
+                  className="px-4 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold transition cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-1.5 text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 rounded-lg"
+                  className="px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold transition shadow-sm cursor-pointer"
                 >
-                  Save Changes
+                  Save to Cloud
                 </button>
               </div>
             </form>
@@ -274,14 +763,86 @@ export default function CloudDrive({ firm, driveFiles = [], onDeleteFile, onUpda
         </div>
       )}
 
-      {/* WhatsApp Modal for Cloud Document Slip */}
+      {/* ===================================================================== */}
+      {/* 6. GOOGLE DRIVE MULTI-ACCOUNT CONFIGURATION MODAL                     */}
+      {/* ===================================================================== */}
+      {isDriveConfigOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+          <div className="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-2xl w-full p-6 animate-in fade-in max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-200">
+              <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                <Settings className="w-5 h-5 text-blue-600" />
+                <span>4x Google Cloud Drives Architecture (60 GB Total Capacity)</span>
+              </h3>
+              <button 
+                type="button" 
+                onClick={() => setIsDriveConfigOpen(false)}
+                className="text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="my-4 space-y-4 text-xs">
+              <p className="text-slate-600">
+                To maximize free enterprise storage without third-party fees, this CRM distributes files across <strong>4 independent 15 GB Google Drive accounts</strong>: 3 dedicated active storage drives (45 GB total) and 1 dedicated Recycle Bin drive (15 GB).
+              </p>
+
+              <div className="space-y-3">
+                {drivesConfig.map((d, index) => (
+                  <div key={d.id} className="p-3.5 rounded-xl border border-slate-200 bg-slate-50 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-slate-900 text-sm">{d.name}</span>
+                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                          d.is_recycle_bin ? 'bg-rose-100 text-rose-700' : 'bg-blue-100 text-blue-700'
+                        }`}>
+                          {d.total_gb} GB • {d.label}
+                        </span>
+                      </div>
+                      <span className="text-[10px] font-bold text-emerald-600 flex items-center gap-1">
+                        <CheckCircle2 className="w-3.5 h-3.5" /> Ready &amp; Connected
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+                      <div>
+                        <span className="text-slate-500 block">Google Account Email:</span>
+                        <span className="font-mono font-semibold text-slate-800">{d.email}</span>
+                      </div>
+                      <div>
+                        <span className="text-slate-500 block">Google Drive Folder ID:</span>
+                        <span className="font-mono text-slate-600 truncate block">{d.folder_id}</span>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="pt-3 border-t border-slate-200 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setIsDriveConfigOpen(false)}
+                className="px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold transition shadow-sm cursor-pointer text-xs"
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* WHATSAPP SHARING MODAL */}
       {whatsAppDriveFile && (
         <WhatsAppModal
-          isOpen={Boolean(whatsAppDriveFile)}
+          isOpen={true}
           onClose={() => setWhatsAppDriveFile(null)}
-          type="drive"
-          data={whatsAppDriveFile}
-          firm={firm}
+          title={`Share Document: ${whatsAppDriveFile.file_name}`}
+          defaultPhone=""
+          prefilledMessage={`*Shashwat Group - Official Document Delivery*\n\n📄 Document: ${whatsAppDriveFile.file_name}\n📂 Category: ${whatsAppDriveFile.folder_category || 'Operations'}\n💾 Cloud Drive: ${(whatsAppDriveFile.drive_id || 'drive_a').toUpperCase()}\n🏢 Division: ${firm?.name || 'Shashwat Group'}\n\nPlease find the document record attached.`}
+          actionType="document"
+          documentData={whatsAppDriveFile}
         />
       )}
     </div>

@@ -399,21 +399,8 @@ export default function StockTransactions({
             </p>
           </div>
 
-          {/* Right: 4 Live Metric Action Cards */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 shrink-0">
-            {/* Bills Created Today */}
-            <div 
-              onClick={() => { setDateFilter('TODAY'); setActiveTab('BILLS'); }}
-              className="bg-white/10 hover:bg-white/15 backdrop-blur-md px-3 py-2.5 rounded-xl border border-white/10 cursor-pointer transition group"
-              title="Click to view today's bills"
-            >
-              <div className="flex items-center justify-between text-[10px] font-bold text-amber-300 uppercase">
-                <span>Bills Today</span>
-                <Receipt className="w-3 h-3 text-amber-400 group-hover:scale-110 transition" />
-              </div>
-              <p className="text-lg font-black text-white font-mono mt-0.5">{todayInvoices.length}</p>
-              <p className="text-[10px] text-slate-300 font-mono">₹{todayBilledValue.toFixed(0)}</p>
-            </div>
+          {/* Right: 3 Live Metric Action Cards */}
+          <div className="grid grid-cols-3 gap-2.5 shrink-0">
 
             {/* Stock Inward Today */}
             <div 
@@ -496,19 +483,7 @@ export default function StockTransactions({
       </div>
 
       {/* KPI Stats Overview Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 no-print">
-        {/* Total Invoices Billed */}
-        <div className="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-xs">
-          <div className="flex items-center justify-between text-slate-500 text-xs mb-1">
-            <span className="font-semibold">Customer Bills</span>
-            <Receipt className="w-4 h-4 text-amber-600" />
-          </div>
-          <p className="text-lg font-black text-slate-900">{cleanInvoices.length}</p>
-          <p className="text-[10px] text-slate-500 font-mono mt-0.5">
-            Total: <strong>₹{totalBilledValue.toFixed(2)}</strong>
-          </p>
-        </div>
-
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 no-print">
         {/* Stock In (Input) */}
         <div className="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-xs">
           <div className="flex items-center justify-between text-slate-500 text-xs mb-1">
@@ -553,14 +528,13 @@ export default function StockTransactions({
           <LiquidNavbar
             tone="light"
             sound={false}
-            active={['ALL', 'BILLS', 'STOCK_IN', 'STOCK_OUT', 'VEHICLES'].indexOf(activeTab)}
+            active={['ALL', 'STOCK_IN', 'STOCK_OUT', 'VEHICLES'].indexOf(activeTab)}
             onChange={(idx) => {
-              const tabs = ['ALL', 'BILLS', 'STOCK_IN', 'STOCK_OUT', 'VEHICLES'];
+              const tabs = ['ALL', 'STOCK_IN', 'STOCK_OUT', 'VEHICLES'];
               if (tabs[idx]) setActiveTab(tabs[idx]);
             }}
             items={[
               { label: `All Activities (${unifiedTimeline.length})`, icon: <FileSpreadsheet className="w-3.5 h-3.5 text-slate-700" />, fx: 'glow' },
-              { label: `Bills & Invoices (${filteredInvoices.length})`, icon: <Receipt className="w-3.5 h-3.5 text-amber-600" />, fx: 'drop' },
               { label: `Stock In (${stockInList.length})`, icon: <ArrowDownRight className="w-3.5 h-3.5 text-emerald-600" />, fx: 'pop' },
               { label: `Stock Out (${stockOutList.length})`, icon: <ArrowUpRight className="w-3.5 h-3.5 text-rose-600" />, fx: 'plane' },
               { label: `Vehicles & Trips (${filteredVehicles.length})`, icon: <Truck className="w-3.5 h-3.5 text-blue-600" />, fx: 'wave' },
@@ -1015,127 +989,7 @@ export default function StockTransactions({
       )}
 
       {/* ===================================================================== */}
-      {/* TAB 2: BILLS & INVOICES HISTORY */}
-      {/* ===================================================================== */}
-      {activeTab === 'BILLS' && (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-          <div className="px-4 py-3 bg-slate-900 text-white flex items-center justify-between border-b border-slate-800">
-            <div className="flex items-center space-x-2">
-              <Receipt className="w-4 h-4 text-amber-400" />
-              <span className="text-xs font-bold uppercase tracking-wider">
-                Generated Customer Bills &amp; Dispatches ({filteredInvoices.length})
-              </span>
-            </div>
-            <span className="text-xs text-amber-400 font-mono font-bold">
-              Total: ₹{filteredInvoices.reduce((acc, i) => acc + (Number(i.total_amount) || 0), 0).toFixed(2)}
-            </span>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-slate-700">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase tracking-wider text-[11px]">
-                <tr>
-                  <th className="py-3 px-4">Invoice #</th>
-                  <th className="py-3 px-4">Customer</th>
-                  <th className="py-3 px-4">Date</th>
-                  <th className="py-3 px-4">Vehicle No</th>
-                  <th className="py-3 px-4">Items / Peace</th>
-                  <th className="py-3 px-4 text-right">Total Amount</th>
-                  <th className="py-3 px-4 text-center">Status</th>
-                  <th className="py-3 px-4 text-center">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {filteredInvoices.length === 0 ? (
-                  <tr>
-                    <td colSpan="8" className="py-10 text-center text-slate-400 text-xs">
-                      No customer bills found for <strong className="text-slate-600">{getDateFilterLabel()}</strong>.
-                    </td>
-                  </tr>
-                ) : (
-                  filteredInvoices.map((inv) => {
-                    const totalPcs = (inv.items || []).reduce((acc, it) => acc + (Number(it.pieces) || 1), 0);
-                    return (
-                      <tr key={inv.id || inv.invoice_number} className="hover:bg-slate-50/80 transition">
-                        <td className="py-3 px-4 font-mono font-bold text-amber-800">
-                          {inv.invoice_number}
-                        </td>
-                        <td className="py-3 px-4">
-                          <strong className="text-slate-900 block">{inv.customer_name}</strong>
-                          <span className="text-[10px] text-slate-500 font-mono">{inv.customer_phone || 'No Phone'}</span>
-                        </td>
-                        <td className="py-3 px-4 font-mono text-[11px] text-slate-600">
-                          {inv.invoice_date || 'N/A'}
-                        </td>
-                        <td className="py-3 px-4 font-mono text-xs font-bold text-blue-700">
-                          {inv.vehicle_no ? `🚛 ${inv.vehicle_no}` : <span className="text-slate-400 font-normal">Unassigned</span>}
-                        </td>
-                        <td className="py-3 px-4 text-xs font-medium">
-                          <span>{inv.items?.length || 1} item(s)</span>
-                          <span className="text-[10px] text-slate-400 block font-mono">({totalPcs} total peace)</span>
-                        </td>
-                        <td className="py-3 px-4 text-right font-black text-slate-900">
-                          ₹{Number(inv.total_amount || 0).toFixed(2)}
-                          {Number(inv.balance_due) > 0 && (
-                            <span className="text-[10px] text-rose-600 block font-normal">
-                              Due: ₹{Number(inv.balance_due).toFixed(2)}
-                            </span>
-                          )}
-                        </td>
-                        <td className="py-3 px-4 text-center">
-                          <span className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                            Number(inv.balance_due) === 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
-                          }`}>
-                            {Number(inv.balance_due) === 0 ? 'PAID' : 'ISSUED'}
-                          </span>
-                        </td>
-                        <td className="py-3 px-4 text-center whitespace-nowrap">
-                          <div className="flex items-center justify-center gap-1.5">
-                            {onPrintInvoice && (
-                              <button
-                                type="button"
-                                onClick={() => onPrintInvoice(inv)}
-                                className="px-2.5 py-1 bg-slate-900 text-white rounded-lg text-xs font-bold hover:bg-slate-800 transition flex items-center gap-1 cursor-pointer"
-                                title="View & Print Bill"
-                              >
-                                <Eye className="w-3.5 h-3.5 text-amber-400" />
-                                <span>Preview</span>
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setWhatsAppModalData(inv);
-                                setWhatsAppModalType('invoice');
-                              }}
-                              className="px-2.5 py-1 bg-emerald-600 text-white rounded-lg text-xs font-bold hover:bg-emerald-500 transition flex items-center gap-1 cursor-pointer"
-                              title="Send PDF Bill on WhatsApp"
-                            >
-                              <Send className="w-3.5 h-3.5" />
-                              <span>WhatsApp</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteInv(inv)}
-                              className="p-1 text-slate-400 hover:text-rose-600 transition"
-                              title="Delete Invoice"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {/* ===================================================================== */}
-      {/* TAB 3: STOCK IN (INPUT) HISTORY */}
+      {/* TAB 2: STOCK IN (INPUT) HISTORY */}
       {/* ===================================================================== */}
       {activeTab === 'STOCK_IN' && (
         <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">

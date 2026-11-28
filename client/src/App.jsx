@@ -521,40 +521,8 @@ export default function App() {
   const currentBgImage = isAshapura ? PLYWOOD_BG_URL : WOOD_BG_URL;
 
   return (
-    <div className="relative min-h-screen flex flex-col font-sans isolate overflow-x-hidden text-slate-100">
-      {/* ===================================================================== */}
-      {/* 1. DYNAMIC AMBIENT BACKGROUND WALLPAPER (WOOD / PLYWOOD BASED ON FIRM) */}
-      {/* ===================================================================== */}
-      <div 
-        aria-hidden="true"
-        className="fixed inset-0 -z-30 bg-cover bg-center transition-all duration-1000 transform scale-105"
-        style={{
-          backgroundImage: `url(${currentBgImage})`,
-          filter: isGlowHigh ? 'brightness(0.68) saturate(1.18)' : 'brightness(0.48) saturate(1.0)',
-        }}
-      />
-
-      {/* Atmospheric Smoke Vignette & Edge Lighting */}
-      <div 
-        aria-hidden="true"
-        className={`fixed inset-0 -z-20 transition-colors duration-700 pointer-events-none ${
-          isAshapura 
-            ? 'bg-gradient-to-br from-amber-950/75 via-slate-950/70 to-slate-950/85 backdrop-blur-[3px]'
-            : 'bg-gradient-to-br from-slate-950/80 via-emerald-950/60 to-slate-950/85 backdrop-blur-[3px]'
-        }`}
-      />
-
-      {/* Ambient Radial Spotlight Orbs */}
-      <div 
-        aria-hidden="true" 
-        className="fixed -top-24 -left-24 w-96 h-96 rounded-full bg-amber-500/15 blur-3xl pointer-events-none -z-10" 
-      />
-      <div 
-        aria-hidden="true" 
-        className="fixed top-1/2 right-10 w-96 h-96 rounded-full bg-blue-500/10 blur-3xl pointer-events-none -z-10" 
-      />
-
-      {/* Top 21st.dev Glassy Command Bar */}
+    <div className="min-h-screen bg-slate-50 flex flex-col font-sans text-slate-800">
+      {/* Top Navbar */}
       <Navbar
         firm={selectedFirm}
         user={user}
@@ -563,56 +531,37 @@ export default function App() {
         onLogout={handleLogout}
         onFactoryReset={handleFactoryReset}
         onReloadDemoData={handleReloadDemoData}
-        isGlowHigh={isGlowHigh}
-        onToggleGlow={() => setIsGlowHigh(!isGlowHigh)}
         onOpenWhatsAppReport={() => setGlobalWhatsAppReport(true)}
-        invoices={invoices}
         inventory={inventory}
         vehicles={vehicles}
-        transactions={transactions}
+        driveFiles={driveFiles}
         setActiveTab={setActiveTab}
-        onPrintInvoice={openPrintModal}
       />
-
-      {/* Top Liquid Glass Module Waterline Bar */}
-      <div className="bg-black/45 backdrop-blur-xl border-b border-white/10 px-4 py-2 flex items-center justify-center overflow-x-auto shadow-md no-print sticky top-[57px] z-20">
-        <LiquidNavbar
-          tone="dark"
-          sound={false}
-          active={MODULE_NAV_ITEMS.findIndex(m => m.id === activeTab)}
-          onChange={(idx) => {
-            if (MODULE_NAV_ITEMS[idx]) setActiveTab(MODULE_NAV_ITEMS[idx].id);
-          }}
-          items={MODULE_NAV_ITEMS}
-        />
-      </div>
 
       <div className="flex-1 flex overflow-hidden">
         {/* Left Sidebar Navigation & Wixfox Branding */}
         <Sidebar 
-          activeTab={activeTab} 
+          activeTab={activeTab === 'billing' ? 'dashboard' : activeTab} 
           setActiveTab={setActiveTab}
           firm={selectedFirm}
         />
 
         <main className="flex-1 p-4 lg:p-7 max-w-7xl mx-auto w-full overflow-y-auto">
           {loading ? (
-            <div className="h-64 flex items-center justify-center text-slate-300 text-sm font-semibold">
+            <div className="h-64 flex items-center justify-center text-slate-400 text-sm font-semibold">
               Loading {selectedFirm?.name} operations data...
             </div>
           ) : (
             <>
               {/* Module 1: Dashboard */}
-              {activeTab === 'dashboard' && (
+              {(activeTab === 'dashboard' || activeTab === 'billing') && (
                 <Dashboard
                   firm={selectedFirm}
-                  invoices={invoices}
                   inventory={inventory}
                   transactions={transactions}
                   vehicles={vehicles}
-                  onOpenInvoice={() => setIsInvoiceModalOpen(true)}
                   onOpenStockMovement={openStockModal}
-                  onPrintInvoice={openPrintModal}
+                  setActiveTab={setActiveTab}
                 />
               )}
 
@@ -639,25 +588,7 @@ export default function App() {
                 />
               )}
 
-              {/* Module 4: Invoice Bill with WhatsApp PDF, Edit & Delete */}
-              {activeTab === 'billing' && (
-                <Billing
-                  invoices={invoices}
-                  firm={selectedFirm}
-                  inventory={inventory}
-                  vehicles={vehicles}
-                  onOpenCreate={() => {
-                    setInvoiceToEdit(null);
-                    setIsInvoiceModalOpen(true);
-                  }}
-                  onPrint={openPrintModal}
-                  onRecordPayment={handleRecordPayment}
-                  onUpdateInvoice={handleUpdateInvoice}
-                  onDeleteInvoice={handleDeleteInvoice}
-                />
-              )}
-
-              {/* Module 5: Inventory Management with Edit & Delete */}
+              {/* Module 4: Inventory Management with Edit & Delete */}
               {activeTab === 'inventory' && (
                 <Inventory
                   firm={selectedFirm}
@@ -670,27 +601,25 @@ export default function App() {
                 />
               )}
 
-              {/* Module 6: DATA (Cloud Storage) with Edit & Delete */}
+              {/* Module 5: DATA (4x Cloud Drives - 60 GB) with Edit & Delete & Recycle Bin */}
               {activeTab === 'data' && (
                 <CloudDrive 
                   firm={selectedFirm}
                   driveFiles={driveFiles} 
                   onUpdateFile={handleUpdateFile}
                   onDeleteFile={handleDeleteFile}
+                  onReloadData={loadAllData}
                 />
               )}
 
-              {/* Module 7: History (Audit Log) with Delete Entry */}
+              {/* Module 6: History (Audit Log) with Delete Entry */}
               {activeTab === 'history' && (
                 <StockTransactions 
                   firm={selectedFirm}
                   transactions={transactions}
-                  invoices={invoices}
                   vehicles={vehicles}
                   inventory={inventory}
                   onDeleteTransaction={handleDeleteTransaction}
-                  onPrintInvoice={openPrintModal}
-                  onDeleteInvoice={handleDeleteInvoice}
                 />
               )}
             </>

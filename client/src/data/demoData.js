@@ -5,6 +5,8 @@
 // 2. Shashwat Ashapura Woods (Engineered Plywoods, Flush Doors, Panels)
 // ==============================================================================
 
+import { DEMO_SIZE_PCS_CFT_SECTIONS, DEMO_TALLY_DATE } from './tallyDemoData';
+
 export function getTodayYMD(offsetDays = 0) {
   const d = new Date();
   d.setDate(d.getDate() - offsetDays);
@@ -24,18 +26,24 @@ export function getDemoInventory() {
       firm_id: 'shashwat_woods',
       sku: 'SW-TK-001',
       name: 'Teak Sawn Timber Planks (Grade A)',
-      description: 'Kiln dried, knot-free architectural grade sawn teak planks for doors & premium furniture.',
+      description: 'Kiln dried, knot-free architectural grade sawn teak planks with verified multi-section tally measurement sheet.',
       category: 'Teak Wood',
       unit: 'Peace',
-      dimensions: '8 ft × 1.5 ft × 2 in',
+      dimensions: 'Multi-Section Sawn Timber Tally',
       length: '8',
-      width: '18',
-      thickness: '2',
-      cft: '2.000',
-      current_stock: 1330,
-      min_reorder_level: 200,
+      width: '3.875',
+      thickness: '2.75',
+      peace: 24390,
+      pieces: 24390,
+      sqft: 195120,
+      cft: '8850.46',
+      current_stock: 24390,
+      min_reorder_level: 500,
       unit_price: 1850,
       location: 'Gandhidham Yard A - Section 1',
+      drive_id: 'drive_a',
+      tally_date: DEMO_TALLY_DATE,
+      tally_sections: DEMO_SIZE_PCS_CFT_SECTIONS,
       created_at: getTodayYMD(10)
     },
     {
@@ -779,6 +787,20 @@ export function getDemoDriveFiles() {
   const fiveDaysAgo = getTodayYMD(5);
 
   return [
+    {
+      id: 'file-tally-01',
+      firm_id: 'shashwat_woods',
+      title: 'Size, Pcs & CFT Details Tally Sheet (21-11-2026)',
+      file_name: 'size_pcs_cft_total_cft_21-11-2026.pdf',
+      category: 'Tally Sheets & Product Specs',
+      folder_category: 'Tally Sheets & Product Specs',
+      file_size_kb: 28.8,
+      uploaded_by: 'Sawmill Tally Officer',
+      uploaded_at: '2026-11-21 16:45',
+      drive_id: 'drive_a',
+      is_deleted: false,
+      web_view_link: 'https://acrobat.adobe.com/id/urn:aaid:sc:AP:6f1662fe-8870-480b-bc86-c22580ea334b'
+    },
     {
       id: 'file-01',
       firm_id: 'shashwat_woods',

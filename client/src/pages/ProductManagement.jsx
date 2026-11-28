@@ -36,6 +36,8 @@ import LiquidNavbar from '../components/ui/liquid-glass-navbar';
 import { driveService } from '../services/driveService';
 import DriveSelector from '../components/DriveSelector';
 import ProductPreviewModal from '../components/ProductPreviewModal';
+import SizePcsCftTallyTable from '../components/SizePcsCftTallyTable';
+import { computeGrandTotals } from '../data/tallyDemoData';
 
 export default function ProductManagement({ firm, inventory = [], onAddItem, onUpdateItem, onDeleteItem }) {
   // Determine if active firm is Shashwat Ashapura Woods (deals in Woods + Plywoods) or Shashwat Woods (strictly Woods)
@@ -83,6 +85,7 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
   const [sellingPrice, setSellingPrice] = useState('');
   const [minReorderLevel, setMinReorderLevel] = useState('10');
   const [productDriveId, setProductDriveId] = useState(() => driveService.getDefaultTargetDrive());
+  const [tallySections, setTallySections] = useState([]);
 
   // --------------------------------------------------------------------------
   // EDIT FORM STATE
@@ -95,6 +98,7 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
   const [editCategory, setEditCategory] = useState('');
   const [editItemType, setEditItemType] = useState('finished_good');
   const [editUnit, setEditUnit] = useState('Peace');
+  const [editTallySections, setEditTallySections] = useState([]);
 
   const [editLength, setEditLength] = useState('');
   const [editWidth, setEditWidth] = useState('');
@@ -161,6 +165,7 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
       setEditCostPrice(editingItem.cost_price !== undefined ? editingItem.cost_price.toString() : '');
       setEditSellingPrice(editingItem.selling_price !== undefined ? editingItem.selling_price.toString() : '');
       setEditMinReorderLevel(editingItem.min_reorder_level !== undefined ? editingItem.min_reorder_level.toString() : '10');
+      setEditTallySections(editingItem.tally_sections || []);
     }
   }, [editingItem]);
 
@@ -318,8 +323,8 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
       finalCategory = category || 'Teak Wood';
     }
 
-    const peaceCount = parseFloat(peace) || 1;
-    const finalSqFt = parseFloat(sqft) || (productNature === 'plywood' ? (finalLength * finalWidth * peaceCount) : ((finalLength * (finalWidth / 12)) * peaceCount));
+    let peaceCount = parseFloat(peace) || 1;
+    let finalSqFt = parseFloat(sqft) || (productNature === 'plywood' ? (finalLength * finalWidth * peaceCount) : ((finalLength * (finalWidth / 12)) * peaceCount));
     const finalSpecifics = (specifics || (productNature === 'plywood' ? coreType : 'Grade A Kiln Seasoned')).trim();
 
     // Assemble rich specification note if coreType or details present
@@ -328,6 +333,14 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
       extraSpecs = `[Plywood: ${coreType} | ${finalLength}ft × ${finalWidth}ft × ${finalThickness}mm | ${finalSqFt} Sq.Ft | ${peaceCount} Peace] `;
     } else if (finalLength && finalWidth && finalThickness) {
       extraSpecs = `[Specs: ${finalLength}ft × ${finalWidth}" × ${finalThickness}" | ${finalSqFt} Sq.Ft | ${finalCft} CFT | ${peaceCount} Peace] `;
+    }
+
+    // If multi-size tally sheet breakdown is entered, compute grand totals
+    let finalTallySections = tallySections;
+    if (tallySections && tallySections.length > 0) {
+      const grand = computeGrandTotals(tallySections);
+      if (grand.grandPcs > 0) peaceCount = grand.grandPcs;
+      if (grand.grandCft > 0) finalCft = grand.grandCft;
     }
 
     onAddItem({
@@ -347,10 +360,12 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
       unit: finalUnit,
       cost_price: parseFloat(costPrice) || 0,
       selling_price: parseFloat(sellingPrice) || 0,
-      current_stock: 0,
-      initial_stock: 0,
+      current_stock: peaceCount || 0,
+      initial_stock: peaceCount || 0,
       min_reorder_level: parseFloat(minReorderLevel) || 10,
-      drive_id: productDriveId || driveService.getDefaultTargetDrive()
+      drive_id: productDriveId || driveService.getDefaultTargetDrive(),
+      tally_sections: finalTallySections,
+      tally_date: '21/11/2026'
     });
 
     // Reset Form
@@ -368,6 +383,7 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
     setCostPrice('');
     setSellingPrice('');
     setRatePerSqFt('');
+    setTallySections([]);
   };
 
   const handleEditSubmit = (e) => {
@@ -394,8 +410,16 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
       finalCft = parseFloat(editCft) || calculateCft(finalLength, finalWidth, finalThickness);
     }
 
-    const editPeaceCount = parseFloat(editPeace) || 1;
+    let editPeaceCount = parseFloat(editPeace) || 1;
     const finalEditSqFt = parseFloat(editSqft) || (editProductNature === 'plywood' ? (finalLength * finalWidth * editPeaceCount) : ((finalLength * (finalWidth / 12)) * editPeaceCount));
+
+    // If multi-size tally sheet breakdown is entered, compute grand totals
+    let finalEditTally = editTallySections;
+    if (editTallySections && editTallySections.length > 0) {
+      const grand = computeGrandTotals(editTallySections);
+      if (grand.grandPcs > 0) editPeaceCount = grand.grandPcs;
+      if (grand.grandCft > 0) finalCft = grand.grandCft;
+    }
 
     if (onUpdateItem) {
       onUpdateItem(editingItem.id, {
@@ -416,7 +440,9 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
         cost_price: parseFloat(editCostPrice) || 0,
         selling_price: parseFloat(editSellingPrice) || 0,
         min_reorder_level: parseFloat(editMinReorderLevel) || 10,
-        drive_id: editProductDriveId || 'drive_a'
+        drive_id: editProductDriveId || 'drive_a',
+        tally_sections: finalEditTally,
+        tally_date: editingItem.tally_date || '21/11/2026'
       });
     }
 
@@ -647,6 +673,11 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
                           <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-slate-100 text-slate-700 border border-slate-200 font-mono">
                             💾 {(p.drive_id || 'drive_a').replace('_', ' ').toUpperCase()}
                           </span>
+                          {p.tally_sections?.length > 0 && (
+                            <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-blue-100 text-blue-900 border border-blue-300 font-mono">
+                              📐 {p.tally_sections.length} Tally Sections
+                            </span>
+                          )}
                         </p>
                         {p.description && (
                           <p className="text-[11px] text-slate-500 line-clamp-1 mt-0.5">
@@ -1136,6 +1167,17 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
                 </div>
               )}
 
+              {/* ========================================================== */}
+              {/* SIZE, PCS & CFT TALLY SHEET (Strictly matching PDF)        */}
+              {/* ========================================================== */}
+              <SizePcsCftTallyTable
+                sections={tallySections}
+                onChange={(secs) => setTallySections(secs)}
+                defaultWidth={width || '3.875'}
+                defaultThickness={thickness || '2.75'}
+                defaultLength={length || '8'}
+              />
+
               {/* Unit & Pricing */}
               <div className="grid grid-cols-3 gap-2">
                 <div>
@@ -1449,6 +1491,17 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
                   </div>
                 </div>
               )}
+
+              {/* ========================================================== */}
+              {/* SIZE, PCS & CFT TALLY SHEET (Strictly matching PDF)        */}
+              {/* ========================================================== */}
+              <SizePcsCftTallyTable
+                sections={editTallySections}
+                onChange={(secs) => setEditTallySections(secs)}
+                defaultWidth={editWidth || '3.875'}
+                defaultThickness={editThickness || '2.75'}
+                defaultLength={editLength || '8'}
+              />
 
               {/* Prices & Unit */}
               <div className="grid grid-cols-3 gap-2">

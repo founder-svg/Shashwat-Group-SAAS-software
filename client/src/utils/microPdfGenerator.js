@@ -7,6 +7,8 @@
  * Calculation: length * width * peace / 144 = total sq.ft
  */
 
+import { DEMO_SIZE_PCS_CFT_SECTIONS, DEMO_TALLY_DATE } from '../data/tallyDemoData';
+
 class ClientMicroPdfGenerator {
   escapePdfText(text) {
     if (!text) return '';
@@ -233,6 +235,75 @@ class ClientMicroPdfGenerator {
     const finalBuffer = encoder.encode(fullPdfText);
     const sizeKB = (finalBuffer.length / 1024).toFixed(2);
 
+    const blob = new Blob([finalBuffer], { type: 'application/pdf' });
+
+    return {
+      blob,
+      sizeBytes: finalBuffer.length,
+      sizeKB: Number(sizeKB)
+    };
+  }
+
+  /**
+   * Compiles multiple page streams into a standard valid PDF 1.4 multi-page document
+   */
+  buildMultiPagePdfBlob(pages) {
+    if (!pages || pages.length === 0) return this.buildPdfBlob('');
+    if (pages.length === 1) return this.buildPdfBlob(pages[0]);
+
+    const encoder = new TextEncoder();
+    const objects = [];
+    const offsets = [];
+
+    // obj 1: Catalog
+    objects.push('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+
+    // obj 2: Pages
+    const pageKids = pages.map((_, i) => `${3 + i} 0 R`).join(' ');
+    objects.push(`2 0 obj\n<< /Type /Pages /Kids [${pageKids}] /Count ${pages.length} >>\nendobj\n`);
+
+    const fontF1Id = 3 + pages.length;
+    const fontF2Id = 4 + pages.length;
+    const streamStartId = 5 + pages.length;
+
+    // Objects 3 .. 2+N: Page objects
+    pages.forEach((_, i) => {
+      const pageId = 3 + i;
+      const contentId = streamStartId + i;
+      objects.push(`${pageId} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Contents ${contentId} 0 R /Resources << /Font << /F1 ${fontF1Id} 0 R /F2 ${fontF2Id} 0 R >> >> >>\nendobj\n`);
+    });
+
+    // Font F1 (Helvetica) & F2 (Helvetica-Bold)
+    objects.push(`${fontF1Id} 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n`);
+    objects.push(`${fontF2Id} 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>\nendobj\n`);
+
+    // Stream objects
+    pages.forEach((stream, i) => {
+      const streamId = streamStartId + i;
+      const streamBytes = encoder.encode(stream);
+      objects.push(`${streamId} 0 obj\n<< /Length ${streamBytes.length} >>\nstream\n${stream}\nendstream\nendobj\n`);
+    });
+
+    let body = '%PDF-1.4\n%\xE2\xE3\xCF\xD3\n';
+    offsets.push(0);
+
+    for (let i = 0; i < objects.length; i++) {
+      offsets.push(encoder.encode(body).length);
+      body += objects[i];
+    }
+
+    const xrefOffset = encoder.encode(body).length;
+    let xref = `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+
+    for (let i = 1; i <= objects.length; i++) {
+      const padded = String(offsets[i]).padStart(10, '0');
+      xref += `${padded} 00000 n \n`;
+    }
+
+    const trailer = `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`;
+    const fullPdfText = body + xref + trailer;
+    const finalBuffer = encoder.encode(fullPdfText);
+    const sizeKB = (finalBuffer.length / 1024).toFixed(2);
     const blob = new Blob([finalBuffer], { type: 'application/pdf' });
 
     return {
@@ -665,6 +736,127 @@ class ClientMicroPdfGenerator {
     const { blob, sizeKB } = this.generateTransactionPdfBlob({ transaction, firm });
     const ref = transaction.reference_number || 'VOUCHER';
     const fileName = `Stock_Voucher_${ref}.pdf`;
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    return { fileName, sizeKB, blob };
+  }
+
+  /**
+   * Generates a 2-page or multi-page PDF strictly matching the client's:
+   * "SIZE, PCS & CFT DETAILS" document (size_pcs_cft_total_cft_21-11-2026.pdf)
+   */
+  generateSizePcsCftPdfBlob({ title = 'SIZE, PCS & CFT DETAILS', date = DEMO_TALLY_DATE, sections = [], firm, driveName = 'Drive A' }) {
+    const list = (!sections || sections.length === 0) ? DEMO_SIZE_PCS_CFT_SECTIONS : sections;
+    
+    // Split into page 1 (first 4 sections) and page 2 (remaining sections)
+    const page1Sections = list.slice(0, 4);
+    const page2Sections = list.slice(4);
+
+    const renderSection = (sec, startY) => {
+      const commands = [];
+      let y = startY;
+
+      // Section Title: e.g. "1. 3.875 × 2.75"
+      commands.push(`0.12 0.20 0.35 rg`);
+      commands.push(`BT /F2 11 Tf 40 ${y} Td (${this.escapePdfText(sec.title || '')}) Tj ET`);
+      y -= 15;
+
+      // Table Header Box (Light Blue)
+      commands.push(`0.91 0.93 0.96 rg`);
+      commands.push(`40 ${y - 12} 515 16 re f`);
+      commands.push(`0.80 0.84 0.90 RG 0.5 w`);
+      commands.push(`40 ${y - 12} 515 16 re S`);
+
+      // Header Texts
+      commands.push(`0.20 0.28 0.40 rg`);
+      commands.push(`BT /F2 8.5 Tf 50 ${y - 8} Td (Size) Tj ET`);
+      commands.push(`BT /F2 8.5 Tf 270 ${y - 8} Td (Pcs) Tj ET`);
+      commands.push(`BT /F2 8.5 Tf 480 ${y - 8} Td (CFT) Tj ET`);
+      y -= 16;
+
+      // Rows
+      (sec.rows || []).forEach(r => {
+        // Row dividing line
+        commands.push(`0.90 0.92 0.95 RG 0.5 w`);
+        commands.push(`40 ${y - 10} 515 0 re S`);
+
+        commands.push(`0.10 0.10 0.10 rg`);
+        commands.push(`BT /F1 8.5 Tf 50 ${y - 7} Td (${this.escapePdfText(String(r.size))}) Tj ET`);
+        commands.push(`BT /F1 8.5 Tf 270 ${y - 7} Td (${this.escapePdfText(Number(r.pcs || 0).toLocaleString('en-US'))}) Tj ET`);
+        commands.push(`BT /F1 8.5 Tf 475 ${y - 7} Td (${this.escapePdfText(Number(r.cft || 0).toFixed(2))}) Tj ET`);
+        y -= 14;
+      });
+
+      // Total CFT Box
+      commands.push(`0.95 0.96 0.98 rg`);
+      commands.push(`40 ${y - 12} 515 15 re f`);
+      commands.push(`0.80 0.84 0.90 RG 0.5 w`);
+      commands.push(`40 ${y - 12} 515 15 re S`);
+
+      commands.push(`0.10 0.15 0.25 rg`);
+      commands.push(`BT /F2 8.5 Tf 310 ${y - 8} Td (Total CFT) Tj ET`);
+      commands.push(`BT /F2 8.5 Tf 475 ${y - 8} Td (${this.escapePdfText(Number(sec.totalCft || 0).toFixed(2))}) Tj ET`);
+      y -= 24;
+
+      return { commands, nextY: y };
+    };
+
+    // PAGE 1
+    const p1 = [];
+    // Page 1 Header
+    p1.push(`0.12 0.20 0.35 rg`);
+    p1.push(`BT /F2 16 Tf 210 790 Td (${this.escapePdfText(title)}) Tj ET`);
+    p1.push(`0.35 0.40 0.48 rg`);
+    p1.push(`BT /F1 9 Tf 265 772 Td (Date: ${this.escapePdfText(date)}) Tj ET`);
+
+    let p1Y = 745;
+    page1Sections.forEach(sec => {
+      const res = renderSection(sec, p1Y);
+      p1.push(...res.commands);
+      p1Y = res.nextY;
+    });
+
+    // Page 1 Footer
+    p1.push(`0.85 0.85 0.85 RG 0.5 w`);
+    p1.push(`40 45 515 0 re S`);
+    p1.push(`0.50 0.50 0.50 rg`);
+    p1.push(`BT /F1 8 Tf 510 32 Td (Page 1) Tj ET`);
+
+    // PAGE 2 (If there are sections for page 2)
+    const pages = [p1.join('\n')];
+
+    if (page2Sections.length > 0) {
+      const p2 = [];
+      let p2Y = 790;
+      page2Sections.forEach(sec => {
+        const res = renderSection(sec, p2Y);
+        p2.push(...res.commands);
+        p2Y = res.nextY;
+      });
+
+      // Bottom Note
+      p2.push(`0.45 0.45 0.45 rg`);
+      p2.push(`BT /F1 7.5 Tf 40 ${Math.max(80, p2Y - 10)} Td (Note: Values are transcribed from the handwritten reference. The section totals are shown as written in the source.) Tj ET`);
+
+      // Page 2 Footer
+      p2.push(`0.85 0.85 0.85 RG 0.5 w`);
+      p2.push(`40 45 515 0 re S`);
+      p2.push(`0.50 0.50 0.50 rg`);
+      p2.push(`BT /F1 8 Tf 510 32 Td (Page 2) Tj ET`);
+      pages.push(p2.join('\n'));
+    }
+
+    return this.buildMultiPagePdfBlob(pages);
+  }
+
+  downloadSizePcsCftPdf({ title = 'SIZE, PCS & CFT DETAILS', date = DEMO_TALLY_DATE, sections = [], firm, fileName = 'size_pcs_cft_total_cft_21-11-2026.pdf' }) {
+    const { blob, sizeKB } = this.generateSizePcsCftPdfBlob({ title, date, sections, firm });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;

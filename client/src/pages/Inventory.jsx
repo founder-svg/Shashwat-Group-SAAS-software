@@ -25,6 +25,8 @@ import LiquidNavbar from '../components/ui/liquid-glass-navbar';
 import { driveService } from '../services/driveService';
 import DriveSelector from '../components/DriveSelector';
 import ProductPreviewModal from '../components/ProductPreviewModal';
+import SizePcsCftTallyTable from '../components/SizePcsCftTallyTable';
+import { computeGrandTotals } from '../data/tallyDemoData';
 
 export default function Inventory({ 
   firm,
@@ -64,6 +66,7 @@ export default function Inventory({
   const [editSqft, setEditSqft] = useState('');
   const [editSpecifics, setEditSpecifics] = useState('');
   const [editItemDriveId, setEditItemDriveId] = useState('drive_a');
+  const [editTallySections, setEditTallySections] = useState([]);
 
   // New Item State
   const [sku, setSku] = useState('');
@@ -82,6 +85,7 @@ export default function Inventory({
   const [sqft, setSqft] = useState('');
   const [specifics, setSpecifics] = useState('');
   const [itemDriveId, setItemDriveId] = useState(() => driveService.getDefaultTargetDrive());
+  const [tallySections, setTallySections] = useState([]);
 
   const openEditModal = (item) => {
     setEditingItem(item);
@@ -101,6 +105,7 @@ export default function Inventory({
     setEditSqft(item.sqft !== undefined ? item.sqft.toString() : (item.sq_ft ? item.sq_ft.toString() : ''));
     setEditSpecifics(item.specifics || item.specs || '');
     setEditItemDriveId(item.drive_id || 'drive_a');
+    setEditTallySections(item.tally_sections || []);
   };
 
   const categories = ['ALL', ...new Set(inventory.filter(i => isAshapura || !isPlywoodItem(i)).map(i => i.category || 'General Timber'))];
@@ -143,11 +148,19 @@ export default function Inventory({
       return;
     }
 
-    const pCount = parseFloat(peace) || 1;
+    let pCount = parseFloat(peace) || 1;
     const lVal = parseFloat(length) || 0;
     const wVal = parseFloat(width) || 0;
     const tVal = parseFloat(thickness) || 0;
-    const computedSq = parseFloat(sqft) || (lVal && wVal ? (lVal * (wVal / 12) * pCount) : 0);
+    let computedSq = parseFloat(sqft) || (lVal && wVal ? (lVal * (wVal / 12) * pCount) : 0);
+    let finalCft = null;
+
+    let finalTally = tallySections;
+    if (tallySections && tallySections.length > 0) {
+      const grand = computeGrandTotals(tallySections);
+      if (grand.grandPcs > 0) pCount = grand.grandPcs;
+      if (grand.grandCft > 0) finalCft = grand.grandCft.toFixed(3);
+    }
 
     onAddItem({
       sku,
@@ -161,13 +174,16 @@ export default function Inventory({
       peace: pCount,
       pieces: pCount,
       sqft: Number(computedSq).toFixed(2),
+      cft: finalCft || undefined,
       specifics: specifics.trim(),
       cost_price: parseFloat(costPrice) || 0,
       selling_price: parseFloat(sellingPrice) || 0,
-      current_stock: parseFloat(initialStock) || 0,
-      initial_stock: parseFloat(initialStock) || 0,
+      current_stock: parseFloat(initialStock) || pCount || 0,
+      initial_stock: parseFloat(initialStock) || pCount || 0,
       min_reorder_level: parseFloat(minReorderLevel) || 10,
-      drive_id: itemDriveId || driveService.getDefaultTargetDrive()
+      drive_id: itemDriveId || driveService.getDefaultTargetDrive(),
+      tally_sections: finalTally,
+      tally_date: '21/11/2026'
     });
 
     setShowAddModal(false);
@@ -182,6 +198,7 @@ export default function Inventory({
     setPeace('1');
     setSqft('');
     setSpecifics('');
+    setTallySections([]);
   };
 
   const handleEditSubmit = (e) => {
@@ -193,11 +210,19 @@ export default function Inventory({
       return;
     }
 
-    const editPCount = parseFloat(editPeace) || 1;
+    let editPCount = parseFloat(editPeace) || 1;
     const editLVal = parseFloat(editLength) || 0;
     const editWVal = parseFloat(editWidth) || 0;
     const editTVal = parseFloat(editThickness) || 0;
-    const editComputedSq = parseFloat(editSqft) || (editLVal && editWVal ? (editLVal * (editWVal / 12) * editPCount) : 0);
+    let editComputedSq = parseFloat(editSqft) || (editLVal && editWVal ? (editLVal * (editWVal / 12) * editPCount) : 0);
+    let editFinalCft = editingItem.cft;
+
+    let finalEditTally = editTallySections;
+    if (editTallySections && editTallySections.length > 0) {
+      const grand = computeGrandTotals(editTallySections);
+      if (grand.grandPcs > 0) editPCount = grand.grandPcs;
+      if (grand.grandCft > 0) editFinalCft = grand.grandCft.toFixed(3);
+    }
 
     onUpdateItem(editingItem.id, {
       sku: editSku,
@@ -211,12 +236,15 @@ export default function Inventory({
       peace: editPCount,
       pieces: editPCount,
       sqft: Number(editComputedSq).toFixed(2),
+      cft: editFinalCft,
       specifics: editSpecifics.trim(),
       cost_price: parseFloat(editCost) || 0,
       selling_price: parseFloat(editSelling) || 0,
       current_stock: parseFloat(editStock) || 0,
       min_reorder_level: parseFloat(editMinReorder) || 10,
-      drive_id: editItemDriveId || 'drive_a'
+      drive_id: editItemDriveId || 'drive_a',
+      tally_sections: finalEditTally,
+      tally_date: editingItem.tally_date || '21/11/2026'
     });
 
     setEditingItem(null);
@@ -363,6 +391,11 @@ export default function Inventory({
                           <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-slate-100 text-slate-700 border border-slate-200 font-mono">
                             💾 {(item.drive_id || 'drive_a').replace('_', ' ').toUpperCase()}
                           </span>
+                          {item.tally_sections?.length > 0 && (
+                            <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-blue-100 text-blue-900 border border-blue-300 font-mono">
+                              📐 {item.tally_sections.length} Tally Sections ({item.cft || ''} CFT)
+                            </span>
+                          )}
                           {(item.length || item.width || item.sqft) && (
                             <span className="text-[9px] font-mono font-semibold text-blue-700 bg-blue-50 px-1.5 py-0.2 rounded border border-blue-200">
                               📏 {item.length ? `${item.length}ft` : ''} {item.width ? `× ${item.width}"` : ''} {item.peace ? `• ${item.peace} Peace` : ''} {item.sqft ? `• ${item.sqft} sqft` : ''}
@@ -741,6 +774,15 @@ export default function Inventory({
                 </div>
               </div>
 
+              {/* Size, Pcs & CFT Tally Sheet */}
+              <SizePcsCftTallyTable
+                sections={editTallySections}
+                onChange={(secs) => setEditTallySections(secs)}
+                defaultWidth={editWidth || '3.875'}
+                defaultThickness={editThickness || '2.75'}
+                defaultLength={editLength || '8'}
+              />
+
               {/* 1-Click Drive Selection */}
               <DriveSelector
                 value={editItemDriveId}
@@ -988,6 +1030,15 @@ export default function Inventory({
                   />
                 </div>
               </div>
+
+              {/* Size, Pcs & CFT Tally Sheet */}
+              <SizePcsCftTallyTable
+                sections={tallySections}
+                onChange={(secs) => setTallySections(secs)}
+                defaultWidth={width || '3.875'}
+                defaultThickness={thickness || '2.75'}
+                defaultLength={length || '8'}
+              />
 
               {/* 1-Click Drive Selection */}
               <DriveSelector

@@ -43,8 +43,15 @@ export default function CloudDrive({ firm, driveFiles = [], onUpdateFile, onDele
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
   const [uploadFileName, setUploadFileName] = useState('');
   const [uploadCategory, setUploadCategory] = useState('Operations');
-  const [uploadDriveId, setUploadDriveId] = useState('drive_a');
+  const [defaultTargetDrive, setDefaultTargetDriveState] = useState(() => driveService.getDefaultTargetDrive());
+  const [uploadDriveId, setUploadDriveId] = useState(() => driveService.getDefaultTargetDrive());
   const [uploadSizeKB, setUploadSizeKB] = useState(125);
+
+  const handleSelectDefaultTargetDrive = (driveId) => {
+    driveService.setDefaultTargetDrive(driveId);
+    setDefaultTargetDriveState(driveId);
+    setUploadDriveId(driveId);
+  };
 
   const [isDriveConfigOpen, setIsDriveConfigOpen] = useState(false);
   const [drivesConfig, setDrivesConfig] = useState(() => driveService.getDrivesConfig());
@@ -156,7 +163,7 @@ export default function CloudDrive({ firm, driveFiles = [], onUpdateFile, onDele
   };
 
   const handleSoftDelete = async (file) => {
-    if (confirm(`Move "${file.file_name}" to Drive D (Recycle Bin)?\n\nYou can restore it at any time.`)) {
+    if (confirm(`Move "${file.file_name}" to Drive E (Recycle Bin)?\n\nYou can restore it at any time.`)) {
       await driveService.deleteFile(file.id, false);
       refreshFiles();
       if (onReloadData) onReloadData();
@@ -178,7 +185,7 @@ export default function CloudDrive({ firm, driveFiles = [], onUpdateFile, onDele
   };
 
   const handleEmptyRecycleBin = async () => {
-    if (confirm("EMPTY RECYCLE BIN WARNING:\n\nAre you sure you want to permanently erase ALL deleted documents in Drive D (Recycle Bin)?")) {
+    if (confirm("EMPTY RECYCLE BIN WARNING:\n\nAre you sure you want to permanently erase ALL deleted documents in Drive E (Recycle Bin)?")) {
       await driveService.emptyRecycleBin();
       refreshFiles();
       if (onReloadData) onReloadData();
@@ -208,8 +215,11 @@ export default function CloudDrive({ firm, driveFiles = [], onUpdateFile, onDele
     if (driveId === 'drive_c') {
       return <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200">Drive C (15GB)</span>;
     }
+    if (driveId === 'drive_d') {
+      return <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">Drive D (15GB)</span>;
+    }
     if (driveId === 'recycle_bin') {
-      return <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">Recycle Bin (Drive D)</span>;
+      return <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">Drive E (Recycle Bin)</span>;
     }
     return <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">Drive A (15GB)</span>;
   };
@@ -227,10 +237,10 @@ export default function CloudDrive({ firm, driveFiles = [], onUpdateFile, onDele
             </span>
             <div>
               <h2 className="text-xl font-black text-slate-900 tracking-tight flex items-center gap-2">
-                <span>DATA (4x Google Cloud Drives - 60 GB Storage)</span>
+                <span>DATA (5x Google Cloud Drives - 75 GB Storage)</span>
               </h2>
               <p className="text-xs text-slate-500 font-medium">
-                3 Dedicated Active Storage Drives (45 GB) + 1 Dedicated Recycle Bin &amp; Deleted Data Recovery Vault (15 GB)
+                4 Dedicated Active Storage Drives (60 GB) + 1 Dedicated Recycle Bin &amp; Deleted Data Recovery Vault (15 GB)
               </p>
             </div>
           </div>
@@ -242,7 +252,7 @@ export default function CloudDrive({ firm, driveFiles = [], onUpdateFile, onDele
             type="button"
             onClick={() => setIsDriveConfigOpen(true)}
             className="inline-flex items-center gap-1.5 px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition border border-slate-300 cursor-pointer shadow-xs"
-            title="Configure 4 Google Drive Accounts & Folders"
+            title="Configure 5 Google Drive Accounts & Folders"
           >
             <Settings className="w-3.5 h-3.5 text-slate-600" />
             <span>Drive Config</span>
@@ -250,7 +260,10 @@ export default function CloudDrive({ firm, driveFiles = [], onUpdateFile, onDele
 
           <button
             type="button"
-            onClick={() => setIsUploadModalOpen(true)}
+            onClick={() => {
+              setUploadDriveId(driveService.getDefaultTargetDrive());
+              setIsUploadModalOpen(true);
+            }}
             className="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition shadow-sm cursor-pointer"
           >
             <UploadCloud className="w-4 h-4" />
@@ -260,9 +273,65 @@ export default function CloudDrive({ firm, driveFiles = [], onUpdateFile, onDele
       </div>
 
       {/* ===================================================================== */}
-      {/* 2. THE 4 DRIVES ARCHITECTURE METRICS CARDS                            */}
+      {/* USER TARGET DRIVE SELECTOR: USER CHOOSES WHERE DATA IS STORED         */}
       {/* ===================================================================== */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="bg-gradient-to-r from-blue-50 via-indigo-50 to-slate-50 border border-blue-200 rounded-2xl p-4 shadow-xs">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 rounded-xl bg-blue-600 text-white shadow-xs">
+              <Database className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-black uppercase tracking-wider text-blue-900">
+                  Target Storage Destination
+                </span>
+                <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-blue-600 text-white shadow-xs">
+                  Active: {defaultTargetDrive.replace('_', ' ').toUpperCase()}
+                </span>
+              </div>
+              <p className="text-xs text-slate-600 mt-0.5">
+                Choose which of the 4 cloud drives stores your incoming data, documents, and backups:
+              </p>
+            </div>
+          </div>
+
+          {/* Drive Selector Pills */}
+          <div className="flex flex-wrap items-center gap-2">
+            {[
+              { id: 'drive_a', name: 'Drive A', label: 'Primary (15GB)' },
+              { id: 'drive_b', name: 'Drive B', label: 'Secondary (15GB)' },
+              { id: 'drive_c', name: 'Drive C', label: 'Archive (15GB)' },
+              { id: 'drive_d', name: 'Drive D', label: 'Cold Backup (15GB)' },
+            ].map(d => {
+              const isSelected = defaultTargetDrive === d.id;
+              return (
+                <button
+                  key={d.id}
+                  type="button"
+                  onClick={() => handleSelectDefaultTargetDrive(d.id)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer border ${
+                    isSelected
+                      ? 'bg-slate-900 text-white border-slate-900 shadow-sm'
+                      : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-300'
+                  }`}
+                >
+                  {isSelected && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />}
+                  <span>{d.name}</span>
+                  <span className={`text-[10px] font-normal ${isSelected ? 'text-slate-300' : 'text-slate-500'}`}>
+                    ({d.label})
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      {/* ===================================================================== */}
+      {/* 2. THE 5 DRIVES ARCHITECTURE METRICS CARDS                            */}
+      {/* ===================================================================== */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
         {/* DRIVE A: PRIMARY STORAGE */}
         <div 
           onClick={() => setSelectedDrive('drive_a')}
@@ -276,13 +345,17 @@ export default function CloudDrive({ firm, driveFiles = [], onUpdateFile, onDele
             <span className="text-[11px] font-bold uppercase tracking-wider text-blue-700 font-mono">
               Drive A (Primary)
             </span>
-            <span className="w-2 h-2 rounded-full bg-blue-500 animate-pulse" />
+            {defaultTargetDrive === 'drive_a' ? (
+              <span className="px-1.5 py-0.5 rounded-full bg-blue-600 text-white text-[9px] font-bold">TARGET</span>
+            ) : (
+              <span className="w-2 h-2 rounded-full bg-blue-500" />
+            )}
           </div>
           <div className="mt-2">
             <h3 className="text-xl font-black text-slate-900">
-              {(stats.drive_a.used_kb).toFixed(1)} KB <span className="text-xs text-slate-500 font-normal">/ 15 GB</span>
+              {(stats.drive_a?.used_kb || 0).toFixed(1)} KB <span className="text-xs text-slate-500 font-normal">/ 15 GB</span>
             </h3>
-            <p className="text-[11px] text-slate-500 mt-0.5">{stats.drive_a.count} Active Documents</p>
+            <p className="text-[11px] text-slate-500 mt-0.5">{stats.drive_a?.count || 0} Active Documents</p>
           </div>
           <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[10px] text-slate-600">
             <span>Daily Operations</span>
@@ -303,13 +376,17 @@ export default function CloudDrive({ firm, driveFiles = [], onUpdateFile, onDele
             <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 font-mono">
               Drive B (Secondary)
             </span>
-            <span className="w-2 h-2 rounded-full bg-emerald-500" />
+            {defaultTargetDrive === 'drive_b' ? (
+              <span className="px-1.5 py-0.5 rounded-full bg-emerald-600 text-white text-[9px] font-bold">TARGET</span>
+            ) : (
+              <span className="w-2 h-2 rounded-full bg-emerald-500" />
+            )}
           </div>
           <div className="mt-2">
             <h3 className="text-xl font-black text-slate-900">
-              {(stats.drive_b.used_kb).toFixed(1)} KB <span className="text-xs text-slate-500 font-normal">/ 15 GB</span>
+              {(stats.drive_b?.used_kb || 0).toFixed(1)} KB <span className="text-xs text-slate-500 font-normal">/ 15 GB</span>
             </h3>
-            <p className="text-[11px] text-slate-500 mt-0.5">{stats.drive_b.count} Active Documents</p>
+            <p className="text-[11px] text-slate-500 mt-0.5">{stats.drive_b?.count || 0} Active Documents</p>
           </div>
           <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[10px] text-slate-600">
             <span>Logistics &amp; Fleet</span>
@@ -330,21 +407,56 @@ export default function CloudDrive({ firm, driveFiles = [], onUpdateFile, onDele
             <span className="text-[11px] font-bold uppercase tracking-wider text-purple-700 font-mono">
               Drive C (Archive)
             </span>
-            <span className="w-2 h-2 rounded-full bg-purple-500" />
+            {defaultTargetDrive === 'drive_c' ? (
+              <span className="px-1.5 py-0.5 rounded-full bg-purple-600 text-white text-[9px] font-bold">TARGET</span>
+            ) : (
+              <span className="w-2 h-2 rounded-full bg-purple-500" />
+            )}
           </div>
           <div className="mt-2">
             <h3 className="text-xl font-black text-slate-900">
-              {(stats.drive_c.used_kb).toFixed(1)} KB <span className="text-xs text-slate-500 font-normal">/ 15 GB</span>
+              {(stats.drive_c?.used_kb || 0).toFixed(1)} KB <span className="text-xs text-slate-500 font-normal">/ 15 GB</span>
             </h3>
-            <p className="text-[11px] text-slate-500 mt-0.5">{stats.drive_c.count} Archived Records</p>
+            <p className="text-[11px] text-slate-500 mt-0.5">{stats.drive_c?.count || 0} Archived Records</p>
           </div>
           <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[10px] text-slate-600">
-            <span>Legal &amp; Certificates</span>
+            <span>Legal &amp; Permits</span>
             <span className="font-bold text-purple-600">Archive</span>
           </div>
         </div>
 
-        {/* DRIVE D: RECYCLE BIN & RECOVERY VAULT */}
+        {/* DRIVE D: BACKUP & COLD STORAGE */}
+        <div 
+          onClick={() => setSelectedDrive('drive_d')}
+          className={`p-4 rounded-xl border transition cursor-pointer flex flex-col justify-between ${
+            selectedDrive === 'drive_d'
+              ? 'bg-amber-50/70 border-amber-400 ring-2 ring-amber-500/20 shadow-sm'
+              : 'bg-white border-slate-200 hover:border-slate-300 hover:shadow-xs'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-amber-700 font-mono">
+              Drive D (Backup)
+            </span>
+            {defaultTargetDrive === 'drive_d' ? (
+              <span className="px-1.5 py-0.5 rounded-full bg-amber-600 text-white text-[9px] font-bold">TARGET</span>
+            ) : (
+              <span className="w-2 h-2 rounded-full bg-amber-500" />
+            )}
+          </div>
+          <div className="mt-2">
+            <h3 className="text-xl font-black text-slate-900">
+              {(stats.drive_d?.used_kb || 0).toFixed(1)} KB <span className="text-xs text-slate-500 font-normal">/ 15 GB</span>
+            </h3>
+            <p className="text-[11px] text-slate-500 mt-0.5">{stats.drive_d?.count || 0} Backup Records</p>
+          </div>
+          <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[10px] text-slate-600">
+            <span>Cold Data &amp; Logs</span>
+            <span className="font-bold text-amber-600">Secure</span>
+          </div>
+        </div>
+
+        {/* DRIVE E: RECYCLE BIN & RECOVERY VAULT */}
         <div 
           onClick={() => setSelectedDrive('recycle_bin')}
           className={`p-4 rounded-xl border transition cursor-pointer flex flex-col justify-between ${
@@ -355,15 +467,15 @@ export default function CloudDrive({ firm, driveFiles = [], onUpdateFile, onDele
         >
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider text-rose-700 font-mono flex items-center gap-1">
-              <Trash2 className="w-3.5 h-3.5" /> Drive D (Recycle Bin)
+              <Trash2 className="w-3.5 h-3.5" /> Drive E (Trash)
             </span>
             <span className="px-1.5 py-0.2 rounded-full bg-rose-100 text-rose-700 text-[10px] font-bold">
-              {stats.recycle_bin.count} in Trash
+              {stats.recycle_bin?.count || 0} in Trash
             </span>
           </div>
           <div className="mt-2">
             <h3 className="text-xl font-black text-slate-900">
-              {(stats.recycle_bin.used_kb).toFixed(1)} KB <span className="text-xs text-slate-500 font-normal">/ 15 GB</span>
+              {(stats.recycle_bin?.used_kb || 0).toFixed(1)} KB <span className="text-xs text-slate-500 font-normal">/ 15 GB</span>
             </h3>
             <p className="text-[11px] text-slate-500 mt-0.5">Auto-Recovery Vault</p>
           </div>
@@ -389,7 +501,7 @@ export default function CloudDrive({ firm, driveFiles = [], onUpdateFile, onDele
             }`}
           >
             <Layers className="w-3.5 h-3.5" />
-            <span>All Active (45 GB)</span>
+            <span>All Active (60 GB)</span>
           </button>
 
           <button
@@ -430,6 +542,18 @@ export default function CloudDrive({ firm, driveFiles = [], onUpdateFile, onDele
 
           <button
             type="button"
+            onClick={() => setSelectedDrive('drive_d')}
+            className={`px-3 py-1.5 rounded-lg transition cursor-pointer shrink-0 ${
+              selectedDrive === 'drive_d'
+                ? 'bg-white text-amber-600 shadow-xs'
+                : 'hover:text-slate-900 hover:bg-slate-100'
+            }`}
+          >
+            <span>Drive D (15 GB)</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setSelectedDrive('recycle_bin')}
             className={`px-3 py-1.5 rounded-lg transition cursor-pointer shrink-0 flex items-center gap-1.5 ${
               selectedDrive === 'recycle_bin'
@@ -438,7 +562,7 @@ export default function CloudDrive({ firm, driveFiles = [], onUpdateFile, onDele
             }`}
           >
             <Trash2 className="w-3.5 h-3.5" />
-            <span>Recycle Bin ({recycleFiles.length})</span>
+            <span>Recycle Bin (Drive E) ({recycleFiles.length})</span>
           </button>
         </div>
 
@@ -467,9 +591,9 @@ export default function CloudDrive({ firm, driveFiles = [], onUpdateFile, onDele
               <Trash2 className="w-5 h-5" />
             </div>
             <div>
-              <h4 className="text-sm font-bold">Drive D: Dedicated 15 GB Recycle Bin &amp; Deleted Data Recovery Vault</h4>
+              <h4 className="text-sm font-bold">Drive E: Dedicated 15 GB Recycle Bin &amp; Deleted Data Recovery Vault</h4>
               <p className="text-xs text-rose-700">
-                Deleted files are never destroyed instantly. They are moved here and can be restored back to Drive A, B, or C anytime.
+                Deleted files are never destroyed instantly. They are moved here and can be restored back to Drive A, B, C, or D anytime.
               </p>
             </div>
           </div>
@@ -498,7 +622,7 @@ export default function CloudDrive({ firm, driveFiles = [], onUpdateFile, onDele
               {selectedDrive === 'recycle_bin' 
                 ? `Recycle Bin Vault (${displayedFiles.length} Deleted Files)`
                 : selectedDrive === 'all'
-                ? `Active Cloud Documents Across All 3 Drives (${displayedFiles.length} Files)`
+                ? `Active Cloud Documents Across All 4 Drives (${displayedFiles.length} Files)`
                 : `${selectedDrive.replace('_', ' ').toUpperCase()} Documents (${displayedFiles.length} Files)`}
             </span>
           </div>
@@ -624,6 +748,7 @@ export default function CloudDrive({ firm, driveFiles = [], onUpdateFile, onDele
                             <option value="drive_a">Move to Drive A</option>
                             <option value="drive_b">Move to Drive B</option>
                             <option value="drive_c">Move to Drive C</option>
+                            <option value="drive_d">Move to Drive D</option>
                           </select>
 
                           {/* Download Vector PDF */}
@@ -651,7 +776,7 @@ export default function CloudDrive({ firm, driveFiles = [], onUpdateFile, onDele
                             type="button"
                             onClick={() => handleSoftDelete(file)}
                             className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
-                            title="Delete to Drive D (Recycle Bin)"
+                            title="Delete to Drive E (Recycle Bin)"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -709,9 +834,10 @@ export default function CloudDrive({ firm, driveFiles = [], onUpdateFile, onDele
                   <option value="drive_a">Drive A (Primary Storage - 15 GB)</option>
                   <option value="drive_b">Drive B (Secondary Storage - 15 GB)</option>
                   <option value="drive_c">Drive C (Extended Archive - 15 GB)</option>
+                  <option value="drive_d">Drive D (Backup &amp; Cold Storage - 15 GB)</option>
                 </select>
                 <p className="text-[10px] text-slate-500 mt-1">
-                  15 GB capacity allocated per drive. Drive D acts automatically as the Recycle Bin.
+                  15 GB capacity allocated per drive. Drive E acts automatically as the Recycle Bin.
                 </p>
               </div>
 
@@ -772,7 +898,7 @@ export default function CloudDrive({ firm, driveFiles = [], onUpdateFile, onDele
             <div className="flex items-center justify-between pb-3 border-b border-slate-200">
               <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
                 <Settings className="w-5 h-5 text-blue-600" />
-                <span>4x Google Cloud Drives Architecture (60 GB Total Capacity)</span>
+                <span>5x Google Cloud Drives Architecture (75 GB Total Capacity)</span>
               </h3>
               <button 
                 type="button" 
@@ -785,7 +911,7 @@ export default function CloudDrive({ firm, driveFiles = [], onUpdateFile, onDele
 
             <div className="my-4 space-y-4 text-xs">
               <p className="text-slate-600">
-                To maximize free enterprise storage without third-party fees, this CRM distributes files across <strong>4 independent 15 GB Google Drive accounts</strong>: 3 dedicated active storage drives (45 GB total) and 1 dedicated Recycle Bin drive (15 GB).
+                To maximize free enterprise storage without third-party fees, this CRM distributes files across <strong>5 independent 15 GB Google Drive accounts</strong>: 4 dedicated active storage drives (60 GB total) and 1 dedicated Recycle Bin drive (15 GB).
               </p>
 
               <div className="space-y-3">

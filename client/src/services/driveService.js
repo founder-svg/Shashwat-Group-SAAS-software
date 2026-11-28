@@ -3,6 +3,7 @@ import { getDemoDriveFiles } from '../data/demoData';
 
 const LOCAL_DRIVE_KEY = 'shashwat_drive_cache';
 const LOCAL_DRIVES_CONFIG_KEY = 'shashwat_multi_drives_config';
+const LOCAL_TARGET_DRIVE_KEY = 'shashwat_selected_target_drive';
 
 export const MULTI_DRIVES = [
   {
@@ -11,7 +12,7 @@ export const MULTI_DRIVES = [
     label: 'Primary Active Storage',
     total_gb: 15,
     email: 'shashwat.drive.a@gmail.com',
-    folder_id: 'GDRIVE_A_PRIMARY_ROOT',
+    folder_id: 'GDRIVE_A_PRIMARY_ROOT_15GB',
     color: 'blue',
     is_recycle_bin: false
   },
@@ -21,7 +22,7 @@ export const MULTI_DRIVES = [
     label: 'Secondary Cloud Storage',
     total_gb: 15,
     email: 'shashwat.drive.b@gmail.com',
-    folder_id: 'GDRIVE_B_SECONDARY_ROOT',
+    folder_id: 'GDRIVE_B_SECONDARY_ROOT_15GB',
     color: 'emerald',
     is_recycle_bin: false
   },
@@ -31,17 +32,27 @@ export const MULTI_DRIVES = [
     label: 'Extended Archive Storage',
     total_gb: 15,
     email: 'shashwat.drive.c@gmail.com',
-    folder_id: 'GDRIVE_C_ARCHIVE_ROOT',
+    folder_id: 'GDRIVE_C_ARCHIVE_ROOT_15GB',
     color: 'purple',
     is_recycle_bin: false
   },
   {
+    id: 'drive_d',
+    name: 'Drive D',
+    label: 'Backup & Cold Storage',
+    total_gb: 15,
+    email: 'shashwat.drive.d@gmail.com',
+    folder_id: 'GDRIVE_D_BACKUP_ROOT_15GB',
+    color: 'amber',
+    is_recycle_bin: false
+  },
+  {
     id: 'recycle_bin',
-    name: 'Drive D (Recycle Bin)',
+    name: 'Drive E (Recycle Bin)',
     label: 'Trash & Deleted Recovery Vault',
     total_gb: 15,
-    email: 'shashwat.recycle.d@gmail.com',
-    folder_id: 'GDRIVE_D_RECYCLE_ROOT',
+    email: 'shashwat.recycle.e@gmail.com',
+    folder_id: 'GDRIVE_E_RECYCLE_ROOT_15GB',
     color: 'rose',
     is_recycle_bin: true
   }
@@ -60,12 +71,12 @@ function getCachedFiles() {
     } catch (e) {}
   }
 
-  // Initial seed distributed across Drive A, Drive B, Drive C, and Recycle Bin
+  // Initial seed distributed across Drive A, Drive B, Drive C, Drive D, and Recycle Bin
   const demo = getDemoDriveFiles().map((f, idx) => {
     let driveId = 'drive_a';
     if (idx === 1) driveId = 'drive_b';
     if (idx === 2) driveId = 'drive_c';
-    if (idx === 3) driveId = 'drive_a';
+    if (idx === 3) driveId = 'drive_d';
     return {
       ...f,
       drive_id: f.drive_id || driveId,
@@ -74,7 +85,7 @@ function getCachedFiles() {
     };
   });
 
-  // Add 1 sample deleted file in Recycle Bin so user can test restore immediately
+  // Sample deleted file in Recycle Bin (Drive E)
   demo.push({
     id: 'df-recycle-demo',
     firm_id: 'shashwat_woods',
@@ -106,7 +117,10 @@ export const driveService = {
     if (typeof window !== 'undefined') {
       const saved = localStorage.getItem(LOCAL_DRIVES_CONFIG_KEY);
       if (saved) {
-        try { return JSON.parse(saved); } catch (e) {}
+        try { 
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed) && parsed.length >= 5) return parsed;
+        } catch (e) {}
       }
     }
     return MULTI_DRIVES;
@@ -118,12 +132,29 @@ export const driveService = {
     }
   },
 
+  // User-chosen active storage target drive for all incoming data
+  getDefaultTargetDrive() {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem(LOCAL_TARGET_DRIVE_KEY);
+      if (saved && ['drive_a', 'drive_b', 'drive_c', 'drive_d'].includes(saved)) {
+        return saved;
+      }
+    }
+    return 'drive_a';
+  },
+
+  setDefaultTargetDrive(driveId) {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(LOCAL_TARGET_DRIVE_KEY, driveId);
+    }
+  },
+
   async getFiles(driveId = null, category = null) {
     let list = getCachedFiles();
     
     // Filter by drive
     if (driveId && driveId !== 'all') {
-      if (driveId === 'recycle_bin' || driveId === 'drive_d') {
+      if (driveId === 'recycle_bin' || driveId === 'drive_e') {
         list = list.filter(f => f.is_deleted === true || f.drive_id === 'recycle_bin');
       } else {
         list = list.filter(f => !f.is_deleted && (f.drive_id === driveId || (!f.drive_id && driveId === 'drive_a')));
@@ -144,8 +175,9 @@ export const driveService = {
     return { data: getCachedFiles(), error: null };
   },
 
-  async addFileRecord({ fileName, folderCategory, fileSizeKB, driveId = 'drive_a', webViewLink }) {
+  async addFileRecord({ fileName, folderCategory, fileSizeKB, driveId = null, webViewLink }) {
     const files = getCachedFiles();
+    const targetDrive = driveId || this.getDefaultTargetDrive() || 'drive_a';
     const newFile = {
       id: `df-${Date.now()}`,
       file_name: fileName,
@@ -153,7 +185,7 @@ export const driveService = {
       folder_category: folderCategory || 'Operations',
       category: folderCategory || 'Operations',
       file_size_kb: Number(fileSizeKB) || 5.0,
-      drive_id: driveId || 'drive_a',
+      drive_id: targetDrive,
       is_deleted: false,
       uploaded_at: new Date().toISOString().replace('T', ' ').slice(0, 16),
       created_at: new Date().toISOString().replace('T', ' ').slice(0, 16),
@@ -186,7 +218,7 @@ export const driveService = {
     return { error: { message: 'File not found' } };
   },
 
-  // Soft delete: moves file to Drive D (Recycle Bin)
+  // Soft delete: moves file to Drive E (Recycle Bin)
   async deleteFile(fileId, permanent = false) {
     let files = getCachedFiles();
     const idx = files.findIndex(f => f.id === fileId);
@@ -198,7 +230,7 @@ export const driveService = {
       saveCachedFiles(files);
       return { data: { success: true, permanent: true }, error: null };
     } else {
-      // Soft-delete to Drive D Recycle Bin
+      // Soft-delete to Drive E Recycle Bin
       files[idx].is_deleted = true;
       files[idx].original_drive = files[idx].drive_id || 'drive_a';
       files[idx].drive_id = 'recycle_bin';
@@ -230,19 +262,20 @@ export const driveService = {
     return { data: { success: true }, error: null };
   },
 
-  // Calculate stats for all 4 drives
+  // Calculate stats for all 5 drives (4 Active 15GB each = 60GB + 1 Recycle Bin 15GB = 75GB total)
   getMultiDriveStats() {
     const files = getCachedFiles();
     const stats = {
       drive_a: { count: 0, used_kb: 0, total_gb: 15 },
       drive_b: { count: 0, used_kb: 0, total_gb: 15 },
       drive_c: { count: 0, used_kb: 0, total_gb: 15 },
+      drive_d: { count: 0, used_kb: 0, total_gb: 15 },
       recycle_bin: { count: 0, used_kb: 0, total_gb: 15 },
       total_active_used_kb: 0,
-      total_active_capacity_gb: 45,
+      total_active_capacity_gb: 60,
       total_recycle_used_kb: 0,
       total_recycle_capacity_gb: 15,
-      total_system_capacity_gb: 60
+      total_system_capacity_gb: 75
     };
 
     files.forEach(f => {

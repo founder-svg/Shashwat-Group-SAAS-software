@@ -19,7 +19,7 @@ export default function Sidebar({ activeTab, setActiveTab, firm }) {
     { id: 'products', number: '2', label: 'Product Management', icon: Package },
     { id: 'vehicles', number: '3', label: 'Vehicle Management', icon: Truck },
     { id: 'inventory', number: '4', label: 'Inventory Management', icon: Boxes },
-    { id: 'data', number: '5', label: 'DATA (4x Drives - 60 GB)', icon: Database },
+    { id: 'data', number: '5', label: 'DATA (5x Drives - 75 GB)', icon: Database },
     { id: 'history', number: '6', label: 'History', icon: History },
   ];
 

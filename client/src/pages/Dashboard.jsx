@@ -67,7 +67,7 @@ export default function Dashboard({
             Command Center Dashboard
           </h2>
           <p className="text-xs text-slate-300 mt-1 max-w-xl">
-            Real-time tracking of warehouse stock inward (Stock In), customer dispatches (Stock Out), fleet logistics, and 4x Google Cloud storage (60 GB).
+            Real-time tracking of warehouse stock inward (Stock In), customer dispatches (Stock Out), fleet logistics, and 5x Google Cloud storage (75 GB).
           </p>
         </div>
 
@@ -185,7 +185,7 @@ export default function Dashboard({
       </div>
 
       {/* ===================================================================== */}
-      {/* 3. 4x GOOGLE CLOUD DRIVES STORAGE OVERVIEW GAUGE                       */}
+      {/* 3. 5x GOOGLE CLOUD DRIVES STORAGE OVERVIEW GAUGE                       */}
       {/* ===================================================================== */}
       <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 pb-4 border-b border-slate-200">
@@ -195,10 +195,10 @@ export default function Dashboard({
             </div>
             <div>
               <h4 className="text-base font-bold text-slate-900">
-                4x Google Cloud Drives Architecture (60 GB Total Capacity)
+                5x Google Cloud Drives Architecture (75 GB Total Capacity)
               </h4>
               <p className="text-xs text-slate-500">
-                3 Dedicated Active Storage Drives (45 GB) + 1 Dedicated Recycle Bin (15 GB)
+                4 Dedicated Active Storage Drives (60 GB) + 1 Dedicated Recycle Bin (15 GB)
               </p>
             </div>
           </div>
@@ -208,18 +208,18 @@ export default function Dashboard({
             onClick={() => setActiveTab && setActiveTab('data')}
             className="px-3.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold transition border border-blue-200 cursor-pointer shadow-xs"
           >
-            Manage 4x Drives
+            Manage 5x Drives
           </button>
         </div>
 
-        {/* 4 Drives Mini Strip */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mt-4">
+        {/* 5 Drives Mini Strip */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 mt-4">
           <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
             <div className="flex items-center justify-between text-xs mb-1">
               <span className="font-bold text-blue-700">Drive A (15 GB)</span>
               <span className="text-[10px] text-slate-500">Primary</span>
             </div>
-            <p className="text-sm font-black text-slate-900">{driveStats.drive_a.used_kb.toFixed(1)} KB Used</p>
+            <p className="text-sm font-black text-slate-900">{(driveStats.drive_a?.used_kb || 0).toFixed(1)} KB Used</p>
             <div className="w-full bg-slate-200 h-1.5 rounded-full mt-2 overflow-hidden">
               <div className="bg-blue-500 h-full rounded-full" style={{ width: '0.05%' }} />
             </div>
@@ -230,7 +230,7 @@ export default function Dashboard({
               <span className="font-bold text-emerald-700">Drive B (15 GB)</span>
               <span className="text-[10px] text-slate-500">Secondary</span>
             </div>
-            <p className="text-sm font-black text-slate-900">{driveStats.drive_b.used_kb.toFixed(1)} KB Used</p>
+            <p className="text-sm font-black text-slate-900">{(driveStats.drive_b?.used_kb || 0).toFixed(1)} KB Used</p>
             <div className="w-full bg-slate-200 h-1.5 rounded-full mt-2 overflow-hidden">
               <div className="bg-emerald-500 h-full rounded-full" style={{ width: '0.05%' }} />
             </div>
@@ -241,18 +241,29 @@ export default function Dashboard({
               <span className="font-bold text-purple-700">Drive C (15 GB)</span>
               <span className="text-[10px] text-slate-500">Archive</span>
             </div>
-            <p className="text-sm font-black text-slate-900">{driveStats.drive_c.used_kb.toFixed(1)} KB Used</p>
+            <p className="text-sm font-black text-slate-900">{(driveStats.drive_c?.used_kb || 0).toFixed(1)} KB Used</p>
             <div className="w-full bg-slate-200 h-1.5 rounded-full mt-2 overflow-hidden">
               <div className="bg-purple-500 h-full rounded-full" style={{ width: '0.05%' }} />
             </div>
           </div>
 
+          <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
+            <div className="flex items-center justify-between text-xs mb-1">
+              <span className="font-bold text-amber-700">Drive D (15 GB)</span>
+              <span className="text-[10px] text-slate-500">Cold Backup</span>
+            </div>
+            <p className="text-sm font-black text-slate-900">{(driveStats.drive_d?.used_kb || 0).toFixed(1)} KB Used</p>
+            <div className="w-full bg-slate-200 h-1.5 rounded-full mt-2 overflow-hidden">
+              <div className="bg-amber-500 h-full rounded-full" style={{ width: '0.05%' }} />
+            </div>
+          </div>
+
           <div className="p-3 bg-rose-50/60 rounded-xl border border-rose-200">
             <div className="flex items-center justify-between text-xs mb-1">
-              <span className="font-bold text-rose-700">Drive D (15 GB)</span>
+              <span className="font-bold text-rose-700">Drive E (15 GB)</span>
               <span className="text-[10px] text-rose-600 font-bold">Recycle Bin</span>
             </div>
-            <p className="text-sm font-black text-slate-900">{driveStats.recycle_bin.used_kb.toFixed(1)} KB Used</p>
+            <p className="text-sm font-black text-slate-900">{(driveStats.recycle_bin?.used_kb || 0).toFixed(1)} KB Used</p>
             <div className="w-full bg-rose-200 h-1.5 rounded-full mt-2 overflow-hidden">
               <div className="bg-rose-500 h-full rounded-full" style={{ width: '0.05%' }} />
             </div>

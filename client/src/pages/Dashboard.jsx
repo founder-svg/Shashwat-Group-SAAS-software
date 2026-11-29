@@ -55,20 +55,20 @@ export default function Dashboard({
   return (
     <div className="space-y-6">
       {/* ===================================================================== */}
-      {/* 1. WELCOME BANNER (CLEAN NAVY & ROYAL BLUE GRADIENT)                   */}
+      {/* 1. WELCOME BANNER (SHASHWAT TERRACOTTA & TEAK WOOD GRADIENT)           */}
       {/* ===================================================================== */}
-      <div className="bg-gradient-to-r from-slate-900 via-blue-900 to-slate-900 rounded-2xl p-6 text-white shadow-md flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+      <div className="bg-gradient-to-r from-[#2E0F07] via-[#5C2314] to-[#BD5338] rounded-2xl p-6 text-white shadow-lg flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border border-[#BD5338]/30">
         <div>
           <div className="flex items-center space-x-2">
-            <span className="text-xs font-semibold text-blue-300 uppercase tracking-wider flex items-center gap-1">
-              <Sparkles className="w-3.5 h-3.5 text-blue-400" />
+            <span className="text-xs font-bold text-[#F7D6CB] uppercase tracking-wider flex items-center gap-1">
+              <Sparkles className="w-3.5 h-3.5 text-[#F7D6CB]" />
               {firm?.name || 'Shashwat Group'} • Operations Suite
             </span>
           </div>
           <h2 className="text-xl sm:text-2xl font-black tracking-tight mt-1.5">
             Command Center Dashboard
           </h2>
-          <p className="text-xs text-slate-300 mt-1 max-w-xl">
+          <p className="text-xs text-slate-200 mt-1 max-w-xl">
             Real-time tracking of warehouse stock inward (Stock In), customer dispatches (Stock Out), fleet logistics, and multi-drive cloud archiving.
           </p>
         </div>
@@ -98,7 +98,7 @@ export default function Dashboard({
           <button
             type="button"
             onClick={() => onOpenStockMovement && onOpenStockMovement('STOCK_IN')}
-            className="flex items-center space-x-1.5 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition shadow-sm cursor-pointer"
+            className="flex items-center space-x-1.5 px-3.5 py-2 bg-[#BD5338] hover:bg-[#A74229] text-white rounded-xl text-xs font-bold transition shadow-sm cursor-pointer border border-[#E87A50]/40"
           >
             <ArrowDownRight className="w-4 h-4" />
             <span>Stock In (+)</span>

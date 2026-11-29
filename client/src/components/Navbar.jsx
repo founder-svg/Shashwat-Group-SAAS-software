@@ -170,12 +170,12 @@ export default function Navbar({
   }, [searchQuery, inventory, vehicles, driveFiles]);
 
   return (
-    <header className="bg-white border-b border-slate-200 sticky top-0 z-30 px-4 sm:px-6 py-2.5 shadow-xs text-slate-800">
+    <header className="bg-white border-b border-[#E5D2CB] sticky top-0 z-30 px-4 sm:px-6 py-2.5 shadow-xs text-slate-800">
       <div className="flex flex-col md:flex-row items-center justify-between gap-3">
         {/* Top Left: Active Firm Division Identity & Quick Division Switcher */}
         <div className="flex items-center space-x-3 self-start md:self-auto">
           {/* Circular Logo Frame */}
-          <div className="w-10 h-10 rounded-full bg-slate-50 border-2 border-blue-600/60 p-1 flex items-center justify-center shrink-0 shadow-xs overflow-hidden">
+          <div className="w-10 h-10 rounded-2xl bg-[#FDF7F5] border-2 border-[#BD5338]/70 p-1 flex items-center justify-center shrink-0 shadow-xs overflow-hidden">
             <img
               src={firm?.logo || (isAshapura ? SHASHWAT_ASHAPURA_WOODS_LOGO : SHASHWAT_WOODS_LOGO)}
               alt={firm?.name || 'Firm Logo'}
@@ -192,7 +192,7 @@ export default function Navbar({
                 {firm?.shortName || (isAshapura ? 'ASHAPURA' : 'SHASHWAT')}
               </h1>
               <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full border ${
-                isAshapura ? 'bg-amber-50 text-amber-800 border-amber-300' : 'bg-blue-50 text-blue-700 border-blue-200'
+                isAshapura ? 'bg-[#FDF7F5] text-[#8A341E] border-[#E5D2CB]' : 'bg-[#FDF7F5] text-[#8A341E] border-[#E5D2CB]'
               }`}>
                 {isAshapura ? 'Plywood Division' : 'Timber Division'}
               </span>
@@ -202,17 +202,17 @@ export default function Navbar({
               <button
                 type="button"
                 onClick={onToggleDivision}
-                className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 border border-slate-300 text-[10px] font-bold text-slate-700 hover:text-slate-900 transition shadow-xs cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-[#FAF6F3] hover:bg-[#F5ECE4] border border-[#E5D2CB] text-[10px] font-bold text-slate-700 hover:text-slate-900 transition shadow-xs cursor-pointer"
                 title={`Switch to ${isAshapura ? 'Shashwat Woods (Timber)' : 'Shashwat Ashapura Woods (Plywood)'}`}
               >
-                <RefreshCw className="w-2.5 h-2.5 text-blue-600" />
+                <RefreshCw className="w-2.5 h-2.5 text-[#BD5338]" />
                 <span>Switch to {isAshapura ? 'Timber' : 'Plywood'}</span>
               </button>
 
               <button
                 type="button"
                 onClick={onSwitchFirm}
-                className="text-[10px] font-medium text-blue-600 hover:text-blue-800 underline transition cursor-pointer"
+                className="text-[10px] font-bold text-[#BD5338] hover:text-[#8A341E] underline transition cursor-pointer"
                 title="All divisions portal"
               >
                 All Divisions
@@ -221,16 +221,16 @@ export default function Navbar({
           </div>
         </div>
 
-        {/* Center: Search & Attention Bar (Clean Blue & White Theme) */}
+        {/* Center: Search & Attention Bar (Shashwat Terracotta & Teak Theme) */}
         <div className="w-full md:w-auto flex-1 max-w-md mx-auto">
           <div 
             onClick={() => setIsSearchOpen(true)}
-            className="relative flex items-center rounded-full bg-slate-100 hover:bg-slate-200/70 border border-slate-200 hover:border-blue-400 px-3.5 py-1.5 shadow-inner transition duration-200 group cursor-pointer focus-within:ring-2 focus-within:ring-blue-500/20"
+            className="relative flex items-center rounded-full bg-[#FAF6F3] hover:bg-[#F5ECE4] border border-[#E5D2CB] hover:border-[#BD5338] px-3.5 py-1.5 shadow-inner transition duration-200 group cursor-pointer focus-within:ring-2 focus-within:ring-[#BD5338]/20"
           >
             {/* Chromatic Orb */}
             <div className="relative flex items-center justify-center mr-2.5 shrink-0">
-              <span className="absolute w-4 h-4 rounded-full bg-gradient-to-tr from-blue-500 via-indigo-400 to-amber-300 blur-[2px] opacity-70 animate-pulse" />
-              <span className="relative w-3.5 h-3.5 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-500 shadow-xs" />
+              <span className="absolute w-4 h-4 rounded-full bg-gradient-to-tr from-[#BD5338] via-[#E87A50] to-amber-400 blur-[2px] opacity-70 animate-pulse" />
+              <span className="relative w-3.5 h-3.5 rounded-full bg-gradient-to-tr from-[#BD5338] to-[#8A341E] shadow-xs" />
             </div>
 
             <input
@@ -242,7 +242,7 @@ export default function Navbar({
             />
 
             <div className="hidden sm:flex items-center gap-1.5 ml-2 mr-1">
-              <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white border border-slate-300 text-slate-500">Ctrl+K</kbd>
+              <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white border border-[#E5D2CB] text-slate-500">Ctrl+K</kbd>
             </div>
 
             {/* Clickable Search Icon */}
@@ -252,7 +252,7 @@ export default function Navbar({
                 e.stopPropagation();
                 setIsSearchOpen(true);
               }}
-              className="p-1 -mr-1 rounded-full text-slate-400 group-hover:text-blue-600 hover:bg-slate-200 transition cursor-pointer"
+              className="p-1 -mr-1 rounded-full text-slate-400 group-hover:text-[#BD5338] hover:bg-[#E5D2CB]/30 transition cursor-pointer"
               title="Search and Attention Center"
             >
               <Search className="w-4 h-4 shrink-0 transition-transform group-hover:scale-110" />
@@ -276,8 +276,8 @@ export default function Navbar({
           )}
 
           {/* Active Logged-in User Profile with Official Round Framed Shashwat Logo */}
-          <div className="flex items-center space-x-2 pl-2 border-l border-slate-200">
-            <div className="w-9 h-9 rounded-full bg-white border-2 border-blue-600/70 p-0.5 flex items-center justify-center shrink-0 overflow-hidden shadow-xs ring-2 ring-blue-100">
+          <div className="flex items-center space-x-2 pl-2 border-l border-[#E5D2CB]">
+            <div className="w-9 h-9 rounded-full bg-white border-2 border-[#BD5338]/80 p-0.5 flex items-center justify-center shrink-0 overflow-hidden shadow-xs ring-2 ring-[#BD5338]/20">
               <img
                 src={firm?.logo || (isAshapura ? SHASHWAT_ASHAPURA_WOODS_LOGO : SHASHWAT_WOODS_LOGO)}
                 alt="Shashwat Group Logo"
@@ -292,8 +292,8 @@ export default function Navbar({
               <span className="block font-bold text-slate-900 text-xs tracking-tight truncate max-w-[130px]">
                 {user?.name || `${user?.firstName || 'Shashwat Enterprise'} ${user?.lastName || 'Admin'}`}
               </span>
-              <span className="text-[10px] font-semibold text-blue-600 flex items-center gap-1">
-                <Shield className="w-2.5 h-2.5 text-blue-600" />
+              <span className="text-[10px] font-bold text-[#BD5338] flex items-center gap-1">
+                <Shield className="w-2.5 h-2.5 text-[#BD5338]" />
                 {user?.role || 'Administrator (HQ)'}
               </span>
             </div>
@@ -348,8 +348,8 @@ export default function Navbar({
             className="w-full max-w-3xl rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden flex flex-col max-h-[82vh]"
           >
             {/* Modal Search Header Input */}
-            <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-50 flex items-center gap-3">
-              <Search className="w-5 h-5 text-blue-600 shrink-0" />
+            <div className="p-4 sm:p-5 border-b border-[#E5D2CB] bg-[#FAF6F3] flex items-center gap-3">
+              <Search className="w-5 h-5 text-[#BD5338] shrink-0" />
 
               <input
                 ref={modalInputRef}
@@ -382,13 +382,13 @@ export default function Navbar({
             </div>
 
             {/* Filter Pills Navigation */}
-            <div className="px-4 py-2 border-b border-slate-200 bg-white flex items-center gap-2 overflow-x-auto text-xs font-semibold text-slate-600">
+            <div className="px-4 py-2 border-b border-[#E5D2CB] bg-white flex items-center gap-2 overflow-x-auto text-xs font-semibold text-slate-600">
               <button
                 type="button"
                 onClick={() => setSearchFilter('all')}
                 className={`px-3 py-1 rounded-full transition cursor-pointer flex items-center gap-1.5 shrink-0 ${
                   searchFilter === 'all' 
-                    ? 'bg-blue-600 text-white font-bold shadow-xs' 
+                    ? 'bg-[#BD5338] text-white font-bold shadow-xs' 
                     : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                 }`}
               >
@@ -414,7 +414,7 @@ export default function Navbar({
                 onClick={() => setSearchFilter('inventory')}
                 className={`px-3 py-1 rounded-full transition cursor-pointer flex items-center gap-1.5 shrink-0 ${
                   searchFilter === 'inventory' 
-                    ? 'bg-blue-600 text-white font-bold shadow-xs' 
+                    ? 'bg-[#BD5338] text-white font-bold shadow-xs' 
                     : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                 }`}
               >
@@ -427,7 +427,7 @@ export default function Navbar({
                 onClick={() => setSearchFilter('vehicles')}
                 className={`px-3 py-1 rounded-full transition cursor-pointer flex items-center gap-1.5 shrink-0 ${
                   searchFilter === 'vehicles' 
-                    ? 'bg-blue-600 text-white font-bold shadow-xs' 
+                    ? 'bg-[#BD5338] text-white font-bold shadow-xs' 
                     : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                 }`}
               >
@@ -440,7 +440,7 @@ export default function Navbar({
                 onClick={() => setSearchFilter('data')}
                 className={`px-3 py-1 rounded-full transition cursor-pointer flex items-center gap-1.5 shrink-0 ${
                   searchFilter === 'data' 
-                    ? 'bg-blue-600 text-white font-bold shadow-xs' 
+                    ? 'bg-[#BD5338] text-white font-bold shadow-xs' 
                     : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                 }`}
               >

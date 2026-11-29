@@ -513,15 +513,15 @@ export default function PendingOrders({ firm, onRefreshHistory }) {
     <div className="space-y-6">
       
       {/* ===================================================================== */}
-      {/* 1. MODULE BANNER (Clean Blue Theme)                                    */}
+      {/* 1. MODULE BANNER (SHASHWAT TERRACOTTA & TEAK WOOD THEME)               */}
       {/* ===================================================================== */}
-      <div className="bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 rounded-2xl p-6 text-white shadow-md flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+      <div className="bg-gradient-to-r from-[#2E0F07] via-[#5C2314] to-[#BD5338] rounded-2xl p-6 text-white shadow-lg flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border border-[#BD5338]/30">
         <div>
           <div className="flex items-center space-x-2">
-            <span className="p-2 rounded-xl bg-blue-500/20 text-blue-300 border border-blue-400/30">
+            <span className="p-2 rounded-xl bg-white/10 text-[#F7D6CB] border border-[#DE886D]/40">
               <Clock className="w-5 h-5" />
             </span>
-            <span className="text-xs font-mono font-black tracking-wider text-blue-300 uppercase">
+            <span className="text-xs font-mono font-black tracking-wider text-[#F7D6CB] uppercase">
               {firmName} &bull; INDEPENDENT DATA MODULE
             </span>
           </div>

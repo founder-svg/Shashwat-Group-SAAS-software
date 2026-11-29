@@ -416,13 +416,13 @@ export default function CloudDrive({
       <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <span className="p-2 rounded-xl bg-blue-50 text-blue-600 border border-blue-100">
+            <span className="p-2 rounded-xl bg-[#FDF7F5] text-[#BD5338] border border-[#E5D2CB]">
               <Cloud className="w-5 h-5" />
             </span>
             <div>
               <h2 className="text-xl font-black text-slate-900 tracking-tight flex items-center gap-2">
                 <span>DATA Storage Drives</span>
-                <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 border border-blue-200">
+                <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-[#FDF7F5] text-[#8A341E] border border-[#E5D2CB]">
                   CHAIN AUTO-FAILOVER READY
                 </span>
               </h2>
@@ -439,7 +439,7 @@ export default function CloudDrive({
           <button
             type="button"
             onClick={() => setIsDisasterRecoveryOpen(true)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 bg-gradient-to-r from-blue-700 via-indigo-700 to-blue-800 hover:from-blue-800 hover:to-indigo-900 text-white rounded-xl text-xs font-black transition shadow-md cursor-pointer ring-2 ring-blue-400/40"
+            className="inline-flex items-center gap-1.5 px-4 py-2 bg-gradient-to-r from-[#BD5338] via-[#A74229] to-[#8A341E] hover:from-[#A74229] hover:to-[#6E2A19] text-white rounded-xl text-xs font-black transition shadow-md cursor-pointer ring-2 ring-[#BD5338]/30"
             title="Download complete CRM database (ZIP / JSON / Cloud Link) for virus / corruption protection"
           >
             <ShieldCheck className="w-4 h-4 text-emerald-300" />

@@ -26,13 +26,13 @@ export default function Sidebar({ activeTab, setActiveTab, firm }) {
   ];
 
   return (
-    <aside className="w-64 bg-slate-900 text-slate-300 flex flex-col justify-between shrink-0 shadow-xl min-h-[calc(100vh-61px)] border-r border-slate-800">
+    <aside className="w-64 bg-[#23120B] text-slate-300 flex flex-col justify-between shrink-0 shadow-2xl min-h-[calc(100vh-61px)] border-r border-[#3E2115]">
       <div>
         {/* Top Left: Active Division / Firm Branding */}
-        <div className="p-4 border-b border-slate-800/80 bg-slate-950/40">
+        <div className="p-4 border-b border-[#3E2115] bg-[#1A0C07]/80">
           <div className="flex items-center space-x-3">
             {/* Circular Logo Frame */}
-            <div className="w-11 h-11 rounded-full bg-white/95 border-2 border-blue-500/60 p-1 flex items-center justify-center shrink-0 overflow-hidden shadow-sm">
+            <div className="w-11 h-11 rounded-2xl bg-white border-2 border-[#BD5338]/70 p-1 flex items-center justify-center shrink-0 overflow-hidden shadow-sm">
               <img
                 src={firm?.logo || (firm?.id === 'shashwat_ashapura_woods' ? SHASHWAT_ASHAPURA_WOODS_LOGO : SHASHWAT_WOODS_LOGO)}
                 alt={firm?.name || 'Firm Logo'}
@@ -43,14 +43,14 @@ export default function Sidebar({ activeTab, setActiveTab, firm }) {
               />
             </div>
             <div className="overflow-hidden">
-              <span className="block text-[10px] font-mono font-bold text-blue-400 tracking-wider uppercase truncate">
+              <span className="block text-[10px] font-mono font-bold text-[#F7D6CB] tracking-wider uppercase truncate">
                 {firm?.shortName || 'SHASHWAT'} DIVISION
               </span>
               <h2 className="text-xs font-black text-white tracking-tight truncate uppercase">
                 {firm?.name || 'SHASHWAT GROUP'}
               </h2>
-              <p className="text-[10px] text-slate-400 truncate">
-                {firm?.motto || 'Commercial SaaS ERP'}
+              <p className="text-[10px] text-amber-200/80 truncate font-serif italic">
+                {firm?.motto || '|| नीति शतकम् ||'}
               </p>
             </div>
           </div>
@@ -58,7 +58,7 @@ export default function Sidebar({ activeTab, setActiveTab, firm }) {
 
         {/* Navigation Section Header */}
         <div className="px-4 pt-4 pb-2">
-          <p className="text-[10px] font-extrabold uppercase tracking-widest text-slate-400">
+          <p className="text-[10px] font-black uppercase tracking-widest text-[#E5D2CB]/60">
             Operations Menu
           </p>
         </div>
@@ -72,15 +72,15 @@ export default function Sidebar({ activeTab, setActiveTab, firm }) {
               <button
                 key={item.id}
                 onClick={() => setActiveTab(item.id)}
-                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-all duration-150 group cursor-pointer ${
+                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold transition-all duration-150 group cursor-pointer ${
                   isActive
-                    ? 'bg-blue-600 text-white shadow-md shadow-blue-900/40'
-                    : 'text-slate-300 hover:text-white hover:bg-slate-800/80'
+                    ? 'bg-gradient-to-r from-[#BD5338] to-[#8A341E] text-white shadow-lg shadow-[#BD5338]/30'
+                    : 'text-slate-300 hover:text-white hover:bg-white/5'
                 }`}
               >
                 <div className="flex items-center space-x-3">
                   <div className={`p-1.5 rounded-lg transition ${
-                    isActive ? 'bg-white/15 text-white' : 'bg-slate-800 text-slate-400 group-hover:text-white group-hover:bg-slate-700'
+                    isActive ? 'bg-white/20 text-white' : 'bg-black/30 text-[#DE886D] group-hover:text-white group-hover:bg-[#BD5338]/30'
                   }`}>
                     <Icon className="w-4 h-4" />
                   </div>
@@ -93,7 +93,7 @@ export default function Sidebar({ activeTab, setActiveTab, firm }) {
       </div>
 
       {/* Bottom Left: Developer & Provider Branding (Wixfox Technologies) */}
-      <div className="p-3 m-3 rounded-2xl bg-gradient-to-b from-slate-950 to-slate-900 border border-slate-800/90 shadow-lg">
+      <div className="p-3 m-3 rounded-2xl bg-gradient-to-b from-[#1A0C07] to-[#2B150D] border border-[#3E2115] shadow-lg">
         <a
           href="https://www.wixfox.com"
           target="_blank"
@@ -101,10 +101,10 @@ export default function Sidebar({ activeTab, setActiveTab, firm }) {
           className="block group transition"
         >
           <div className="flex items-center justify-between mb-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-blue-400 flex items-center gap-1">
-              <Sparkles className="w-3 h-3 text-blue-400" /> Technology Partner
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[#F7D6CB] flex items-center gap-1">
+              <Sparkles className="w-3 h-3 text-[#F7D6CB]" /> Technology Partner
             </span>
-            <ExternalLink className="w-3 h-3 text-slate-400 group-hover:text-blue-400 transition" />
+            <ExternalLink className="w-3 h-3 text-slate-400 group-hover:text-[#F7D6CB] transition" />
           </div>
 
           <div className="flex items-center space-x-2.5">
@@ -120,25 +120,19 @@ export default function Sidebar({ activeTab, setActiveTab, firm }) {
                   if (fallback) fallback.classList.remove('hidden');
                 }}
               />
-              <div className="wixfox-fallback hidden w-full h-full flex items-center justify-center text-lg">
-                🦊
+              <div className="wixfox-fallback hidden w-full h-full rounded-xl bg-[#0F172A] flex items-center justify-center font-black text-white text-xs">
+                WF
               </div>
             </div>
 
-            <div className="overflow-hidden">
-              <h3 className="text-xs font-black text-white group-hover:text-blue-300 transition tracking-tight truncate flex items-center gap-1">
-                <span>Wix<span className="text-[#FF6B00]">Fox</span></span>
-                <span className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider">Technologies</span>
-              </h3>
-              <p className="text-[10px] text-blue-400 font-mono font-medium truncate">
+            <div>
+              <p className="text-xs font-bold text-white group-hover:text-[#F7D6CB] transition">
+                Wixfox Technologies
+              </p>
+              <p className="text-[10px] text-slate-400">
                 www.wixfox.com
               </p>
             </div>
-          </div>
-
-          <div className="mt-2.5 pt-2 border-t border-slate-800 flex items-center justify-between text-[10px] text-slate-400">
-            <span>Engineering & Design</span>
-            <span className="text-emerald-400 font-semibold font-mono">v1.3.0</span>
           </div>
         </a>
       </div>

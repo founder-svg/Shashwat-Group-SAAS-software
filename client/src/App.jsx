@@ -102,23 +102,9 @@ export default function App() {
   const [user, setUser] = useState(() => {
     try {
       const stored = localStorage.getItem('shashwat_user');
-      return stored ? JSON.parse(stored) : {
-        firstName: 'Authorized',
-        lastName: 'Manager',
-        name: 'Shashwat Enterprise Admin',
-        email: 'admin@shashwatgroup.com',
-        role: 'Administrator (HQ)',
-        provider: 'verified'
-      };
+      return stored ? JSON.parse(stored) : null;
     } catch (e) {
-      return {
-        firstName: 'Authorized',
-        lastName: 'Manager',
-        name: 'Shashwat Enterprise Admin',
-        email: 'admin@shashwatgroup.com',
-        role: 'Administrator (HQ)',
-        provider: 'verified'
-      };
+      return null;
     }
   });
 

@@ -20,11 +20,13 @@ import {
   Sparkles,
   MapPin,
   ArrowDownRight,
-  ArrowUpRight
+  ArrowUpRight,
+  FileSpreadsheet
 } from 'lucide-react';
 import { clientMicroPdf } from '../utils/microPdfGenerator';
 import { driveService } from '../services/driveService';
 import SizePcsCftTallyTable from './SizePcsCftTallyTable';
+import { excelExporter } from '../utils/excelExport';
 
 export default function PendingOrderPreviewModal({
   isOpen,
@@ -75,6 +77,15 @@ export default function PendingOrderPreviewModal({
       clientMicroPdf.downloadChallanPdf({ challan: data, firm });
     } else {
       clientMicroPdf.downloadVendorOrderPdf({ order: data, firm });
+    }
+  };
+
+  // Action: Download official Excel spreadsheet (.xlsx)
+  const handleDownloadExcel = () => {
+    if (isChallan) {
+      excelExporter.exportSingleChallanToExcel({ challan: data, firm });
+    } else {
+      excelExporter.exportSingleVendorOrderToExcel({ order: data, firm });
     }
   };
 
@@ -436,6 +447,16 @@ export default function PendingOrderPreviewModal({
             >
               <Download className="w-3.5 h-3.5" />
               <span>Download PDF</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleDownloadExcel}
+              className="flex items-center space-x-1.5 px-3.5 py-2 bg-emerald-700 hover:bg-emerald-600 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
+              title="Download full specification and tallies as Excel (.xlsx)"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5" />
+              <span>Download Excel (.xlsx)</span>
             </button>
 
             <button

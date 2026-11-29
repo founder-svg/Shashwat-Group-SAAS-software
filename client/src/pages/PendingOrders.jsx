@@ -42,6 +42,7 @@ import PendingOrderPreviewModal from '../components/PendingOrderPreviewModal';
 import LiquidNavbar from '../components/ui/liquid-glass-navbar';
 import { clientMicroPdf } from '../utils/microPdfGenerator';
 import { computeGrandTotals } from '../data/tallyDemoData';
+import { excelExporter } from '../utils/excelExport';
 
 export default function PendingOrders({ firm, onRefreshHistory }) {
   const isAshapura = firm?.id === 'shashwat_ashapura_woods' || firm?.name?.toLowerCase().includes('ashapura');
@@ -571,6 +572,16 @@ export default function PendingOrders({ firm, onRefreshHistory }) {
             <Plus className="w-4 h-4" />
             <span>+ Vendor Order</span>
           </button>
+
+          <button
+            type="button"
+            onClick={() => excelExporter.exportPendingOrdersOverviewToExcel({ challans, avgEntries, vendorOrders, firm })}
+            className="flex items-center space-x-1.5 px-3 py-2 bg-emerald-700 hover:bg-emerald-600 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
+            title="Download multi-sheet Excel workbook of entire module"
+          >
+            <FileSpreadsheet className="w-4 h-4 text-emerald-200" />
+            <span>Export to Excel</span>
+          </button>
         </div>
       </div>
 
@@ -682,6 +693,15 @@ export default function PendingOrders({ firm, onRefreshHistory }) {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => excelExporter.exportPendingOrdersOverviewToExcel({ challans, avgEntries, vendorOrders, firm })}
+                className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold transition cursor-pointer flex items-center gap-1.5 shadow-xs"
+                title="Download entire Pending Orders register as Excel (.xlsx)"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-200" />
+                <span>Export Overview (Excel)</span>
+              </button>
               <button
                 type="button"
                 onClick={() => setActiveSubTab('stock_in_out')}
@@ -919,6 +939,16 @@ export default function PendingOrders({ firm, onRefreshHistory }) {
               <option value="drive_c">💾 Drive C (Archive - 15GB)</option>
               <option value="drive_d">💾 Drive D (Backup - 15GB)</option>
             </select>
+
+            <button
+              type="button"
+              onClick={() => excelExporter.exportStockInOutToExcel({ challans: filteredChallans, firm, type: stockViewMode })}
+              className="flex items-center space-x-1.5 px-3 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold transition shadow-xs cursor-pointer shrink-0"
+              title="Download Stock In/Out register as Excel (.xlsx)"
+            >
+              <FileSpreadsheet className="w-4 h-4 text-emerald-200" />
+              <span>Export Excel</span>
+            </button>
           </div>
 
           {/* Stock In / Out Table */}
@@ -1029,6 +1059,16 @@ export default function PendingOrders({ firm, onRefreshHistory }) {
                                 title="Download PDF"
                               >
                                 <Download className="w-4 h-4" />
+                              </button>
+
+                              {/* Download Excel */}
+                              <button
+                                type="button"
+                                onClick={() => excelExporter.exportSingleChallanToExcel({ challan: c, firm })}
+                                className="p-1.5 text-emerald-700 hover:bg-emerald-50 rounded transition cursor-pointer"
+                                title="Download Excel (.xlsx)"
+                              >
+                                <FileSpreadsheet className="w-4 h-4" />
                               </button>
 
                               {/* Delete */}
@@ -1293,9 +1333,21 @@ export default function PendingOrders({ firm, onRefreshHistory }) {
                 </p>
               </div>
 
-              <span className="text-xs font-mono font-bold px-2.5 py-1 rounded-full bg-indigo-100 text-indigo-900 border border-indigo-300">
-                {avgEntries.length} Records Stored
-              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => excelExporter.exportAvgBatchesToExcel({ avgEntries: filteredAvgEntries, firm })}
+                  className="flex items-center space-x-1.5 px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold transition shadow-xs cursor-pointer"
+                  title="Download AVG register as Excel (.xlsx)"
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-200" />
+                  <span>Export Excel</span>
+                </button>
+
+                <span className="text-xs font-mono font-bold px-2.5 py-1 rounded-full bg-indigo-100 text-indigo-900 border border-indigo-300">
+                  {avgEntries.length} Records Stored
+                </span>
+              </div>
             </div>
 
             <div className="overflow-x-auto">
@@ -1366,6 +1418,16 @@ export default function PendingOrders({ firm, onRefreshHistory }) {
                               title="Download PDF Analysis Report"
                             >
                               <Download className="w-4 h-4" />
+                            </button>
+
+                            {/* Download Excel */}
+                            <button
+                              type="button"
+                              onClick={() => excelExporter.exportSingleAvgBatchToExcel({ entry: a, firm })}
+                              className="p-1.5 text-emerald-700 hover:bg-emerald-50 rounded transition cursor-pointer"
+                              title="Download Excel (.xlsx)"
+                            >
+                              <FileSpreadsheet className="w-4 h-4" />
                             </button>
 
                             {/* Share to WhatsApp */}
@@ -1445,14 +1507,26 @@ export default function PendingOrders({ firm, onRefreshHistory }) {
               </select>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setShowAddVendorModal(true)}
-              className="flex items-center space-x-1.5 px-3.5 py-2 bg-amber-600 hover:bg-amber-500 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              <span>+ Record Vendor Order</span>
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => excelExporter.exportVendorOrdersToExcel({ orders: filteredVendorOrders, firm })}
+                className="flex items-center space-x-1.5 px-3 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
+                title="Download Vendor Orders register as Excel (.xlsx)"
+              >
+                <FileSpreadsheet className="w-4 h-4 text-emerald-200" />
+                <span>Export Excel</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowAddVendorModal(true)}
+                className="flex items-center space-x-1.5 px-3.5 py-2 bg-amber-600 hover:bg-amber-500 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                <span>+ Record Vendor Order</span>
+              </button>
+            </div>
           </div>
 
           {/* Vendor Orders Table */}
@@ -1564,6 +1638,16 @@ export default function PendingOrders({ firm, onRefreshHistory }) {
                               title="Download PDF"
                             >
                               <Download className="w-4 h-4" />
+                            </button>
+
+                            {/* Download Excel */}
+                            <button
+                              type="button"
+                              onClick={() => excelExporter.exportSingleVendorOrderToExcel({ order: o, firm })}
+                              className="p-1.5 text-emerald-700 hover:bg-emerald-50 rounded transition cursor-pointer"
+                              title="Download Excel (.xlsx)"
+                            >
+                              <FileSpreadsheet className="w-4 h-4" />
                             </button>
 
                             {/* Delete */}

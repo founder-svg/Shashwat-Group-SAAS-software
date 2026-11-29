@@ -25,6 +25,7 @@ import { isPlywoodItem } from '../utils/woodCalculator';
 import { clientMicroPdf } from '../utils/microPdfGenerator';
 import { driveService } from '../services/driveService';
 import SizePcsCftTallyTable from './SizePcsCftTallyTable';
+import { excelExporter } from '../utils/excelExport';
 
 export default function ProductPreviewModal({
   isOpen,
@@ -112,6 +113,21 @@ export default function ProductPreviewModal({
       firm,
       fileName: pdfFileName
     });
+  };
+
+  // Action: Download official Excel spreadsheet (.xlsx)
+  const handleDownloadExcel = () => {
+    if (product.tally_sections && product.tally_sections.length > 0) {
+      excelExporter.exportSizePcsCftTallyToExcel({
+        title: 'SIZE, PCS & CFT DETAILS',
+        date: product.tally_date || '21/11/2026',
+        sections: product.tally_sections || [],
+        firm,
+        fileName: product.sku ? `size_pcs_cft_total_cft_${product.sku}.xlsx` : 'size_pcs_cft_total_cft_21-11-2026.xlsx'
+      });
+    } else {
+      excelExporter.exportSingleProductSpecToExcel(product, firm);
+    }
   };
 
   // Action: Save PDF directly to target Google Drive
@@ -454,6 +470,16 @@ export default function ProductPreviewModal({
             >
               <Download className="w-3.5 h-3.5" />
               <span>Download PDF</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleDownloadExcel}
+              className="flex items-center space-x-1.5 px-3.5 py-2 bg-emerald-700 hover:bg-emerald-600 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
+              title="Download full specs and measurement tallies as Excel (.xlsx)"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5" />
+              <span>Download Excel (.xlsx)</span>
             </button>
 
             <button

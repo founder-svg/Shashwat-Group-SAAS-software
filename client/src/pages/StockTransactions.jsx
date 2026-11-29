@@ -27,6 +27,7 @@ import WhatsAppModal from '../components/WhatsAppModal';
 import GlassFolder from '../components/ui/glass-folder-cards';
 import LiquidNavbar from '../components/ui/liquid-glass-navbar';
 import ProductPreviewModal from '../components/ProductPreviewModal';
+import { excelExporter } from '../utils/excelExport';
 
 export default function StockTransactions({ 
   firm, 
@@ -589,6 +590,16 @@ export default function StockTransactions({
           </div>
 
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => excelExporter.exportTransactionsToExcel(transactions, firm)}
+              className="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg text-xs transition shadow-md cursor-pointer"
+              title="Download Complete Audit Trail & Transactions Log as Excel (.xlsx)"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-200" />
+              <span>Export History (Excel)</span>
+            </button>
+
             {dateFilter !== 'TODAY' ? (
               <button
                 type="button"

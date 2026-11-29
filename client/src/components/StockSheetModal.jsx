@@ -16,6 +16,7 @@ import {
   Send
 } from 'lucide-react';
 import { clientMicroPdf } from '../utils/microPdfGenerator';
+import { excelExporter } from '../utils/excelExport';
 
 export default function StockSheetModal({ 
   isOpen, 
@@ -171,6 +172,17 @@ export default function StockSheetModal({
             >
               <Download className="w-3.5 h-3.5" />
               <span>Download PDF</span>
+            </button>
+
+            {/* 4. Excel Download */}
+            <button
+              onClick={() => excelExporter.exportStockSheetToExcel({ item, transactions, inventory, firm })}
+              type="button"
+              className="flex items-center space-x-1.5 px-3 py-1.5 bg-emerald-700 hover:bg-emerald-600 text-white rounded-lg text-xs font-bold transition shadow-sm cursor-pointer"
+              title="Download Stock Sheet as Excel (.xlsx)"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-200" />
+              <span>Download Excel (.xlsx)</span>
             </button>
 
             {/* HIGH-VISIBILITY RED CLOSE BUTTON */}

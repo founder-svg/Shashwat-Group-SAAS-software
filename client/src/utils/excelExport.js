@@ -1,0 +1,780 @@
+/**
+ * Enterprise Excel Export Generator for Shashwat Group CRM
+ * 
+ * Powered by SheetJS (xlsx). Generates professional, native Microsoft Excel (.xlsx) workbooks
+ * across all CRM modules: Products, Billing/Invoices, Inventory, Vehicles, Stock Transactions/History,
+ * Pending Orders (Stock In/Out, Avg Analysis, Vendor POs), and Cloud Drive.
+ */
+
+import * as XLSX from 'xlsx';
+
+// Helper to auto-fit worksheet columns based on content
+function fitCols(ws) {
+  if (!ws || !ws['!ref']) return;
+  const range = XLSX.utils.decode_range(ws['!ref']);
+  const colWidths = [];
+  for (let C = range.s.c; C <= range.e.c; ++C) {
+    let maxLen = 10;
+    for (let R = range.s.r; R <= range.e.r; ++R) {
+      const cell = ws[XLSX.utils.encode_cell({ r: R, c: C })];
+      if (cell && cell.v !== undefined && cell.v !== null) {
+        const str = String(cell.v);
+        if (str.length > maxLen) maxLen = Math.min(str.length, 60);
+      }
+    }
+    colWidths.push({ wch: maxLen + 3 });
+  }
+  ws['!cols'] = colWidths;
+}
+
+// Download trigger
+function saveWorkbook(wb, filename) {
+  const finalName = filename.endsWith('.xlsx') ? filename : `${filename}.xlsx`;
+  XLSX.writeFile(wb, finalName);
+}
+
+// Format date nicely
+function formatDate(d) {
+  if (!d) return new Date().toLocaleDateString('en-IN');
+  try {
+    return new Date(d).toLocaleDateString('en-IN');
+  } catch {
+    return String(d);
+  }
+}
+
+export const excelExporter = {
+  // =========================================================================
+  // 1. PRODUCTS & CATALOG
+  // =========================================================================
+  exportProductsToExcel(products = [], firm = {}) {
+    const wb = XLSX.utils.book_new();
+    const rows = products.map((p, idx) => ({
+      'Sr. No.': idx + 1,
+      'SKU / Code': p.sku || 'N/A',
+      'Item Name': p.name || 'Unnamed Product',
+      'Category': p.category || 'Timber',
+      'Material Type': p.type || 'wood',
+      'Dimensions': p.dimensions || (p.length && p.width ? `${p.length}ft × ${p.width}"` : 'Standard'),
+      'Length (ft)': p.length || 0,
+      'Width (in)': p.width || 0,
+      'Thickness (in)': p.thickness || (p.height ? p.height : 0),
+      'Pieces / Pcs': p.peace || p.pcs || 1,
+      'Sq. Ft': p.sqft || (p.sq_ft ? p.sq_ft : 0),
+      'CFT Volume': p.cft || 0,
+      'Unit': p.unit || 'CFT',
+      'Cost Price (₹)': Number(p.cost_price || 0),
+      'Selling Price (₹)': Number(p.selling_price || 0),
+      'Current Stock': Number(p.current_stock || 0),
+      'Storage Drive': (p.storage_drive || p.drive_id || 'Drive A').toUpperCase(),
+      'Description / Specifics': p.description || p.specifics || 'N/A'
+    }));
+
+    const ws = XLSX.utils.json_to_sheet(rows);
+    fitCols(ws);
+    XLSX.utils.book_append_sheet(wb, ws, 'Product Catalog');
+    
+    const company = (firm?.name || 'Shashwat_Group').replace(/[^a-zA-Z0-9_-]/g, '_');
+    saveWorkbook(wb, `${company}_Product_Catalog_${Date.now()}.xlsx`);
+  },
+
+  exportSingleProductSpecToExcel(product = {}, firm = {}) {
+    const wb = XLSX.utils.book_new();
+    const data = [
+      ['COMPANY:', firm?.name || 'SHASHWAT GROUP - OPERATIONS'],
+      ['DOCUMENT:', 'PRODUCT SPECIFICATION SHEET (EXCEL)'],
+      ['DATE GENERATED:', new Date().toLocaleString('en-IN')],
+      [],
+      ['PROPERTY', 'SPECIFICATION DETAIL'],
+      ['SKU Code', product.sku || 'N/A'],
+      ['Item Name', product.name || 'N/A'],
+      ['Category', product.category || 'N/A'],
+      ['Material Type', product.type || 'wood'],
+      ['Dimensions', product.dimensions || 'Standard'],
+      ['Length', `${product.length || 0} ft`],
+      ['Width', `${product.width || 0} in`],
+      ['Thickness', `${product.thickness || product.height || 0} in`],
+      ['Peace / Pcs', product.peace || 1],
+      ['Sq. Ft', product.sqft || 0],
+      ['CFT Volume', product.cft || 0],
+      ['Selling Price (₹)', Number(product.selling_price || 0)],
+      ['Cost Price (₹)', Number(product.cost_price || 0)],
+      ['Current Stock', `${product.current_stock || 0} ${product.unit || 'CFT'}`],
+      ['Assigned Cloud Drive', (product.storage_drive || 'Drive A').toUpperCase()],
+      ['Description', product.description || 'N/A'],
+      ['Specifics', product.specifics || 'N/A']
+    ];
+
+    const ws = XLSX.utils.aoa_to_sheet(data);
+    fitCols(ws);
+    XLSX.utils.book_append_sheet(wb, ws, 'Product Specs');
+    const sku = (product.sku || 'PROD').replace(/[^a-zA-Z0-9_-]/g, '_');
+    saveWorkbook(wb, `Product_Spec_${sku}.xlsx`);
+  },
+
+  // Adobe Tally format: Sr.no | vechile no | length | width | peace | sq.ft | description | specific | Total
+  exportSizePcsCftTallyToExcel({ title = 'SIZE_PCS_CFT_TALLY', date, sections = [], firm, fileName }) {
+    const wb = XLSX.utils.book_new();
+    const rows = [];
+
+    rows.push(['COMPANY:', firm?.name || 'SHASHWAT GROUP']);
+    rows.push(['DOCUMENT:', title]);
+    rows.push(['DATE:', date || new Date().toLocaleDateString('en-IN')]);
+    rows.push([]);
+    rows.push(['Section / Thickness', 'Sr. No.', 'Vehicle No', 'Length (ft)', 'Width (in)', 'Peace (Pcs)', 'Sq. Ft (L×W×Pcs/144)', 'CFT Volume', 'Description', 'Specific']);
+
+    let grandPcs = 0;
+    let grandSqft = 0;
+    let grandCft = 0;
+
+    sections.forEach((sec, sIdx) => {
+      const secThickness = sec.thickness || `Section ${sIdx + 1}`;
+      let secPcs = 0;
+      let secSqft = 0;
+      let secCft = 0;
+
+      (sec.rows || []).forEach((r, rIdx) => {
+        const pcs = parseFloat(r.peace || r.pcs) || 0;
+        const sqft = parseFloat(r.sqft || r.sq_ft) || 0;
+        const cft = parseFloat(r.cft) || 0;
+
+        secPcs += pcs;
+        secSqft += sqft;
+        secCft += cft;
+
+        rows.push([
+          secThickness,
+          rIdx + 1,
+          r.vehicle_no || r.vechile_no || 'GJ-12-BW-4821',
+          r.length || 0,
+          r.width || 0,
+          pcs,
+          sqft.toFixed(2),
+          cft.toFixed(2),
+          r.description || 'Standard Sawn Timber',
+          r.specific || r.specifics || 'Grade A Kiln-Dried'
+        ]);
+      });
+
+      rows.push([
+        `SUBTOTAL (${secThickness})`,
+        '',
+        '',
+        '',
+        '',
+        secPcs,
+        secSqft.toFixed(2),
+        secCft.toFixed(2),
+        '',
+        ''
+      ]);
+      rows.push([]);
+
+      grandPcs += secPcs;
+      grandSqft += secSqft;
+      grandCft += secCft;
+    });
+
+    rows.push([
+      'GRAND TOTAL',
+      '',
+      '',
+      '',
+      '',
+      grandPcs,
+      grandSqft.toFixed(2),
+      grandCft.toFixed(2),
+      'Verified Measurement Tally',
+      'All Sections Combined'
+    ]);
+
+    const ws = XLSX.utils.aoa_to_sheet(rows);
+    fitCols(ws);
+    XLSX.utils.book_append_sheet(wb, ws, 'Tally Sheet');
+    saveWorkbook(wb, fileName || `Size_Pcs_CFT_Tally_${Date.now()}.xlsx`);
+  },
+
+  // =========================================================================
+  // 2. BILLING & INVOICES
+  // =========================================================================
+  exportInvoicesToExcel(invoices = [], firm = {}) {
+    const wb = XLSX.utils.book_new();
+    const rows = invoices.map((inv, idx) => ({
+      'Sr. No.': idx + 1,
+      'Invoice No.': inv.invoice_number || inv.id || 'N/A',
+      'Date': formatDate(inv.created_at || inv.date),
+      'Customer Name': inv.customer_name || 'Cash Customer',
+      'Customer Phone': inv.customer_phone || 'N/A',
+      'Vehicle No': inv.vehicle_number || inv.vehicle_no || 'N/A',
+      'Subtotal (₹)': Number(inv.subtotal || 0),
+      'Tax / GST (₹)': Number(inv.tax_amount || inv.gst_amount || 0),
+      'Discount (₹)': Number(inv.discount || 0),
+      'Total Amount (₹)': Number(inv.total_amount || 0),
+      'Payment Status': (inv.payment_status || 'PAID').toUpperCase(),
+      'Storage Drive': (inv.drive_id || 'Drive A').toUpperCase(),
+      'Items Count': Array.isArray(inv.items) ? inv.items.length : 1
+    }));
+
+    const ws = XLSX.utils.json_to_sheet(rows);
+    fitCols(ws);
+    XLSX.utils.book_append_sheet(wb, ws, 'Sales Register');
+    saveWorkbook(wb, `Sales_Invoice_Register_${Date.now()}.xlsx`);
+  },
+
+  exportSingleInvoiceToExcel(invoice = {}, firm = {}) {
+    const wb = XLSX.utils.book_new();
+    const rows = [
+      ['COMPANY:', firm?.name || 'SHASHWAT GROUP'],
+      ['DOCUMENT:', 'TAX INVOICE & BILL OF SUPPLY'],
+      ['INVOICE NO:', invoice.invoice_number || invoice.id || 'N/A'],
+      ['DATE:', formatDate(invoice.created_at || invoice.date)],
+      ['CUSTOMER:', invoice.customer_name || 'Cash Customer'],
+      ['PHONE:', invoice.customer_phone || 'N/A'],
+      ['VEHICLE NO:', invoice.vehicle_number || invoice.vehicle_no || 'N/A'],
+      ['PAYMENT STATUS:', (invoice.payment_status || 'PAID').toUpperCase()],
+      ['STORED IN DRIVE:', (invoice.drive_id || 'Drive A').toUpperCase()],
+      [],
+      ['Sr.', 'Item Description', 'Size / Dimensions', 'Pieces (Pcs)', 'CFT / Sq.Ft', 'Rate / Unit (₹)', 'Amount (₹)']
+    ];
+
+    const items = invoice.items || [];
+    let calcTotal = 0;
+    items.forEach((it, idx) => {
+      const amt = Number(it.amount || (Number(it.quantity || 1) * Number(it.rate || it.price || 0)));
+      calcTotal += amt;
+      rows.push([
+        idx + 1,
+        it.item_name || it.name || 'Material Item',
+        it.size || it.dimensions || 'Standard',
+        it.quantity || it.peace || 1,
+        it.cft || it.sqft || 0,
+        Number(it.rate || it.price || 0),
+        amt
+      ]);
+    });
+
+    rows.push([]);
+    rows.push(['', '', '', '', 'Subtotal:', '', Number(invoice.subtotal || calcTotal)]);
+    rows.push(['', '', '', '', 'Tax / GST:', '', Number(invoice.tax_amount || 0)]);
+    rows.push(['', '', '', '', 'Grand Total (₹):', '', Number(invoice.total_amount || calcTotal)]);
+
+    const ws = XLSX.utils.aoa_to_sheet(rows);
+    fitCols(ws);
+    XLSX.utils.book_append_sheet(wb, ws, 'Tax Invoice');
+    const invNo = (invoice.invoice_number || 'INV').replace(/[^a-zA-Z0-9_-]/g, '_');
+    saveWorkbook(wb, `Invoice_${invNo}.xlsx`);
+  },
+
+  // =========================================================================
+  // 3. VEHICLE & FLEET MANAGEMENT
+  // =========================================================================
+  exportVehiclesToExcel(vehicles = [], firm = {}) {
+    const wb = XLSX.utils.book_new();
+    const rows = vehicles.map((v, idx) => ({
+      'Sr. No.': idx + 1,
+      'Vehicle Number': v.registration_number || v.vehicle_no || 'N/A',
+      'Model / Brand': v.model || 'Commercial Truck',
+      'Vehicle Type': v.type || 'Heavy Carrier',
+      'Driver Name': v.driver_name || 'Designated Driver',
+      'Driver Phone': v.driver_phone || 'N/A',
+      'Capacity (Tons)': v.capacity_tons || v.capacity || 0,
+      'Capacity (CFT)': v.capacity_cft || 0,
+      'Current Status': (v.status || 'AVAILABLE').toUpperCase(),
+      'Current Destination': v.current_destination || 'Central Yard',
+      'Assigned Storage Drive': (v.assigned_drive || v.drive_id || 'Drive C').toUpperCase(),
+      'Last Maintenance': formatDate(v.last_service_date),
+      'Insurance Expiry': formatDate(v.insurance_expiry)
+    }));
+
+    const ws = XLSX.utils.json_to_sheet(rows);
+    fitCols(ws);
+    XLSX.utils.book_append_sheet(wb, ws, 'Fleet Register');
+    saveWorkbook(wb, `Fleet_Vehicle_Register_${Date.now()}.xlsx`);
+  },
+
+  exportSingleVehiclePassToExcel(vehicle = {}, firm = {}) {
+    const wb = XLSX.utils.book_new();
+    const data = [
+      ['COMPANY:', firm?.name || 'SHASHWAT GROUP - LOGISTICS'],
+      ['DOCUMENT:', 'VEHICLE DISPATCH GATE PASS (EXCEL)'],
+      ['DATE:', new Date().toLocaleDateString('en-IN')],
+      [],
+      ['PROPERTY', 'DETAILS'],
+      ['Vehicle Number', vehicle.registration_number || vehicle.vehicle_no || 'N/A'],
+      ['Model / Make', vehicle.model || 'Heavy Hauler'],
+      ['Vehicle Type', vehicle.type || 'Commercial Fleet'],
+      ['Driver Name', vehicle.driver_name || 'Designated Driver'],
+      ['Driver Phone', vehicle.driver_phone || 'N/A'],
+      ['Payload Capacity', `${vehicle.capacity_tons || 15} Tons / ${vehicle.capacity_cft || 800} CFT`],
+      ['Current Status', (vehicle.status || 'AVAILABLE').toUpperCase()],
+      ['Current Route / Yard', vehicle.current_destination || 'Central Timber Yard'],
+      ['Assigned Cloud Drive', (vehicle.assigned_drive || vehicle.drive_id || 'Drive C').toUpperCase()],
+      ['Last Service Date', formatDate(vehicle.last_service_date)],
+      ['Insurance Validity', formatDate(vehicle.insurance_expiry)]
+    ];
+
+    const ws = XLSX.utils.aoa_to_sheet(data);
+    fitCols(ws);
+    XLSX.utils.book_append_sheet(wb, ws, 'Gate Pass');
+    const vno = (vehicle.registration_number || vehicle.vehicle_no || 'FLEET').replace(/[^a-zA-Z0-9_-]/g, '_');
+    saveWorkbook(wb, `Vehicle_Pass_${vno}.xlsx`);
+  },
+
+  // =========================================================================
+  // 4. INVENTORY MANAGEMENT
+  // =========================================================================
+  exportInventoryToExcel(items = [], firm = {}) {
+    const wb = XLSX.utils.book_new();
+    const rows = items.map((it, idx) => ({
+      'Sr. No.': idx + 1,
+      'SKU / Code': it.sku || 'N/A',
+      'Material Name': it.name || 'Stock Item',
+      'Category': it.category || 'Timber',
+      'Current Stock': Number(it.current_stock || 0),
+      'Unit': it.unit || 'CFT',
+      'Min Stock Alert': Number(it.min_stock || 10),
+      'Stock Health': Number(it.current_stock || 0) <= Number(it.min_stock || 10) ? 'LOW STOCK' : 'HEALTHY',
+      'Cost Price (₹)': Number(it.cost_price || 0),
+      'Selling Price (₹)': Number(it.selling_price || 0),
+      'Total Value (₹)': Number(it.current_stock || 0) * Number(it.selling_price || 0),
+      'Storage Drive': (it.storage_drive || it.drive_id || 'Drive A').toUpperCase(),
+      'Last Restocked': formatDate(it.last_restocked || it.updated_at)
+    }));
+
+    const ws = XLSX.utils.json_to_sheet(rows);
+    fitCols(ws);
+    XLSX.utils.book_append_sheet(wb, ws, 'Master Inventory');
+    saveWorkbook(wb, `Master_Inventory_Register_${Date.now()}.xlsx`);
+  },
+
+  exportStockSheetToExcel({ item, transactions = [], inventory = [], firm }) {
+    const wb = XLSX.utils.book_new();
+    const header = [
+      ['COMPANY:', firm?.name || 'SHASHWAT GROUP'],
+      ['DOCUMENT:', item ? `STOCK LEDGER: ${item.name} (${item.sku})` : 'WAREHOUSE MASTER STOCK LEDGER'],
+      ['DATE:', new Date().toLocaleDateString('en-IN')],
+      []
+    ];
+
+    if (item) {
+      header.push(['Item SKU:', item.sku, 'Current Balance:', `${item.current_stock} ${item.unit || 'CFT'}`]);
+      header.push(['Category:', item.category, 'Selling Rate:', `₹${item.selling_price}`]);
+      header.push([]);
+    }
+
+    const rows = (transactions || []).map((t, idx) => ({
+      'Sr.': idx + 1,
+      'Date': formatDate(t.created_at || t.date),
+      'Transaction Ref': t.reference_number || t.ref_id || 'N/A',
+      'Movement Type': (t.type || 'IN').toUpperCase(),
+      'Material': t.item_name || (item?.name || 'Stock'),
+      'Quantity': Number(t.quantity || 0),
+      'Unit': t.unit || item?.unit || 'CFT',
+      'Party / Vendor / Customer': t.party_name || 'Internal Warehouse',
+      'Vehicle No': t.vehicle_no || 'N/A',
+      'Storage Drive': (t.drive_id || 'Drive B').toUpperCase(),
+      'Notes': t.notes || 'Routine Entry'
+    }));
+
+    const ws = XLSX.utils.json_to_sheet(rows, { header: Object.keys(rows[0] || {}) });
+    fitCols(ws);
+    XLSX.utils.book_append_sheet(wb, ws, 'Stock Ledger');
+    const name = item ? item.sku : 'Master';
+    saveWorkbook(wb, `Stock_Ledger_${name}_${Date.now()}.xlsx`);
+  },
+
+  // =========================================================================
+  // 5. STOCK TRANSACTIONS & HISTORY VAULT
+  // =========================================================================
+  exportTransactionsToExcel(transactions = [], firm = {}) {
+    const wb = XLSX.utils.book_new();
+    const rows = transactions.map((t, idx) => ({
+      'Sr. No.': idx + 1,
+      'Voucher / Ref No': t.reference_number || t.ref_id || `TXN-${idx + 100}`,
+      'Date & Time': formatDate(t.created_at || t.date),
+      'Movement Type': (t.type || 'IN').toUpperCase() === 'IN' ? 'STOCK INWARD (+)' : 'STOCK OUTWARD (-)',
+      'Material Name': t.item_name || 'Timber Stock',
+      'Quantity': Number(t.quantity || 0),
+      'Unit': t.unit || 'CFT',
+      'Party / Contact': t.party_name || 'Warehouse Operations',
+      'Vehicle Number': t.vehicle_no || 'N/A',
+      'Cloud Storage Drive': (t.drive_id || 'Drive B').toUpperCase(),
+      'Remarks / Notes': t.notes || 'Logged Entry'
+    }));
+
+    const ws = XLSX.utils.json_to_sheet(rows);
+    fitCols(ws);
+    XLSX.utils.book_append_sheet(wb, ws, 'Audit History');
+    saveWorkbook(wb, `Stock_Transactions_History_${Date.now()}.xlsx`);
+  },
+
+  exportSingleTransactionVoucherToExcel(t = {}, firm = {}) {
+    const wb = XLSX.utils.book_new();
+    const data = [
+      ['COMPANY:', firm?.name || 'SHASHWAT GROUP'],
+      ['DOCUMENT:', 'STOCK MOVEMENT VOUCHER (EXCEL)'],
+      ['VOUCHER NO:', t.reference_number || t.ref_id || 'TXN-001'],
+      ['DATE:', formatDate(t.created_at || t.date)],
+      [],
+      ['PROPERTY', 'VOUCHER DETAIL'],
+      ['Movement Type', (t.type || 'IN').toUpperCase() === 'IN' ? 'STOCK INWARD (+)' : 'STOCK OUTWARD (-)'],
+      ['Material Name', t.item_name || 'Timber'],
+      ['Quantity', Number(t.quantity || 0)],
+      ['Unit of Measurement', t.unit || 'CFT'],
+      ['Associated Party / Consignee', t.party_name || 'Internal Operations'],
+      ['Transport Vehicle', t.vehicle_no || 'N/A'],
+      ['Cloud Storage Drive', (t.drive_id || 'Drive B').toUpperCase()],
+      ['Notes / Audit Log', t.notes || 'Verified Stock Movement']
+    ];
+
+    const ws = XLSX.utils.aoa_to_sheet(data);
+    fitCols(ws);
+    XLSX.utils.book_append_sheet(wb, ws, 'Voucher');
+    const ref = (t.reference_number || 'TXN').replace(/[^a-zA-Z0-9_-]/g, '_');
+    saveWorkbook(wb, `Stock_Voucher_${ref}.xlsx`);
+  },
+
+  // =========================================================================
+  // 6. PENDING ORDERS MODULE (STOCK IN/OUT, AVG, VENDOR POs)
+  // =========================================================================
+  exportPendingOrdersOverviewToExcel({ challans = [], avgEntries = [], vendorOrders = [], firm = {} }) {
+    const wb = XLSX.utils.book_new();
+
+    // Sheet 1: Stock In / Out Register
+    const stockRows = challans.map((c, idx) => ({
+      'Sr.': idx + 1,
+      'Challan No': c.challan_number,
+      'Date': c.date,
+      'Movement': c.movement_type === 'IN' ? 'Stock In (+)' : 'Stock Out (-)',
+      'Party / Supplier': c.party_name,
+      'Material': c.item_name,
+      'Pieces (Pcs)': c.peace || 1,
+      'CFT Volume': c.cft || 0,
+      'Vehicle No': c.vehicle_no || 'N/A',
+      'Assigned Drive': (c.drive_id || 'Drive A').toUpperCase(),
+      'Notes': c.notes || ''
+    }));
+    const wsStock = XLSX.utils.json_to_sheet(stockRows);
+    fitCols(wsStock);
+    XLSX.utils.book_append_sheet(wb, wsStock, 'Stock In-Out');
+
+    // Sheet 2: Avg Register
+    const avgRows = avgEntries.map((a, idx) => ({
+      'Sr.': idx + 1,
+      'Batch Ref': a.batch_ref,
+      'Date': a.date,
+      'Material': a.item_name,
+      'Weighted Value': Number(a.weighted_value || 0),
+      'CFT Volume': Number(a.cft_volume || 0),
+      'Calculated AVG (Weighted / CFT)': Number(a.calculated_avg || 0),
+      'Unit': a.unit || '₹ / CFT',
+      'Storage Drive': (a.drive_id || 'Drive A').toUpperCase(),
+      'Notes': a.notes || ''
+    }));
+    const wsAvg = XLSX.utils.json_to_sheet(avgRows);
+    fitCols(wsAvg);
+    XLSX.utils.book_append_sheet(wb, wsAvg, 'Avg Analysis');
+
+    // Sheet 3: Vendor Orders Register
+    const vendorRows = vendorOrders.map((v, idx) => ({
+      'Sr.': idx + 1,
+      'PO Number': v.po_number,
+      'Order Date': v.order_date,
+      'Expected Delivery': v.expected_delivery_date || 'N/A',
+      'Vendor Name': v.vendor_name,
+      'Phone': v.vendor_phone || 'N/A',
+      'Material': v.item_name,
+      'Pcs': v.peace || 1,
+      'CFT': v.cft || 0,
+      'Total Amount (₹)': Number(v.total_amount || 0),
+      'Advance Paid (₹)': Number(v.advance_paid || 0),
+      'Balance Due (₹)': Number(v.balance_due || 0),
+      'Status': (v.status || 'PENDING').toUpperCase(),
+      'Storage Drive': (v.drive_id || 'Drive D').toUpperCase()
+    }));
+    const wsVendor = XLSX.utils.json_to_sheet(vendorRows);
+    fitCols(wsVendor);
+    XLSX.utils.book_append_sheet(wb, wsVendor, 'Vendor Pending Orders');
+
+    saveWorkbook(wb, `Pending_Orders_Complete_Register_${Date.now()}.xlsx`);
+  },
+
+  exportStockInOutToExcel({ challans = [], firm = {}, type = 'ALL' }) {
+    const wb = XLSX.utils.book_new();
+    const rows = challans.map((c, idx) => ({
+      'Sr. No.': idx + 1,
+      'Challan No': c.challan_number,
+      'Challan Date': c.date,
+      'Movement': c.movement_type === 'IN' ? 'STOCK IN (INWARD +)' : 'STOCK OUT (OUTWARD -)',
+      'Party / Consignee': c.party_name,
+      'Vehicle Number': c.vehicle_no || 'N/A',
+      'Material Name': c.item_name,
+      'Dimensions': c.dimensions || `${c.length || 0}ft × ${c.width || 0}"`,
+      'Pieces (Pcs)': c.peace || 1,
+      'Sq. Ft': c.sqft || 0,
+      'CFT Volume': c.cft || 0,
+      'Storage Drive': (c.drive_id || 'Drive A').toUpperCase(),
+      'Notes': c.notes || ''
+    }));
+
+    const ws = XLSX.utils.json_to_sheet(rows);
+    fitCols(ws);
+    XLSX.utils.book_append_sheet(wb, ws, 'Stock In-Out Challans');
+    const suffix = type === 'ALL' ? 'All' : type === 'IN' ? 'Inward' : 'Outward';
+    saveWorkbook(wb, `Stock_${suffix}_Challans_${Date.now()}.xlsx`);
+  },
+
+  exportSingleChallanToExcel({ challan = {}, firm = {} }) {
+    const wb = XLSX.utils.book_new();
+    const rows = [
+      ['COMPANY:', firm?.name || 'SHASHWAT GROUP'],
+      ['DOCUMENT:', `STOCK ${challan.movement_type === 'IN' ? 'INWARD' : 'OUTWARD'} CHALLAN`],
+      ['CHALLAN NO:', challan.challan_number || 'N/A'],
+      ['DATE:', challan.date || new Date().toLocaleDateString('en-IN')],
+      ['PARTY NAME:', challan.party_name || 'N/A'],
+      ['VEHICLE NO:', challan.vehicle_no || 'N/A'],
+      ['MOVEMENT:', challan.movement_type === 'IN' ? 'Stock In (+)' : 'Stock Out (-)'],
+      ['STORAGE DRIVE:', (challan.drive_id || 'Drive A').toUpperCase()],
+      [],
+      ['Material Name', 'Dimensions', 'Pieces (Pcs)', 'Sq. Ft', 'CFT Volume', 'Notes'],
+      [
+        challan.item_name || 'Timber Planks',
+        challan.dimensions || `${challan.length || 0}ft × ${challan.width || 0}"`,
+        challan.peace || 1,
+        challan.sqft || 0,
+        challan.cft || 0,
+        challan.notes || 'Routine Challan'
+      ]
+    ];
+
+    // Append tally breakdown if available
+    if (challan.tally_sections && challan.tally_sections.length > 0) {
+      rows.push([]);
+      rows.push(['--- DETAILED MEASUREMENT BREAKDOWN (TALLY) ---']);
+      rows.push(['Section', 'Sr.', 'Length (ft)', 'Width (in)', 'Pcs', 'Sq. Ft', 'CFT', 'Description']);
+      challan.tally_sections.forEach((sec, sIdx) => {
+        (sec.rows || []).forEach((r, rIdx) => {
+          rows.push([
+            sec.thickness || `Section ${sIdx + 1}`,
+            rIdx + 1,
+            r.length || 0,
+            r.width || 0,
+            r.peace || 0,
+            r.sqft || 0,
+            r.cft || 0,
+            r.description || ''
+          ]);
+        });
+      });
+    }
+
+    const ws = XLSX.utils.aoa_to_sheet(rows);
+    fitCols(ws);
+    XLSX.utils.book_append_sheet(wb, ws, 'Challan');
+    const cno = (challan.challan_number || 'CHALLAN').replace(/[^a-zA-Z0-9_-]/g, '_');
+    saveWorkbook(wb, `Challan_${cno}.xlsx`);
+  },
+
+  exportAvgBatchesToExcel({ avgEntries = [], firm = {} }) {
+    const wb = XLSX.utils.book_new();
+    const rows = avgEntries.map((a, idx) => ({
+      'Sr. No.': idx + 1,
+      'Batch Reference': a.batch_ref,
+      'Calculation Date': a.date,
+      'Material / Product': a.item_name,
+      'Formula Applied': 'AVG = Weighted / CFT',
+      'Weighted Value': Number(a.weighted_value || 0),
+      'Total CFT Volume': Number(a.cft_volume || 0),
+      'Calculated AVG Rate': Number(a.calculated_avg || 0),
+      'Measurement Unit': a.unit || '₹ / CFT',
+      'Storage Drive': (a.drive_id || 'Drive A').toUpperCase(),
+      'Remarks': a.notes || ''
+    }));
+
+    const ws = XLSX.utils.json_to_sheet(rows);
+    fitCols(ws);
+    XLSX.utils.book_append_sheet(wb, ws, 'AVG Calculations');
+    saveWorkbook(wb, `AVG_Weighted_Register_${Date.now()}.xlsx`);
+  },
+
+  exportSingleAvgBatchToExcel({ entry = {}, firm = {} }) {
+    const wb = XLSX.utils.book_new();
+    const data = [
+      ['COMPANY:', firm?.name || 'SHASHWAT GROUP'],
+      ['DOCUMENT:', 'AVG (AVERAGE) CALCULATION SHEET'],
+      ['BATCH REF:', entry.batch_ref || 'AVG-BATCH'],
+      ['DATE:', entry.date || new Date().toLocaleDateString('en-IN')],
+      [],
+      ['METRIC', 'VALUE'],
+      ['Material Name', entry.item_name || 'Timber Stock'],
+      ['Mathematical Formula', 'AVG = Weighted / CFT'],
+      ['Weighted Value (Numerator)', Number(entry.weighted_value || 0)],
+      ['Total CFT Volume (Denominator)', Number(entry.cft_volume || 0)],
+      ['Calculated Average Rate (AVG)', Number(entry.calculated_avg || 0)],
+      ['Unit of Calculation', entry.unit || '₹ / CFT'],
+      ['Storage Cloud Drive', (entry.drive_id || 'Drive A').toUpperCase()],
+      ['Calculation Notes', entry.notes || 'Verified Formula Average']
+    ];
+
+    const ws = XLSX.utils.aoa_to_sheet(data);
+    fitCols(ws);
+    XLSX.utils.book_append_sheet(wb, ws, 'Avg Batch');
+    const ref = (entry.batch_ref || 'AVG').replace(/[^a-zA-Z0-9_-]/g, '_');
+    saveWorkbook(wb, `AVG_${ref}.xlsx`);
+  },
+
+  exportVendorOrdersToExcel({ orders = [], firm = {} }) {
+    const wb = XLSX.utils.book_new();
+    const rows = orders.map((o, idx) => ({
+      'Sr. No.': idx + 1,
+      'PO Number': o.po_number,
+      'Order Date': o.order_date,
+      'Expected Delivery': o.expected_delivery_date || 'N/A',
+      'Vendor Name': o.vendor_name,
+      'Contact Person': o.contact_person || 'N/A',
+      'Phone': o.vendor_phone || 'N/A',
+      'Vendor GSTIN': o.vendor_gstin || 'N/A',
+      'Material Ordered': o.item_name,
+      'Pieces (Pcs)': o.peace || 1,
+      'CFT Volume': o.cft || 0,
+      'Total Amount (₹)': Number(o.total_amount || 0),
+      'Advance Paid (₹)': Number(o.advance_paid || 0),
+      'Balance Due (₹)': Number(o.balance_due || 0),
+      'Procurement Status': (o.status || 'PENDING').toUpperCase(),
+      'Storage Drive': (o.drive_id || 'Drive D').toUpperCase()
+    }));
+
+    const ws = XLSX.utils.json_to_sheet(rows);
+    fitCols(ws);
+    XLSX.utils.book_append_sheet(wb, ws, 'Vendor Orders');
+    saveWorkbook(wb, `Vendor_Pending_Orders_Register_${Date.now()}.xlsx`);
+  },
+
+  exportSingleVendorOrderToExcel({ order = {}, firm = {} }) {
+    const wb = XLSX.utils.book_new();
+    const rows = [
+      ['COMPANY:', firm?.name || 'SHASHWAT GROUP'],
+      ['DOCUMENT:', 'VENDOR PURCHASE ORDER (EXCEL)'],
+      ['PO NUMBER:', order.po_number || 'PO-VND-001'],
+      ['ORDER DATE:', order.order_date || new Date().toLocaleDateString('en-IN')],
+      ['EXPECTED DELIVERY:', order.expected_delivery_date || 'N/A'],
+      ['VENDOR NAME:', order.vendor_name || 'N/A'],
+      ['CONTACT PERSON:', order.contact_person || 'N/A'],
+      ['PHONE:', order.vendor_phone || 'N/A'],
+      ['ADDRESS:', order.vendor_address || 'N/A'],
+      ['GSTIN:', order.vendor_gstin || 'N/A'],
+      ['PROCUREMENT STATUS:', (order.status || 'PENDING').toUpperCase()],
+      ['STORED IN DRIVE:', (order.drive_id || 'Drive D').toUpperCase()],
+      [],
+      ['Material Ordered', 'Dimensions', 'Pieces (Pcs)', 'CFT Volume', 'Total Amount (₹)', 'Advance Paid (₹)', 'Balance Due (₹)'],
+      [
+        order.item_name || 'Timber Stock',
+        order.dimensions || `${order.length || 0}ft × ${order.width || 0}"`,
+        order.peace || 1,
+        order.cft || 0,
+        Number(order.total_amount || 0),
+        Number(order.advance_paid || 0),
+        Number(order.balance_due || 0)
+      ]
+    ];
+
+    if (order.tally_sections && order.tally_sections.length > 0) {
+      rows.push([]);
+      rows.push(['--- DETAILED MEASUREMENT BREAKDOWN (TALLY) ---']);
+      rows.push(['Section', 'Sr.', 'Length (ft)', 'Width (in)', 'Pcs', 'Sq. Ft', 'CFT', 'Description']);
+      order.tally_sections.forEach((sec, sIdx) => {
+        (sec.rows || []).forEach((r, rIdx) => {
+          rows.push([
+            sec.thickness || `Section ${sIdx + 1}`,
+            rIdx + 1,
+            r.length || 0,
+            r.width || 0,
+            r.peace || 0,
+            r.sqft || 0,
+            r.cft || 0,
+            r.description || ''
+          ]);
+        });
+      });
+    }
+
+    const ws = XLSX.utils.aoa_to_sheet(rows);
+    fitCols(ws);
+    XLSX.utils.book_append_sheet(wb, ws, 'Vendor PO');
+    const po = (order.po_number || 'PO').replace(/[^a-zA-Z0-9_-]/g, '_');
+    saveWorkbook(wb, `Vendor_Order_${po}.xlsx`);
+  },
+
+  // =========================================================================
+  // 7. CLOUD DRIVE / DATA REPOSITORY
+  // =========================================================================
+  exportCloudDriveManifestToExcel({ files = [], drives = [], firm = {} }) {
+    const wb = XLSX.utils.book_new();
+
+    // Sheet 1: Files Manifest
+    const fileRows = files.map((f, idx) => ({
+      'Sr. No.': idx + 1,
+      'File Name': f.file_name || f.name || 'document.pdf',
+      'Assigned Drive': (f.drive_id || 'Drive A').toUpperCase(),
+      'Module / Category': f.category || f.module || 'General',
+      'File Type': f.file_type || 'PDF',
+      'File Size': f.file_size_display || `${(f.size / 1024).toFixed(1)} KB`,
+      'Uploaded At': formatDate(f.created_at || f.date),
+      'Is Recycled': f.is_recycled ? 'YES (Drive E)' : 'NO (Active Drive)'
+    }));
+    const wsFiles = XLSX.utils.json_to_sheet(fileRows);
+    fitCols(wsFiles);
+    XLSX.utils.book_append_sheet(wb, wsFiles, 'Files Manifest');
+
+    // Sheet 2: Drives Summary
+    const driveRows = drives.map((d, idx) => ({
+      'Drive ID': d.id,
+      'Drive Name': d.name,
+      'Dedicated Purpose': d.description,
+      'Total Capacity': d.capacity || '15 GB',
+      'Used Space': d.used || '0 MB',
+      'Status': d.status || 'Active'
+    }));
+    const wsDrives = XLSX.utils.json_to_sheet(driveRows);
+    fitCols(wsDrives);
+    XLSX.utils.book_append_sheet(wb, wsDrives, 'Drives Allocation');
+
+    saveWorkbook(wb, `Cloud_Drive_Storage_Manifest_${Date.now()}.xlsx`);
+  },
+
+  // =========================================================================
+  // 8. DASHBOARD / EXECUTIVE SUMMARY
+  // =========================================================================
+  exportDashboardToExcel({ firm = {}, invoices = [], inventory = [], vehicles = [] }) {
+    const wb = XLSX.utils.book_new();
+
+    const totalBilled = invoices.reduce((sum, inv) => sum + Number(inv.total_amount || 0), 0);
+    const paidInvoices = invoices.filter(inv => inv.payment_status === 'paid');
+    const totalCash = paidInvoices.reduce((sum, inv) => sum + Number(inv.total_amount || 0), 0);
+    const balanceDue = totalBilled - totalCash;
+
+    const summaryData = [
+      ['COMPANY:', firm?.name || 'SHASHWAT GROUP'],
+      ['DOCUMENT:', 'EXECUTIVE OPERATIONS SUMMARY (EXCEL)'],
+      ['DATE:', new Date().toLocaleDateString('en-IN')],
+      [],
+      ['EXECUTIVE METRIC', 'VALUE'],
+      ['Total Billed Revenue (₹)', totalBilled],
+      ['Cleared Cash / Paid (₹)', totalCash],
+      ['Outstanding Balance Due (₹)', balanceDue],
+      ['Total Invoices Count', invoices.length],
+      ['Total Catalog Stock Items', inventory.length],
+      ['Total Active Fleet Vehicles', vehicles.length],
+      ['Vehicles Available', vehicles.filter(v => (v.status || '').toLowerCase() === 'available').length],
+      ['Vehicles Dispatched / In Transit', vehicles.filter(v => (v.status || '').toLowerCase() === 'on_delivery').length]
+    ];
+
+    const wsSummary = XLSX.utils.aoa_to_sheet(summaryData);
+    fitCols(wsSummary);
+    XLSX.utils.book_append_sheet(wb, wsSummary, 'Executive Summary');
+
+    saveWorkbook(wb, `Executive_Operations_Report_${Date.now()}.xlsx`);
+  }
+};
+
+export default excelExporter;

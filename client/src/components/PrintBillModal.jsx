@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { X, Printer, Download, HardDrive, ShieldCheck, FileCheck, Pencil, Eye } from 'lucide-react';
+import { X, Printer, Download, HardDrive, ShieldCheck, FileCheck, Pencil, Eye, FileSpreadsheet } from 'lucide-react';
 import { clientMicroPdf } from '../utils/microPdfGenerator';
 import WhatsAppModal from './WhatsAppModal';
 import { SHASHWAT_GROUP_LOGO } from '../constants/firmLogos';
+import { excelExporter } from '../utils/excelExport';
 
 export default function PrintBillModal({ isOpen, onClose, invoice, firm, onEdit }) {
   const [showWhatsApp, setShowWhatsApp] = useState(false);
@@ -152,11 +153,22 @@ export default function PrintBillModal({ isOpen, onClose, invoice, firm, onEdit 
             <button
               onClick={handleDownloadPdf}
               type="button"
-              className="flex items-center space-x-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-bold transition shadow-sm"
+              className="flex items-center space-x-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-bold transition shadow-sm cursor-pointer"
               title="Download vector PDF file (under 8 KB)"
             >
               <Download className="w-3.5 h-3.5" />
               <span>Generate / Download PDF</span>
+            </button>
+
+            {/* 4. Direct Excel Download Button */}
+            <button
+              onClick={() => excelExporter.exportSingleInvoiceToExcel(invoice, firm)}
+              type="button"
+              className="flex items-center space-x-1.5 px-3 py-1.5 bg-emerald-700 hover:bg-emerald-600 text-white rounded-lg text-xs font-bold transition shadow-sm cursor-pointer"
+              title="Download Invoice as Excel Spreadsheet (.xlsx)"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-200" />
+              <span>Download Excel (.xlsx)</span>
             </button>
 
             {/* 4. Edit Bill Button */}

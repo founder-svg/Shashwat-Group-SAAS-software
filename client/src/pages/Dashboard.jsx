@@ -12,11 +12,13 @@ import {
   Send,
   Sparkles,
   Layers,
-  Database
+  Database,
+  FileSpreadsheet
 } from 'lucide-react';
 import { moduleWhatsApp } from '../utils/moduleWhatsAppSharer';
 import WhatsAppModal from '../components/WhatsAppModal';
 import { driveService } from '../services/driveService';
+import { excelExporter } from '../utils/excelExport';
 
 export default function Dashboard({
   firm,
@@ -73,6 +75,16 @@ export default function Dashboard({
 
         {/* Quick Operations Actions */}
         <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => excelExporter.exportDashboardToExcel({ firm, inventory, vehicles })}
+            className="flex items-center space-x-1.5 px-3.5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold transition shadow-sm cursor-pointer"
+            title="Download Executive Operations Report as Excel Spreadsheet (.xlsx)"
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-200" />
+            <span>Executive Excel Report</span>
+          </button>
+
           <button
             type="button"
             onClick={() => setShowDashboardWhatsApp(true)}

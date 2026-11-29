@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Download, Printer, ArrowLeft, CheckCircle2, ShieldCheck, Building2, X } from 'lucide-react';
+import { Download, Printer, ArrowLeft, CheckCircle2, ShieldCheck, Building2, X, FileSpreadsheet } from 'lucide-react';
 import { clientMicroPdf } from '../utils/microPdfGenerator';
+import { excelExporter } from '../utils/excelExport';
 
 export default function PublicBillView({ invoice, onBackToApp }) {
   const [downloaded, setDownloaded] = useState(false);
@@ -117,6 +118,16 @@ export default function PublicBillView({ invoice, onBackToApp }) {
             >
               <Download className="w-4 h-4" />
               <span>{downloaded ? 'Download PDF Again' : 'Download PDF Bill'}</span>
+            </button>
+
+            {/* Download Excel Button */}
+            <button
+              onClick={() => excelExporter.exportSingleInvoiceToExcel(invoice)}
+              className="flex-1 sm:flex-none flex items-center justify-center space-x-1.5 px-4 py-2.5 bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-xs rounded-xl shadow-md transition cursor-pointer"
+              title="Download Bill as Microsoft Excel Sheet (.xlsx)"
+            >
+              <FileSpreadsheet className="w-4 h-4 text-emerald-200" />
+              <span>Download Excel (.xlsx)</span>
             </button>
 
             {/* Print Button */}

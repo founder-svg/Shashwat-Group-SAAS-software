@@ -10,10 +10,12 @@ import {
   Phone, 
   ExternalLink,
   ShieldCheck,
-  AlertCircle
+  AlertCircle,
+  FileSpreadsheet
 } from 'lucide-react';
 import { clientMicroPdf } from '../utils/microPdfGenerator';
 import { formatWhatsAppMessage } from '../utils/whatsappUtils';
+import { excelExporter } from '../utils/excelExport';
 
 export default function WhatsAppModal({ 
   isOpen, 
@@ -66,6 +68,24 @@ export default function WhatsAppModal({
   let whatsappMessage = '';
   let generateBlobFn = () => activePayload ? clientMicroPdf.generateInvoicePdfBlob(activePayload) : { blob: new Blob(), sizeKB: 0 };
   let downloadFn = () => activePayload ? clientMicroPdf.downloadInvoicePdf(activePayload) : null;
+  let downloadExcelFn = () => {
+    if (!activePayload) return;
+    if (type === 'invoice' || invoice) {
+      excelExporter.exportSingleInvoiceToExcel(invoice || activePayload, firm);
+    } else if (type === 'inventory') {
+      excelExporter.exportStockSheetToExcel({ item: activePayload.item, transactions: activePayload.transactions, firm });
+    } else if (type === 'inventory_master') {
+      excelExporter.exportInventoryToExcel(activePayload.inventory, firm);
+    } else if (type === 'vehicle') {
+      excelExporter.exportSingleVehiclePassToExcel(activePayload, firm);
+    } else if (type === 'product') {
+      excelExporter.exportSingleProductSpecToExcel(activePayload, firm);
+    } else if (type === 'dashboard') {
+      excelExporter.exportDashboardToExcel({ firm, invoices: activePayload.invoices, inventory: activePayload.inventory, vehicles: activePayload.vehicles });
+    } else if (type === 'transaction') {
+      excelExporter.exportSingleTransactionVoucherToExcel(activePayload, firm);
+    }
+  };
 
   if (activePayload) {
     if (type === 'invoice' || invoice) {
@@ -285,14 +305,24 @@ export default function WhatsAppModal({
                 </p>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={downloadFn}
-              className="p-1.5 text-slate-500 hover:text-emerald-700 hover:bg-emerald-100 rounded-lg transition cursor-pointer"
-              title="Download local copy of PDF"
-            >
-              <Download className="w-4 h-4" />
-            </button>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={downloadFn}
+                className="p-1.5 text-slate-500 hover:text-emerald-700 hover:bg-emerald-100 rounded-lg transition cursor-pointer"
+                title="Download local copy of PDF"
+              >
+                <Download className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={downloadExcelFn}
+                className="p-1.5 text-slate-500 hover:text-emerald-700 hover:bg-emerald-100 rounded-lg transition cursor-pointer"
+                title="Download local copy of Excel spreadsheet (.xlsx)"
+              >
+                <FileSpreadsheet className="w-4 h-4 text-emerald-700" />
+              </button>
+            </div>
           </div>
 
           {/* WhatsApp Message Preview */}
@@ -341,6 +371,16 @@ export default function WhatsAppModal({
               className="px-4 py-2 border border-slate-200 text-slate-600 rounded-xl font-bold hover:bg-slate-50 transition cursor-pointer"
             >
               Close
+            </button>
+
+            <button
+              type="button"
+              onClick={downloadExcelFn}
+              className="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-bold transition flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
+              title="Download local copy of Excel spreadsheet (.xlsx)"
+            >
+              <FileSpreadsheet className="w-4 h-4 text-emerald-200" />
+              <span>Download Excel (.xlsx)</span>
             </button>
 
             {/* Direct Send to WhatsApp Button */}

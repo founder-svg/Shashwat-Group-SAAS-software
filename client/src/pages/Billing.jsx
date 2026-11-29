@@ -14,11 +14,13 @@ import {
   Trash2,
   X,
   Eye,
-  Truck
+  Truck,
+  FileSpreadsheet
 } from 'lucide-react';
 import { clientMicroPdf } from '../utils/microPdfGenerator';
 import WhatsAppModal from '../components/WhatsAppModal';
 import InvoiceModal from '../components/InvoiceModal';
+import { excelExporter } from '../utils/excelExport';
 
 export default function Billing({ 
   invoices = [], 
@@ -88,13 +90,25 @@ export default function Billing({
           </p>
         </div>
 
-        <button
-          onClick={onOpenCreate}
-          className="flex items-center space-x-1.5 px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition shadow-sm"
-        >
-          <Plus className="w-4 h-4 text-amber-400" />
-          <span>New Customer Invoice</span>
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => excelExporter.exportInvoicesToExcel(filteredInvoices, firm)}
+            className="flex items-center space-x-1.5 px-3.5 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold transition shadow-sm cursor-pointer"
+            title="Download Invoices Register as Excel (.xlsx)"
+          >
+            <FileSpreadsheet className="w-4 h-4 text-emerald-200" />
+            <span>Export Sales (Excel)</span>
+          </button>
+
+          <button
+            onClick={onOpenCreate}
+            className="flex items-center space-x-1.5 px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition shadow-sm"
+          >
+            <Plus className="w-4 h-4 text-amber-400" />
+            <span>New Customer Invoice</span>
+          </button>
+        </div>
       </div>
 
       {/* Filter and Search Bar */}
@@ -232,6 +246,16 @@ export default function Billing({
                       >
                         <Download className="w-3.5 h-3.5" />
                         <span>PDF</span>
+                      </button>
+
+                      {/* Download Excel */}
+                      <button
+                        onClick={() => excelExporter.exportSingleInvoiceToExcel(inv, firm)}
+                        title="Download Invoice as Excel (.xlsx)"
+                        className="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 rounded-lg transition border border-emerald-300"
+                      >
+                        <FileSpreadsheet className="w-3.5 h-3.5" />
+                        <span>Excel</span>
                       </button>
 
                       {/* Print */}

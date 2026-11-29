@@ -21,12 +21,14 @@ import {
   Settings,
   Send,
   UploadCloud,
-  FileCheck
+  FileCheck,
+  FileSpreadsheet
 } from 'lucide-react';
 import { driveService, MULTI_DRIVES } from '../services/driveService';
 import { moduleWhatsApp } from '../utils/moduleWhatsAppSharer';
 import WhatsAppModal from '../components/WhatsAppModal';
 import { clientMicroPdf } from '../utils/microPdfGenerator';
+import { excelExporter } from '../utils/excelExport';
 
 export default function CloudDrive({ firm, driveFiles = [], onUpdateFile, onDeleteFile, onReloadData }) {
   // Navigation: 'all' | 'drive_a' | 'drive_b' | 'drive_c' | 'recycle_bin'
@@ -248,6 +250,16 @@ export default function CloudDrive({ firm, driveFiles = [], onUpdateFile, onDele
 
         {/* Quick Action Buttons */}
         <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => excelExporter.exportCloudDriveManifestToExcel({ files: activeFiles, drives: drivesConfig, firm })}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
+            title="Download Drive Storage Manifest as Excel Spreadsheet (.xlsx)"
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-200" />
+            <span>Export Drive Manifest (Excel)</span>
+          </button>
+
           <button
             type="button"
             onClick={() => setIsDriveConfigOpen(true)}

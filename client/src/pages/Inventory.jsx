@@ -27,6 +27,7 @@ import DriveSelector from '../components/DriveSelector';
 import ProductPreviewModal from '../components/ProductPreviewModal';
 import SizePcsCftTallyTable from '../components/SizePcsCftTallyTable';
 import { computeGrandTotals } from '../data/tallyDemoData';
+import { excelExporter } from '../utils/excelExport';
 
 export default function Inventory({ 
   firm,
@@ -290,6 +291,16 @@ export default function Inventory({
           >
             <FileSpreadsheet className="w-4 h-4 text-amber-300" />
             <span>Stock Sheet (PDF & Print)</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => excelExporter.exportInventoryToExcel(filteredInventory, firm)}
+            className="flex items-center space-x-1.5 px-3.5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg text-xs font-bold transition shadow-sm cursor-pointer"
+            title="Download Master Inventory as Excel Spreadsheet (.xlsx)"
+          >
+            <FileSpreadsheet className="w-4 h-4 text-emerald-200" />
+            <span>Export Inventory (Excel)</span>
           </button>
 
           <button

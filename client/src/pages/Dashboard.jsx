@@ -26,6 +26,7 @@ export default function Dashboard({
   transactions = [],
   vehicles = [],
   onOpenStockMovement,
+  onOpenOrderConfirmation,
   setActiveTab
 }) {
   const [showDashboardWhatsApp, setShowDashboardWhatsApp] = useState(false);
@@ -75,6 +76,23 @@ export default function Dashboard({
 
         {/* Quick Operations Actions */}
         <div className="flex flex-wrap items-center gap-2.5">
+          {/* USER REQUEST: Order Confirmation System */}
+          <button
+            type="button"
+            onClick={() => onOpenOrderConfirmation && onOpenOrderConfirmation({
+              firmName: firm?.name || 'Shashwat Woods',
+              customerName: 'Shashwat Woods',
+              state: 'Gujarat',
+              deliveryDays: '7 days',
+              paymentTerms: '45 days from the date of dispatch'
+            })}
+            className="flex items-center space-x-1.5 px-3.5 py-2 bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white rounded-xl text-xs font-black transition shadow-sm cursor-pointer"
+            title="Create Official Order Confirmation (OC) Document"
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5 text-amber-200" />
+            <span>+ Order Confirmation (OC)</span>
+          </button>
+
           <button
             type="button"
             onClick={() => excelExporter.exportDashboardToExcel({ firm, inventory, vehicles })}

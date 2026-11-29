@@ -30,6 +30,7 @@ import StockMovementModal from './components/StockMovementModal';
 import PrintBillModal from './components/PrintBillModal';
 import WhatsAppModal from './components/WhatsAppModal';
 import PublicBillView from './components/PublicBillView';
+import OrderConfirmationModal from './components/OrderConfirmationModal';
 import { clientMicroPdf } from './utils/microPdfGenerator';
 import { formatWhatsAppMessage } from './utils/whatsappUtils';
 
@@ -124,6 +125,15 @@ export default function App() {
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
   const [selectedInvoiceForPrint, setSelectedInvoiceForPrint] = useState(null);
   const [whatsAppModalInvoice, setWhatsAppModalInvoice] = useState(null);
+
+  // Order Confirmation (OC) Universal System
+  const [isOrderConfirmationOpen, setIsOrderConfirmationOpen] = useState(false);
+  const [orderConfirmationData, setOrderConfirmationData] = useState(null);
+
+  const handleOpenOrderConfirmation = (data = {}) => {
+    setOrderConfirmationData(data);
+    setIsOrderConfirmationOpen(true);
+  };
 
   // Check for public bill viewing link via query params (?bill=... or ?d=...)
   const [publicBill, setPublicBill] = useState(() => {
@@ -520,6 +530,7 @@ export default function App() {
         onFactoryReset={handleFactoryReset}
         onReloadDemoData={handleReloadDemoData}
         onOpenWhatsAppReport={() => setGlobalWhatsAppReport(true)}
+        onOpenOrderConfirmation={handleOpenOrderConfirmation}
         inventory={inventory}
         vehicles={vehicles}
         driveFiles={driveFiles}
@@ -549,6 +560,7 @@ export default function App() {
                   transactions={transactions}
                   vehicles={vehicles}
                   onOpenStockMovement={openStockModal}
+                  onOpenOrderConfirmation={handleOpenOrderConfirmation}
                   setActiveTab={setActiveTab}
                 />
               )}
@@ -558,6 +570,7 @@ export default function App() {
                 <PendingOrders
                   firm={selectedFirm}
                   onRefreshHistory={loadAllData}
+                  onOpenOrderConfirmation={handleOpenOrderConfirmation}
                 />
               )}
 
@@ -569,6 +582,7 @@ export default function App() {
                   onAddItem={handleAddItem}
                   onUpdateItem={handleUpdateItem}
                   onDeleteItem={handleDeleteItem}
+                  onOpenOrderConfirmation={handleOpenOrderConfirmation}
                 />
               )}
 
@@ -581,6 +595,7 @@ export default function App() {
                   onUpdateVehicle={handleUpdateVehicle}
                   onDeleteVehicle={handleDeleteVehicle}
                   onUpdateStatus={handleUpdateVehicleStatus}
+                  onOpenOrderConfirmation={handleOpenOrderConfirmation}
                 />
               )}
 
@@ -594,6 +609,7 @@ export default function App() {
                   onAddItem={handleAddItem}
                   onUpdateItem={handleUpdateItem}
                   onDeleteItem={handleDeleteItem}
+                  onOpenOrderConfirmation={handleOpenOrderConfirmation}
                 />
               )}
 
@@ -621,6 +637,7 @@ export default function App() {
                   vehicles={vehicles}
                   inventory={inventory}
                   onDeleteTransaction={handleDeleteTransaction}
+                  onOpenOrderConfirmation={handleOpenOrderConfirmation}
                 />
               )}
             </>
@@ -660,6 +677,20 @@ export default function App() {
           setIsPrintModalOpen(false);
           setInvoiceToEdit(inv);
           setIsInvoiceModalOpen(true);
+        }}
+      />
+
+      {/* Universal Order Confirmation (OC) System Modal */}
+      <OrderConfirmationModal
+        isOpen={isOrderConfirmationOpen}
+        onClose={() => {
+          setIsOrderConfirmationOpen(false);
+          setOrderConfirmationData(null);
+        }}
+        initialData={orderConfirmationData || {}}
+        firm={selectedFirm}
+        onSaveToDrive={(file) => {
+          loadAllData();
         }}
       />
 

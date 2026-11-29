@@ -31,7 +31,8 @@ export default function Billing({
   onPrint, 
   onRecordPayment,
   onUpdateInvoice,
-  onDeleteInvoice 
+  onDeleteInvoice,
+  onOpenOrderConfirmation
 }) {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
@@ -90,7 +91,24 @@ export default function Billing({
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {/* USER REQUEST: Order Confirmation System */}
+          <button
+            type="button"
+            onClick={() => onOpenOrderConfirmation && onOpenOrderConfirmation({
+              firmName: firm?.name || 'Shashwat Woods',
+              customerName: 'Shashwat Woods',
+              state: 'Gujarat',
+              deliveryDays: '7 days',
+              paymentTerms: '45 days from the date of dispatch'
+            })}
+            className="flex items-center space-x-1.5 px-3.5 py-2.5 bg-[#BD5338] hover:bg-[#A74229] text-white rounded-xl text-xs font-black transition shadow-sm cursor-pointer"
+            title="Create Official Order Confirmation (OC) Document"
+          >
+            <FileSpreadsheet className="w-4 h-4 text-[#F7D6CB]" />
+            <span>+ Order Confirmation (OC)</span>
+          </button>
+
           <button
             type="button"
             onClick={() => excelExporter.exportInvoicesToExcel(filteredInvoices, firm)}
@@ -256,6 +274,32 @@ export default function Billing({
                       >
                         <FileSpreadsheet className="w-3.5 h-3.5" />
                         <span>Excel</span>
+                      </button>
+
+                      {/* Generate Order Confirmation (OC) */}
+                      <button
+                        onClick={() => onOpenOrderConfirmation && onOpenOrderConfirmation({
+                          firmName: inv.firm_name || firm?.name || 'Shashwat Woods',
+                          ocNumber: `OC/26-27/${(inv.invoice_number || '0129').replace(/[^0-9]/g, '').slice(-4) || '0129'}`,
+                          customerName: inv.customer_name || 'Shashwat Woods',
+                          phone: inv.customer_phone || '+91 9825363210',
+                          deliveryDays: '7 days',
+                          paymentTerms: '45 days from the date of dispatch',
+                          items: inv.items || [{
+                            species: 'Commercial Wood & Timber Supply',
+                            width: '4.0"',
+                            thickness: '1.0"',
+                            length: "16.0'",
+                            pcs: Number(inv.total_pieces || 100),
+                            cft: Number(inv.total_sqft || 50),
+                            rate: Math.round(Number(inv.total_amount || 50000) / (Number(inv.total_sqft || 50) || 1))
+                          }]
+                        })}
+                        title="Generate Official Order Confirmation (OC) from this bill"
+                        className="inline-flex items-center gap-1 px-2 py-1 text-xs font-black text-amber-800 bg-amber-50 hover:bg-amber-100 rounded-lg transition border border-amber-300"
+                      >
+                        <FileSpreadsheet className="w-3.5 h-3.5 text-amber-600" />
+                        <span>OC Doc</span>
                       </button>
 
                       {/* Print */}

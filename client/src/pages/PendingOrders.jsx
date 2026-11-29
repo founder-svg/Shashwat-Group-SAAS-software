@@ -44,7 +44,7 @@ import { clientMicroPdf } from '../utils/microPdfGenerator';
 import { computeGrandTotals } from '../data/tallyDemoData';
 import { excelExporter } from '../utils/excelExport';
 
-export default function PendingOrders({ firm, onRefreshHistory }) {
+export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfirmation }) {
   const isAshapura = firm?.id === 'shashwat_ashapura_woods' || firm?.name?.toLowerCase().includes('ashapura');
   const firmName = firm?.name || (isAshapura ? 'SHASHWAT ASHAPURA WOODS' : 'SHASHWAT WOODS');
 
@@ -534,6 +534,22 @@ export default function PendingOrders({ firm, onRefreshHistory }) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => onOpenOrderConfirmation && onOpenOrderConfirmation({
+              firmName,
+              customerName: 'Shashwat Woods',
+              state: 'Gujarat',
+              deliveryDays: '7 days',
+              paymentTerms: '45 days from the date of dispatch'
+            })}
+            className="flex items-center space-x-1.5 px-3 py-2 bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white rounded-xl text-xs font-black transition shadow-xs cursor-pointer"
+            title="Create Official Order Confirmation (OC) PDF & Excel"
+          >
+            <FileSpreadsheet className="w-4 h-4 text-amber-200" />
+            <span>+ Order Confirmation (OC)</span>
+          </button>
+
           <button
             type="button"
             onClick={handleOpenAddStockIn}
@@ -1069,6 +1085,33 @@ export default function PendingOrders({ firm, onRefreshHistory }) {
                                 title="Download Excel (.xlsx)"
                               >
                                 <FileSpreadsheet className="w-4 h-4" />
+                              </button>
+
+                              {/* Generate Order Confirmation (OC) */}
+                              <button
+                                type="button"
+                                onClick={() => onOpenOrderConfirmation && onOpenOrderConfirmation({
+                                  firmName,
+                                  ocNumber: `OC/26-27/${c.challan_number || '0129'}`,
+                                  customerName: c.party_name || 'Shashwat Woods',
+                                  phone: c.contact_phone || '+91 9825363210',
+                                  deliveryDays: '7 days',
+                                  paymentTerms: '45 days from the date of dispatch',
+                                  driveId: c.drive_id || 'drive_a',
+                                  items: [{
+                                    species: c.species || c.item_name || 'Nz/pine',
+                                    width: c.width ? `${c.width}"` : '4.0"',
+                                    thickness: c.thickness ? `${c.thickness}"` : '1.0"',
+                                    length: c.length ? `${c.length}'` : "16.0'",
+                                    pcs: Number(c.pieces || 100),
+                                    cft: Number(c.cft || 0),
+                                    rate: 700
+                                  }]
+                                })}
+                                className="px-2 py-0.5 rounded-md bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-800 text-[10px] font-black transition cursor-pointer"
+                                title="Generate Order Confirmation (OC) PDF & Excel"
+                              >
+                                OC
                               </button>
 
                               {/* Delete */}
@@ -1648,6 +1691,33 @@ export default function PendingOrders({ firm, onRefreshHistory }) {
                               title="Download Excel (.xlsx)"
                             >
                               <FileSpreadsheet className="w-4 h-4" />
+                            </button>
+
+                            {/* Generate Order Confirmation (OC) */}
+                            <button
+                              type="button"
+                              onClick={() => onOpenOrderConfirmation && onOpenOrderConfirmation({
+                                firmName,
+                                ocNumber: `OC/26-27/${o.order_number || '0129'}`,
+                                customerName: o.vendor_name || 'Shashwat Woods',
+                                phone: o.vendor_phone || '+91 9825363210',
+                                deliveryDays: o.expected_delivery ? `${o.expected_delivery}` : '7 days',
+                                paymentTerms: o.payment_terms || '45 days from the date of dispatch',
+                                driveId: o.drive_id || 'drive_a',
+                                items: [{
+                                  species: o.wood_species || o.item_name || 'Nz/pine',
+                                  width: o.dimensions?.split('x')[0] || '4.0"',
+                                  thickness: '1.0"',
+                                  length: o.dimensions?.split('x')[1] || "16.0'",
+                                  pcs: Number(o.quantity_pieces || 100),
+                                  cft: Number(o.cft_volume || 0),
+                                  rate: Number(o.unit_price || 700)
+                                }]
+                              })}
+                              className="px-2 py-0.5 rounded-md bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-800 text-[10px] font-black transition cursor-pointer"
+                              title="Generate Order Confirmation (OC) PDF & Excel"
+                            >
+                              OC
                             </button>
 
                             {/* Delete */}

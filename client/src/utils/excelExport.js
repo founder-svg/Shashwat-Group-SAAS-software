@@ -762,6 +762,91 @@ export const excelExporter = {
     XLSX.utils.book_append_sheet(wb, wsSummary, 'Executive Summary');
 
     saveWorkbook(wb, `Executive_Operations_Report_${Date.now()}.xlsx`);
+  },
+
+  // =========================================================================
+  // 10. ORDER CONFIRMATION (OC) - OFFICIAL COMMERCIAL SPREADSHEET
+  // =========================================================================
+  exportOrderConfirmationToExcel(ocData = {}, firm = {}) {
+    const wb = XLSX.utils.book_new();
+
+    const ocNo = ocData.ocNumber || 'OC-Draft';
+    const ocDate = ocData.ocDate || new Date().toISOString().split('T')[0];
+    const customer = ocData.customerName || 'Shashwat Woods';
+    const state = ocData.state || 'Gujarat';
+    const delivery = ocData.deliveryDays || '7 days';
+    const againstQuote = ocData.againstQuote || `Q/${ocNo.replace('OC/', '')} dated ${ocDate}`;
+
+    const aoaData = [
+      ['OC NO', 'OC DATE', 'DELIVERY (WORKING DAYS)'],
+      [ocNo, ocDate, delivery],
+      ['CUSTOMER', 'STATE', 'AGAINST QUOTE'],
+      [customer, state, againstQuote],
+      [], // blank line
+      ['#', 'Species', 'W"', 'T"', "L'", 'Pcs', 'CFT', 'Rate (₹)', 'Amount (₹)']
+    ];
+
+    (ocData.items || []).forEach((item, idx) => {
+      aoaData.push([
+        idx + 1,
+        item.species || 'Nz/pine',
+        item.width || '4.0"',
+        item.thickness || '1.0"',
+        item.length || "16.0'",
+        Number(item.pcs || item.pieces || 0),
+        Number(item.cft || 0),
+        Number(item.rate || 0),
+        Number(item.amount || 0)
+      ]);
+    });
+
+    // Table Totals Row
+    aoaData.push([
+      'TOTAL',
+      '',
+      '',
+      '',
+      '',
+      Number(ocData.totalPcs || 0),
+      Number(ocData.totalCft || 0),
+      '',
+      Number(ocData.materialAmount || 0)
+    ]);
+
+    aoaData.push([]); // blank line
+
+    // Summary Box
+    aoaData.push(['', '', '', '', '', 'Material Amount:', Number(ocData.materialAmount || 0)]);
+    aoaData.push(['', '', '', '', '', `Loading (${ocData.loadingRate || 5}/cft):`, Number(ocData.loadingAmount || 0)]);
+    aoaData.push(['', '', '', '', '', 'CGST (9%):', Number(ocData.cgst || 0)]);
+    aoaData.push(['', '', '', '', '', 'SGST (9%):', Number(ocData.sgst || 0)]);
+    aoaData.push(['', '', '', '', '', `TCS (${ocData.tcsRate || 2}%):`, Number(ocData.tcs || 0)]);
+    aoaData.push(['', '', '', '', '', 'GRAND TOTAL (₹):', Number(ocData.grandTotal || 0)]);
+
+    aoaData.push([]); // blank line
+
+    // Payment Terms Box
+    aoaData.push(['PAYMENT TERMS:']);
+    aoaData.push([ocData.paymentTerms || '45 days from the date of dispatch']);
+
+    aoaData.push([]); // blank line
+
+    // Terms & Conditions
+    aoaData.push(['TERMS & CONDITIONS:']);
+    aoaData.push(['1. 18% GST will be charged as per GST norms.']);
+    aoaData.push(['2. 2% TCS will be added as per IT Rules for Timber.']);
+    aoaData.push(['3. The rates quoted are Ex-Factory if not mentioned otherwise.']);
+    aoaData.push(['4. Tolerance in quantity/Size +-5%.']);
+
+    aoaData.push([]); // blank line
+    aoaData.push([`Our Bank Details: ${ocData.bankDetails || 'HDFC BANK LTD. A/c - 50200043298367 IFSC - HDFC0000216'}`]);
+    aoaData.push(['Authorised Signatory - Shashwat Group']);
+
+    const ws = createBrandedAoaSheet(aoaData, firm, 'ORDER CONFIRMATION');
+    XLSX.utils.book_append_sheet(wb, ws, 'Order Confirmation');
+
+    const cleanFile = `Order_Confirmation_${ocNo.replace(/\//g, '_')}_${Date.now()}.xlsx`;
+    saveWorkbook(wb, cleanFile);
   }
 };
 

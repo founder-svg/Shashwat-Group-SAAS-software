@@ -36,7 +36,8 @@ export default function Inventory({
   onOpenMovement, 
   onAddItem, 
   onUpdateItem, 
-  onDeleteItem 
+  onDeleteItem,
+  onOpenOrderConfirmation
 }) {
   const isAshapura = firm?.id === 'shashwat_ashapura_woods' || firm?.name?.toLowerCase().includes('ashapura');
   const [searchTerm, setSearchTerm] = useState('');
@@ -317,6 +318,32 @@ export default function Inventory({
           >
             <ArrowUpRight className="w-4 h-4" />
             <span>Stock Out (Output)</span>
+          </button>
+
+          {/* USER REQUEST: Order Confirmation System */}
+          <button
+            type="button"
+            onClick={() => onOpenOrderConfirmation && onOpenOrderConfirmation({
+              firmName: firm?.name || 'Shashwat Woods',
+              customerName: 'Shashwat Woods',
+              state: 'Gujarat',
+              deliveryDays: '7 days',
+              paymentTerms: '45 days from the date of dispatch',
+              items: filteredInventory.slice(0, 3).map(p => ({
+                species: p.name || 'Nz/pine',
+                width: p.width ? `${p.width}"` : '4.0"',
+                thickness: p.thickness ? `${p.thickness}"` : '1.0"',
+                length: p.length ? `${p.length}'` : "16.0'",
+                pcs: Number(p.peace || p.pcs || p.current_stock || 100),
+                cft: Number(p.cft || 50),
+                rate: Number(p.selling_price || 700)
+              }))
+            })}
+            className="flex items-center space-x-1.5 px-3.5 py-2 bg-[#BD5338] hover:bg-[#A74229] text-white rounded-lg text-xs font-black transition shadow-sm cursor-pointer"
+            title="Create Official Order Confirmation (OC) from Inventory"
+          >
+            <FileSpreadsheet className="w-4 h-4 text-[#F7D6CB]" />
+            <span>+ Order Confirmation (OC)</span>
           </button>
 
           <button

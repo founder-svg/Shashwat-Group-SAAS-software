@@ -36,6 +36,7 @@ export default function Navbar({
   onFactoryReset,
   onReloadDemoData,
   onOpenWhatsAppReport,
+  onOpenOrderConfirmation,
   inventory = [],
   vehicles = [],
   driveFiles = [],
@@ -260,8 +261,28 @@ export default function Navbar({
           </div>
         </div>
 
-        {/* Top Right: WhatsApp Summary & User Profile */}
+        {/* Top Right: WhatsApp Summary, Order Confirmation & User Profile */}
         <div className="flex items-center space-x-2 sm:space-x-3 self-end md:self-auto">
+          {/* Quick Order Confirmation (OC) Action Button */}
+          {onOpenOrderConfirmation && (
+            <button
+              type="button"
+              onClick={() => onOpenOrderConfirmation({
+                firmName: firm?.name || 'Shashwat Woods',
+                customerName: 'Shashwat Woods',
+                state: 'Gujarat',
+                deliveryDays: '7 days',
+                paymentTerms: '45 days from the date of dispatch'
+              })}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#BD5338] hover:bg-[#A74229] text-white text-xs font-black transition shadow-xs cursor-pointer"
+              title="Create New Order Confirmation (OC) Document"
+            >
+              <FileText className="w-3.5 h-3.5 text-[#F7D6CB]" />
+              <span className="hidden sm:inline">Order Confirmation</span>
+              <span className="sm:hidden font-mono">OC</span>
+            </button>
+          )}
+
           {/* WhatsApp Executive Summary Report */}
           {onOpenWhatsAppReport && (
             <button

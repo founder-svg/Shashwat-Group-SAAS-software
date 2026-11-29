@@ -20,7 +20,8 @@ import {
   Send,
   PackageCheck,
   ChevronRight,
-  Filter
+  Filter,
+  FileCheck
 } from 'lucide-react';
 import { clientMicroPdf } from '../utils/microPdfGenerator';
 import WhatsAppModal from '../components/WhatsAppModal';
@@ -37,7 +38,8 @@ export default function StockTransactions({
   inventory = [], 
   onDeleteTransaction, 
   onPrintInvoice, 
-  onDeleteInvoice 
+  onDeleteInvoice,
+  onOpenOrderConfirmation
 }) {
   const [viewMode, setViewMode] = useState('table'); // 'table' | 'folders'
   const [activeTab, setActiveTab] = useState('ALL'); // 'ALL' | 'BILLS' | 'STOCK_IN' | 'STOCK_OUT' | 'VEHICLES'
@@ -486,6 +488,17 @@ export default function StockTransactions({
             <Printer className="w-4 h-4 text-amber-600" />
             <span>Print Sheet</span>
           </button>
+
+          {onOpenOrderConfirmation && (
+            <button
+              onClick={() => onOpenOrderConfirmation()}
+              type="button"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gradient-to-r from-brand-500 to-amber-600 hover:from-brand-600 hover:to-amber-700 text-white font-bold text-xs rounded-xl shadow-xs transition cursor-pointer"
+            >
+              <FileCheck className="w-4 h-4 text-amber-200" />
+              <span>Order Confirmation (OC)</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -1140,6 +1153,22 @@ export default function StockTransactions({
                           >
                             <Eye className="w-3.5 h-3.5 text-amber-400" />
                             <span>Preview Bill</span>
+                          </button>
+                        )}
+                        {onOpenOrderConfirmation && (
+                          <button
+                            type="button"
+                            onClick={() => onOpenOrderConfirmation({
+                              customerName: item.raw?.customer_name,
+                              customerAddress: item.raw?.customer_address,
+                              state: item.raw?.place_of_supply,
+                              items: item.raw?.items || [{ species: item.raw?.description || 'Teak Wood', pcs: 1, cft: item.raw?.total_cft || 10, rate: item.raw?.rate || 1000 }]
+                            })}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-amber-50 text-brand-700 hover:bg-amber-100 border border-brand-200 transition cursor-pointer"
+                            title="Generate Order Confirmation from this invoice"
+                          >
+                            <FileCheck className="w-3.5 h-3.5 text-brand-600" />
+                            <span>OC Doc</span>
                           </button>
                         )}
                         <button

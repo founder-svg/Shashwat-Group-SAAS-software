@@ -1,0 +1,660 @@
+import React, { useState, useEffect, useRef } from 'react';
+import {
+  X, Printer, Download, FileSpreadsheet, Share2, Send,
+  Plus, Trash2, Edit3, Check, HardDrive, ShieldCheck,
+  Building2, Phone, Calendar, Clock, DollarSign
+} from 'lucide-react';
+import { orderConfirmationEngine } from '../utils/orderConfirmationEngine';
+import { excelExporter } from '../utils/excelExport';
+import { SHASHWAT_GROUP_LOGO, SHASHWAT_WOODS_LOGO, SHASHWAT_ASHAPURA_WOODS_LOGO } from '../constants/firmLogos';
+import DriveSelector from './DriveSelector';
+
+export default function OrderConfirmationModal({
+  isOpen,
+  onClose,
+  initialData = {},
+  firm = {},
+  onSaveToDrive = null
+}) {
+  const isAshapura = firm?.id === 'shashwat_ashapura_woods' || (firm?.name || '').toLowerCase().includes('ashapura');
+  const firmName = firm?.name || (isAshapura ? 'Shashwat Ashapura Woods' : 'Shashwat Woods');
+  const firmTagline = isAshapura ? 'Plywood \\ Architectural Panels \\ Veneers' : 'Softwood \\ Hardwood \\ Timber Logs';
+  const firmLogo = firm?.logo || (isAshapura ? SHASHWAT_ASHAPURA_WOODS_LOGO : SHASHWAT_WOODS_LOGO);
+
+  // Editable Form & Data States
+  const [ocNumber, setOcNumber] = useState('');
+  const [ocDate, setOcDate] = useState('');
+  const [deliveryDays, setDeliveryDays] = useState('7 days');
+  const [customerName, setCustomerName] = useState('Shashwat Woods');
+  const [stateName, setStateName] = useState('Gujarat');
+  const [againstQuote, setAgainstQuote] = useState('');
+  const [customerPhone, setCustomerPhone] = useState('+91 9825363210');
+  const [loadingRate, setLoadingRate] = useState(5);
+  const [taxRate, setTaxRate] = useState(18);
+  const [tcsRate, setTcsRate] = useState(2);
+  const [paymentTerms, setPaymentTerms] = useState('45 days from the date of dispatch');
+  const [bankDetails, setBankDetails] = useState('HDFC BANK LTD. A/c - 50200043298367 IFSC - HDFC0000216');
+  const [selectedDrive, setSelectedDrive] = useState('drive_a');
+  const [isEditing, setIsEditing] = useState(false);
+  const [saveSuccessMsg, setSaveSuccessMsg] = useState('');
+
+  // Items list
+  const [items, setItems] = useState([
+    {
+      species: 'Nz/pine',
+      width: '3.75"',
+      thickness: '0.875"',
+      length: "16.0'",
+      pcs: 3018,
+      cft: 1100.31,
+      rate: 711,
+      amount: 782322
+    },
+    {
+      species: 'Nz/pine',
+      width: '4.0"',
+      thickness: '2.75"',
+      length: "16.0'",
+      pcs: 1637,
+      cft: 2000.78,
+      rate: 691,
+      amount: 1382537
+    }
+  ]);
+
+  // Synchronize on modal open with incoming initialData
+  useEffect(() => {
+    if (isOpen) {
+      const generatedNo = initialData.ocNumber || orderConfirmationEngine.generateOcNumber();
+      const todayStr = initialData.ocDate || new Date().toISOString().split('T')[0];
+      setOcNumber(generatedNo);
+      setOcDate(todayStr);
+      setDeliveryDays(initialData.deliveryDays || '7 days');
+      setCustomerName(initialData.customerName || initialData.customer || initialData.vendorName || initialData.client || 'Shashwat Woods');
+      setStateName(initialData.state || 'Gujarat');
+      setAgainstQuote(initialData.againstQuote || orderConfirmationEngine.generateQuoteReference(generatedNo, todayStr));
+      setCustomerPhone(initialData.phone || initialData.customerPhone || initialData.vendorPhone || '+91 9825363210');
+      setPaymentTerms(initialData.paymentTerms || '45 days from the date of dispatch');
+      setBankDetails(initialData.bankDetails || 'HDFC BANK LTD. A/c - 50200043298367 IFSC - HDFC0000216');
+      setSelectedDrive(initialData.driveId || initialData.storage_drive || 'drive_a');
+      setSaveSuccessMsg('');
+
+      // If initialData contains item rows (from bill, pending order or inventory)
+      if (initialData.items && Array.isArray(initialData.items) && initialData.items.length > 0) {
+        setItems(initialData.items.map(it => ({
+          species: it.species || it.itemName || it.item_name || it.name || 'Nz/pine',
+          width: it.width ? String(it.width) : '4.0"',
+          thickness: it.thickness ? String(it.thickness) : '1.0"',
+          length: it.length ? String(it.length) : "16.0'",
+          pcs: Number(it.pcs || it.pieces || it.quantity || 100),
+          cft: Number(it.cft || 0),
+          rate: Number(it.rate || it.selling_price || it.unitPrice || 700),
+          amount: Number(it.amount || 0)
+        })));
+      }
+    }
+  }, [isOpen, initialData]);
+
+  if (!isOpen) return null;
+
+  // Compute calculated financial totals
+  const totals = orderConfirmationEngine.calculateTotals(items, loadingRate, taxRate, tcsRate);
+
+  const fullOcData = {
+    ocNumber,
+    ocDate,
+    deliveryDays,
+    customerName,
+    state: stateName,
+    againstQuote,
+    customerPhone,
+    firmName,
+    firmTagline,
+    loadingRate,
+    taxRate,
+    tcsRate,
+    paymentTerms,
+    bankDetails,
+    driveId: selectedDrive,
+    ...totals
+  };
+
+  // Row item modification handlers
+  const handleItemChange = (index, field, value) => {
+    const updated = [...items];
+    updated[index] = { ...updated[index], [field]: value };
+    setItems(updated);
+  };
+
+  const handleAddItem = () => {
+    setItems([
+      ...items,
+      {
+        species: 'Nz/pine',
+        width: '4.0"',
+        thickness: '1.0"',
+        length: "16.0'",
+        pcs: 500,
+        cft: 222.22,
+        rate: 700,
+        amount: 155554
+      }
+    ]);
+  };
+
+  const handleRemoveItem = (index) => {
+    if (items.length <= 1) return;
+    setItems(items.filter((_, i) => i !== index));
+  };
+
+  // Print Action
+  const handlePrint = () => {
+    window.print();
+  };
+
+  // Excel Export Action
+  const handleExportExcel = () => {
+    excelExporter.exportOrderConfirmationToExcel(fullOcData, firm);
+  };
+
+  // WhatsApp Share Action
+  const handleShareWhatsApp = () => {
+    const text = orderConfirmationEngine.formatWhatsAppText(fullOcData);
+    const cleanPhone = (customerPhone || '').replace(/[^\d+]/g, '');
+    const url = cleanPhone
+      ? `https://api.whatsapp.com/send?phone=${cleanPhone.replace('+', '')}&text=${text}`
+      : `https://api.whatsapp.com/send?text=${text}`;
+    window.open(url, '_blank');
+  };
+
+  // Save to Cloud Drive Action
+  const handleSaveDrive = async () => {
+    const res = await orderConfirmationEngine.saveToCloudDrive(fullOcData, selectedDrive);
+    if (res) {
+      setSaveSuccessMsg(`Saved successfully to ${res.drive_id?.toUpperCase() || 'Drive A'}!`);
+      if (onSaveToDrive) onSaveToDrive(res);
+      setTimeout(() => setSaveSuccessMsg(''), 4000);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-900/80 backdrop-blur-xs overflow-y-auto">
+      <div className="relative w-full max-w-4xl bg-white rounded-3xl shadow-2xl border-2 border-[#E5D2CB] flex flex-col max-h-[96vh] overflow-hidden my-auto animate-in fade-in duration-200">
+
+        {/* ================================================================= */}
+        {/* TOP TOOLBAR (EXCLUDED FROM PRINT)                                 */}
+        {/* ================================================================= */}
+        <div className="p-4 border-b border-[#E5D2CB] bg-[#FAF6F3] flex flex-wrap items-center justify-between gap-3 print:hidden">
+          <div className="flex items-center space-x-2">
+            <span className="px-2.5 py-1 rounded-lg bg-[#BD5338] text-white text-[11px] font-black uppercase tracking-wider">
+              ORDER CONFIRMATION (OC)
+            </span>
+            <span className="text-xs font-mono font-bold text-slate-700">
+              {ocNumber}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Toggle Edit Details */}
+            <button
+              type="button"
+              onClick={() => setIsEditing(!isEditing)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1 cursor-pointer ${
+                isEditing
+                  ? 'bg-amber-600 text-white shadow-xs'
+                  : 'bg-white border border-[#E5D2CB] text-slate-700 hover:bg-[#FDF7F5]'
+              }`}
+              title="Edit OC Details & Items"
+            >
+              {isEditing ? <Check className="w-3.5 h-3.5" /> : <Edit3 className="w-3.5 h-3.5 text-[#BD5338]" />}
+              <span>{isEditing ? 'Done Editing' : 'Edit Details'}</span>
+            </button>
+
+            {/* Print / Save as PDF */}
+            <button
+              type="button"
+              onClick={handlePrint}
+              className="px-3.5 py-1.5 rounded-xl bg-[#BD5338] hover:bg-[#A74229] text-white text-xs font-bold transition shadow-sm flex items-center gap-1.5 cursor-pointer"
+              title="Print Order Confirmation or Save as High-Res PDF"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              <span>Print / PDF</span>
+            </button>
+
+            {/* Download Excel Sheet */}
+            <button
+              type="button"
+              onClick={handleExportExcel}
+              className="px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition shadow-xs flex items-center gap-1.5 cursor-pointer"
+              title="Download as Excel Spreadsheet (.xlsx)"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-200" />
+              <span>Excel (.xlsx)</span>
+            </button>
+
+            {/* Share via WhatsApp */}
+            <button
+              type="button"
+              onClick={handleShareWhatsApp}
+              className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-xs flex items-center gap-1.5 cursor-pointer"
+              title="Send to WhatsApp"
+            >
+              <Send className="w-3.5 h-3.5" />
+              <span>WhatsApp</span>
+            </button>
+
+            {/* Save to Drive */}
+            <button
+              type="button"
+              onClick={handleSaveDrive}
+              className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold transition shadow-xs flex items-center gap-1.5 cursor-pointer"
+              title="Save to Active Cloud Drive"
+            >
+              <HardDrive className="w-3.5 h-3.5 text-blue-400" />
+              <span>Save Drive</span>
+            </button>
+
+            {/* Close */}
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200 transition cursor-pointer"
+              title="Close (Esc)"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Success banner if saved */}
+        {saveSuccessMsg && (
+          <div className="px-4 py-2 bg-emerald-50 border-b border-emerald-200 text-emerald-800 text-xs font-bold flex items-center gap-2 print:hidden">
+            <ShieldCheck className="w-4 h-4 text-emerald-600" />
+            <span>{saveSuccessMsg}</span>
+          </div>
+        )}
+
+        {/* Drive Selector Pill Bar (Excluded from print) */}
+        <div className="px-6 py-2 bg-[#FDF7F5] border-b border-[#E5D2CB] flex flex-wrap items-center justify-between gap-3 print:hidden">
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] font-bold text-slate-600">
+              Save Target Drive:
+            </span>
+            <DriveSelector
+              selectedDrive={selectedDrive}
+              onChange={setSelectedDrive}
+              variant="compact"
+            />
+          </div>
+          <span className="text-[10px] font-mono text-slate-500">
+            Chain Failover Ready &bull; Sequential Archive (A &rarr; B &rarr; C &rarr; D)
+          </span>
+        </div>
+
+        {/* ================================================================= */}
+        {/* MAIN PRINTABLE ORDER CONFIRMATION DOCUMENT                        */}
+        {/* Matches Sample 1:1 with Red Invocation & Shashwat Brand Identity  */}
+        {/* ================================================================= */}
+        <div className="p-6 sm:p-10 overflow-y-auto flex-1 font-sans text-slate-900 bg-white print:p-0 print:overflow-visible print:max-h-none">
+          
+          {/* Top Auspicious Invocation in Red */}
+          <div className="text-center mb-2">
+            <span className="text-xs sm:text-sm font-bold tracking-widest text-[#DC2626] uppercase font-serif">
+              ॥ श्री गणेशाय नमः ॥
+            </span>
+          </div>
+
+          {/* Company Brand Header */}
+          <div className="text-center mb-4">
+            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-[#0D3B2E] uppercase">
+              {firmName}
+            </h1>
+            <p className="text-xs sm:text-sm font-semibold text-slate-600 italic">
+              {firmTagline}
+            </p>
+            <p className="text-xs font-bold text-slate-700 mt-0.5">
+              Phone: +91-9137921191, +91-9998255525
+            </p>
+          </div>
+
+          {/* Prominent Terracotta / Orange Title Banner */}
+          <div className="bg-[#D9651C] text-white text-center py-2 px-4 rounded-xs mb-6 shadow-xs">
+            <h2 className="text-base sm:text-lg font-black tracking-wider uppercase">
+              ORDER CONFIRMATION
+            </h2>
+          </div>
+
+          {/* Metadata Grid Table (Clean borders matching sample) */}
+          <div className="border border-slate-300 rounded-xs mb-6 overflow-hidden text-xs">
+            {/* Row 1 */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 border-b border-slate-300 bg-slate-50/50">
+              <div className="p-2.5 sm:border-r border-slate-300">
+                <span className="block text-[10px] font-bold text-slate-500 uppercase">OC NO</span>
+                {isEditing ? (
+                  <input
+                    type="text"
+                    value={ocNumber}
+                    onChange={(e) => setOcNumber(e.target.value)}
+                    className="w-full font-bold text-slate-900 text-xs border border-slate-300 rounded px-1.5 py-0.5 bg-white"
+                  />
+                ) : (
+                  <strong className="text-sm font-black text-[#D9651C]">{ocNumber}</strong>
+                )}
+              </div>
+
+              <div className="p-2.5 sm:border-r border-slate-300">
+                <span className="block text-[10px] font-bold text-slate-500 uppercase">OC DATE</span>
+                {isEditing ? (
+                  <input
+                    type="date"
+                    value={ocDate}
+                    onChange={(e) => setOcDate(e.target.value)}
+                    className="w-full font-bold text-slate-900 text-xs border border-slate-300 rounded px-1.5 py-0.5 bg-white"
+                  />
+                ) : (
+                  <strong className="text-sm font-bold text-slate-900">{ocDate}</strong>
+                )}
+              </div>
+
+              <div className="p-2.5">
+                <span className="block text-[10px] font-bold text-slate-500 uppercase">DELIVERY (WORKING DAYS)</span>
+                {isEditing ? (
+                  <input
+                    type="text"
+                    value={deliveryDays}
+                    onChange={(e) => setDeliveryDays(e.target.value)}
+                    className="w-full font-bold text-slate-900 text-xs border border-slate-300 rounded px-1.5 py-0.5 bg-white"
+                  />
+                ) : (
+                  <strong className="text-sm font-bold text-slate-900">{deliveryDays}</strong>
+                )}
+              </div>
+            </div>
+
+            {/* Row 2 */}
+            <div className="grid grid-cols-1 sm:grid-cols-3">
+              <div className="p-2.5 sm:col-span-2 sm:border-r border-slate-300">
+                <span className="block text-[10px] font-bold text-slate-500 uppercase">CUSTOMER</span>
+                {isEditing ? (
+                  <input
+                    type="text"
+                    value={customerName}
+                    onChange={(e) => setCustomerName(e.target.value)}
+                    className="w-full font-bold text-slate-900 text-xs border border-slate-300 rounded px-1.5 py-0.5 bg-white"
+                  />
+                ) : (
+                  <span className="text-sm font-bold text-slate-900">{customerName}</span>
+                )}
+                <div className="text-[11px] text-slate-500 italic mt-0.5">
+                  {againstQuote}
+                </div>
+              </div>
+
+              <div className="p-2.5">
+                <span className="block text-[10px] font-bold text-slate-500 uppercase">STATE</span>
+                {isEditing ? (
+                  <input
+                    type="text"
+                    value={stateName}
+                    onChange={(e) => setStateName(e.target.value)}
+                    className="w-full font-bold text-slate-900 text-xs border border-slate-300 rounded px-1.5 py-0.5 bg-white"
+                  />
+                ) : (
+                  <strong className="text-sm font-bold text-slate-900">{stateName}</strong>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* =============================================================== */}
+          {/* ITEMS MEASUREMENT TABLE (W" x T" x L' x Pcs x CFT x Rate)        */}
+          {/* =============================================================== */}
+          <div className="border border-slate-300 rounded-xs mb-6 overflow-hidden">
+            <table className="w-full text-xs text-left border-collapse">
+              <thead>
+                <tr className="bg-slate-100 text-slate-700 font-bold border-b border-slate-300">
+                  <th className="py-2 px-2.5 text-center w-10">#</th>
+                  <th className="py-2 px-3">Species</th>
+                  <th className="py-2 px-2.5 text-center">W"</th>
+                  <th className="py-2 px-2.5 text-center">T"</th>
+                  <th className="py-2 px-2.5 text-center">L'</th>
+                  <th className="py-2 px-3 text-right">Pcs</th>
+                  <th className="py-2 px-3 text-right">CFT</th>
+                  <th className="py-2 px-3 text-right">Rate</th>
+                  <th className="py-2 px-3 text-right">Amount</th>
+                  {isEditing && <th className="py-2 px-2 text-center print:hidden w-8">Action</th>}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200">
+                {totals.items.map((item, idx) => (
+                  <tr key={idx} className="hover:bg-slate-50/50">
+                    <td className="py-2 px-2.5 text-center font-bold text-slate-500">{idx + 1}</td>
+                    
+                    <td className="py-2 px-3 font-semibold text-slate-900">
+                      {isEditing ? (
+                        <input
+                          type="text"
+                          value={item.species}
+                          onChange={(e) => handleItemChange(idx, 'species', e.target.value)}
+                          className="w-full border border-slate-300 rounded px-1 py-0.5 text-xs bg-white"
+                        />
+                      ) : (
+                        item.species
+                      )}
+                    </td>
+
+                    <td className="py-2 px-2.5 text-center font-mono">
+                      {isEditing ? (
+                        <input
+                          type="text"
+                          value={item.width}
+                          onChange={(e) => handleItemChange(idx, 'width', e.target.value)}
+                          className="w-16 text-center border border-slate-300 rounded px-1 py-0.5 text-xs bg-white"
+                        />
+                      ) : (
+                        item.width
+                      )}
+                    </td>
+
+                    <td className="py-2 px-2.5 text-center font-mono">
+                      {isEditing ? (
+                        <input
+                          type="text"
+                          value={item.thickness}
+                          onChange={(e) => handleItemChange(idx, 'thickness', e.target.value)}
+                          className="w-16 text-center border border-slate-300 rounded px-1 py-0.5 text-xs bg-white"
+                        />
+                      ) : (
+                        item.thickness
+                      )}
+                    </td>
+
+                    <td className="py-2 px-2.5 text-center font-mono">
+                      {isEditing ? (
+                        <input
+                          type="text"
+                          value={item.length}
+                          onChange={(e) => handleItemChange(idx, 'length', e.target.value)}
+                          className="w-16 text-center border border-slate-300 rounded px-1 py-0.5 text-xs bg-white"
+                        />
+                      ) : (
+                        item.length
+                      )}
+                    </td>
+
+                    <td className="py-2 px-3 text-right font-mono font-bold">
+                      {isEditing ? (
+                        <input
+                          type="number"
+                          value={item.pcs}
+                          onChange={(e) => handleItemChange(idx, 'pcs', e.target.value)}
+                          className="w-20 text-right border border-slate-300 rounded px-1 py-0.5 text-xs bg-white"
+                        />
+                      ) : (
+                        item.pcs.toLocaleString('en-IN')
+                      )}
+                    </td>
+
+                    <td className="py-2 px-3 text-right font-mono font-bold text-slate-800">
+                      {isEditing ? (
+                        <input
+                          type="number"
+                          step="0.01"
+                          value={item.cft}
+                          onChange={(e) => handleItemChange(idx, 'cft', e.target.value)}
+                          className="w-24 text-right border border-slate-300 rounded px-1 py-0.5 text-xs bg-white"
+                        />
+                      ) : (
+                        item.cft.toFixed(2)
+                      )}
+                    </td>
+
+                    <td className="py-2 px-3 text-right font-mono font-semibold">
+                      {isEditing ? (
+                        <input
+                          type="number"
+                          value={item.rate}
+                          onChange={(e) => handleItemChange(idx, 'rate', e.target.value)}
+                          className="w-20 text-right border border-slate-300 rounded px-1 py-0.5 text-xs bg-white"
+                        />
+                      ) : (
+                        item.rate.toLocaleString('en-IN')
+                      )}
+                    </td>
+
+                    <td className="py-2 px-3 text-right font-mono font-black text-slate-900">
+                      {item.amount.toLocaleString('en-IN')}
+                    </td>
+
+                    {isEditing && (
+                      <td className="py-2 px-2 text-center print:hidden">
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveItem(idx)}
+                          className="text-red-500 hover:text-red-700 p-1 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </td>
+                    )}
+                  </tr>
+                ))}
+
+                {/* Table Totals Row */}
+                <tr className="bg-slate-100 font-black text-slate-900 border-t-2 border-slate-300">
+                  <td colSpan={5} className="py-2.5 px-3 uppercase tracking-wider font-extrabold">
+                    TOTAL
+                  </td>
+                  <td className="py-2.5 px-3 text-right font-mono">
+                    {totals.totalPcs.toLocaleString('en-IN')}
+                  </td>
+                  <td className="py-2.5 px-3 text-right font-mono text-[#D9651C]">
+                    {totals.totalCft.toFixed(2)}
+                  </td>
+                  <td></td>
+                  <td className="py-2.5 px-3 text-right font-mono text-base">
+                    {totals.materialAmount.toLocaleString('en-IN')}
+                  </td>
+                  {isEditing && <td></td>}
+                </tr>
+              </tbody>
+            </table>
+
+            {isEditing && (
+              <div className="p-2 bg-slate-50 border-t border-slate-300 text-center print:hidden">
+                <button
+                  type="button"
+                  onClick={handleAddItem}
+                  className="px-3 py-1 bg-white border border-slate-300 hover:border-slate-400 rounded-lg text-xs font-bold text-slate-700 inline-flex items-center gap-1 cursor-pointer shadow-2xs"
+                >
+                  <Plus className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>Add Line Item</span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* =============================================================== */}
+          {/* FINANCIAL SUMMARY BREAKDOWN (Matching Sample Exactly)            */}
+          {/* =============================================================== */}
+          <div className="flex justify-end mb-6">
+            <div className="w-full sm:w-80 border border-slate-300 rounded-xs overflow-hidden text-xs">
+              <div className="flex justify-between py-1.5 px-3 border-b border-slate-200">
+                <span className="text-slate-600">Material Amount:</span>
+                <span className="font-mono font-bold">{totals.materialAmount.toLocaleString('en-IN')}</span>
+              </div>
+
+              <div className="flex justify-between py-1.5 px-3 border-b border-slate-200">
+                <span className="text-slate-600">Loading ({loadingRate}/cft):</span>
+                <span className="font-mono font-bold">{totals.loadingAmount.toLocaleString('en-IN')}</span>
+              </div>
+
+              <div className="flex justify-between py-1.5 px-3 border-b border-slate-200">
+                <span className="text-slate-600">CGST (9%):</span>
+                <span className="font-mono font-bold">{totals.cgst.toLocaleString('en-IN')}</span>
+              </div>
+
+              <div className="flex justify-between py-1.5 px-3 border-b border-slate-200">
+                <span className="text-slate-600">SGST (9%):</span>
+                <span className="font-mono font-bold">{totals.sgst.toLocaleString('en-IN')}</span>
+              </div>
+
+              <div className="flex justify-between py-1.5 px-3 border-b border-slate-300">
+                <span className="text-slate-600">TCS ({tcsRate}%):</span>
+                <span className="font-mono font-bold">{totals.tcs.toLocaleString('en-IN')}</span>
+              </div>
+
+              {/* Grand Total */}
+              <div className="flex justify-between py-2 px-3 bg-slate-100 text-slate-900 font-black text-sm">
+                <span>GRAND TOTAL</span>
+                <span className="font-mono text-base">{totals.grandTotal.toLocaleString('en-IN')}</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Payment Terms Highlight Box */}
+          <div className="border border-[#F0CAAC] bg-[#FDF9F5] p-3 rounded-xs mb-6">
+            <span className="block text-[11px] font-black text-[#D9651C] uppercase tracking-wider mb-0.5">
+              PAYMENT TERMS
+            </span>
+            <div className="text-xs font-bold text-slate-900">
+              {paymentTerms}
+            </div>
+          </div>
+
+          {/* Terms & Conditions */}
+          <div className="border-t border-slate-300 pt-4 mb-6 text-xs text-slate-700">
+            <strong className="block font-black text-slate-900 mb-1.5 uppercase tracking-wider text-[11px]">
+              TERMS &amp; CONDITIONS
+            </strong>
+            <ol className="list-decimal list-inside space-y-1 text-[11px] leading-relaxed">
+              <li>18% GST will be charged as per GST norms.</li>
+              <li>2% TCS will be added as per IT Rules for Timber.</li>
+              <li>The rates quoted are Ex-Factory if not mentioned otherwise.</li>
+              <li>Tolerance in quantity/Size &plusmn;5%.</li>
+            </ol>
+          </div>
+
+          {/* Bank Details & Signature Block */}
+          <div className="pt-2 text-xs flex flex-col sm:flex-row justify-between items-start sm:items-end gap-6">
+            <div>
+              <p className="font-bold text-slate-800 text-[11px]">
+                Our Bank Details: <span className="font-normal">{bankDetails}</span>
+              </p>
+            </div>
+
+            <div className="text-center sm:text-right border-t border-slate-400 pt-2 w-48 self-end">
+              <span className="text-xs font-bold text-slate-700 block">
+                Authorised Signatory
+              </span>
+              <span className="text-[10px] text-slate-400 uppercase font-mono">
+                {firmName}
+              </span>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  );
+}

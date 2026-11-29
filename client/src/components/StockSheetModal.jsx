@@ -202,7 +202,7 @@ export default function StockSheetModal({
         <div id="printable-stock-sheet" className="p-6 sm:p-8 text-slate-900 text-xs bg-white">
           {/* Top Auspicious & Firm Info */}
           <div className="text-center mb-1">
-            <p className="text-xs font-bold text-slate-700 tracking-wider font-serif">
+            <p className="text-sm font-black text-red-600 tracking-widest font-serif">
               ॥ श्री गणेशाय नमः ॥
             </p>
           </div>
@@ -212,6 +212,9 @@ export default function StockSheetModal({
             <h2 className="text-xl sm:text-2xl font-black text-slate-950 uppercase tracking-wide">
               {companyTitle}
             </h2>
+            <p className="text-[10px] font-mono font-bold text-amber-700 tracking-wider uppercase mt-0.5">
+              {isAshapura ? 'PLYWOOD & ARCHITECTURAL VENEERS DIVISION' : 'TIMBER & SAWN WOODS DIVISION'}
+            </p>
             <p className="text-[10px] text-slate-600 font-semibold mt-0.5">
               PLOT NO-163-164, SHOP 1-3, SN-138 NR. VENUS SOCIETY, ANTARJAL, GANDHIDHAM KUTCH GUJARAT-370205
             </p>

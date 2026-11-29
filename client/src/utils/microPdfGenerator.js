@@ -30,19 +30,25 @@ class ClientMicroPdfGenerator {
     const lightBg = '0.96 0.97 0.98';
     const borderColor = '0.20 0.20 0.20';
 
-    // Top Auspicious line
-    streamCommands.push(`0 0 0 rg`);
-    streamCommands.push(`BT /F2 10 Tf 240 818 Td (|| Shree Ganeshay Namah ||) Tj ET`);
+    // Top Auspicious line in RED
+    streamCommands.push(`0.85 0.12 0.12 rg`);
+    streamCommands.push(`BT /F2 10.5 Tf 225 818 Td (|| Shree Ganeshay Namah ||) Tj ET`);
 
-    // Top Title Box: client company name
-    const firmName = invoice.firm_name || (invoice.customer_name?.includes('Plywood') ? 'SHASHWAT ASHAPURA WOODS' : 'SHASHWAT WOODS');
-    streamCommands.push(`${darkColor} rg`);
+    // Top Title Box: client company name & division
+    const isAshapura = (invoice.firm_name || invoice.firm?.name || '').toLowerCase().includes('ashapura') || 
+                       (invoice.customer_name || '').toLowerCase().includes('plywood');
+    const firmName = isAshapura ? 'SHASHWAT ASHAPURA WOODS' : 'SHASHWAT WOODS';
+    const division = isAshapura ? 'PLYWOOD & ARCHITECTURAL VENEERS DIVISION' : 'TIMBER & SAWN WOODS DIVISION';
+    const bannerColor = isAshapura ? '0.22 0.12 0.04' : '0.04 0.18 0.14'; // Warm Amber Wood vs Deep Forest Timber
+
+    streamCommands.push(`${bannerColor} rg`);
     streamCommands.push(`40 760 515 50 re f`);
     streamCommands.push(`1 1 1 rg`);
-    streamCommands.push(`BT /F2 16 Tf 50 790 Td (${this.escapePdfText(firmName)}) Tj ET`);
-    streamCommands.push(`BT /F1 8 Tf 50 772 Td (PLOT NO-163-164, SHOP 1-3, SN-138 NR. VENUS SOCIETY, GANDHIDHAM KUTCH GUJARAT-370205) Tj ET`);
-    streamCommands.push(`BT /F2 8 Tf 430 790 Td (TAX INVOICE & BILL) Tj ET`);
-    streamCommands.push(`BT /F1 8 Tf 430 772 Td (Mo: 91379 21191, 99982 55525) Tj ET`);
+    streamCommands.push(`BT /F2 15 Tf 50 792 Td (${this.escapePdfText(firmName)}) Tj ET`);
+    streamCommands.push(`BT /F2 8 Tf 50 779 Td (${this.escapePdfText(division)}) Tj ET`);
+    streamCommands.push(`BT /F1 7.5 Tf 50 766 Td (PLOT NO-163-164, SHOP 1-3, SN-138 NR. VENUS SOCIETY, GANDHIDHAM KUTCH GUJARAT-370205) Tj ET`);
+    streamCommands.push(`BT /F2 8.5 Tf 410 790 Td (TAX INVOICE & BILL) Tj ET`);
+    streamCommands.push(`BT /F1 7.5 Tf 410 774 Td (Mo: 91379 21191, 99982 55525) Tj ET`);
 
     // Consignee & Header Box
     streamCommands.push(`0 0 0 rg`);
@@ -342,21 +348,24 @@ class ClientMicroPdfGenerator {
     const grayColor = '0.40 0.40 0.40';
     const lightBg = '0.96 0.97 0.98';
     const isAshapura = firm?.id === 'shashwat_ashapura_woods' || firm?.name?.toLowerCase().includes('ashapura');
-    const firmName = firm?.name || (isAshapura ? 'SHASHWAT ASHAPURA WOODS' : 'SHASHWAT WOODS');
+    const firmName = isAshapura ? 'SHASHWAT ASHAPURA WOODS' : 'SHASHWAT WOODS';
+    const division = isAshapura ? 'PLYWOOD & ARCHITECTURAL VENEERS DIVISION' : 'TIMBER & SAWN WOODS DIVISION';
+    const bannerColor = isAshapura ? '0.22 0.12 0.04' : '0.04 0.18 0.14';
     const today = new Date().toISOString().split('T')[0];
 
-    // Top Auspicious
-    streamCommands.push(`0 0 0 rg`);
-    streamCommands.push(`BT /F2 10 Tf 240 818 Td (|| Shree Ganeshay Namah ||) Tj ET`);
+    // Top Auspicious line in RED
+    streamCommands.push(`0.85 0.12 0.12 rg`);
+    streamCommands.push(`BT /F2 10.5 Tf 225 818 Td (|| Shree Ganeshay Namah ||) Tj ET`);
 
     // Top Title Box
-    streamCommands.push(`${darkColor} rg`);
+    streamCommands.push(`${bannerColor} rg`);
     streamCommands.push(`40 760 515 50 re f`);
     streamCommands.push(`1 1 1 rg`);
-    streamCommands.push(`BT /F2 16 Tf 50 790 Td (${this.escapePdfText(firmName)}) Tj ET`);
-    streamCommands.push(`BT /F1 8 Tf 50 772 Td (PLOT NO-163-164, SHOP 1-3, SN-138 NR. VENUS SOCIETY, GANDHIDHAM KUTCH GUJARAT-370205) Tj ET`);
-    streamCommands.push(`BT /F2 8 Tf 390 790 Td (STOCK LEDGER & INVENTORY SHEET) Tj ET`);
-    streamCommands.push(`BT /F1 8 Tf 390 772 Td (Date: ${today} | Verified Audit Record) Tj ET`);
+    streamCommands.push(`BT /F2 15 Tf 50 792 Td (${this.escapePdfText(firmName)}) Tj ET`);
+    streamCommands.push(`BT /F2 8 Tf 50 779 Td (${this.escapePdfText(division)}) Tj ET`);
+    streamCommands.push(`BT /F1 7.5 Tf 50 766 Td (PLOT NO-163-164, SHOP 1-3, SN-138 NR. VENUS SOCIETY, GANDHIDHAM KUTCH GUJARAT-370205) Tj ET`);
+    streamCommands.push(`BT /F2 8.5 Tf 390 790 Td (STOCK LEDGER & INVENTORY SHEET) Tj ET`);
+    streamCommands.push(`BT /F1 7.5 Tf 390 774 Td (Date: ${today} | Verified Audit Record) Tj ET`);
 
     if (item) {
       // Single Item Ledger
@@ -489,22 +498,25 @@ class ClientMicroPdfGenerator {
     const darkColor = '0.08 0.12 0.18';
     const grayColor = '0.40 0.40 0.40';
     const isAshapura = firm?.id === 'shashwat_ashapura_woods' || firm?.name?.toLowerCase().includes('ashapura');
-    const firmName = firm?.name || (isAshapura ? 'SHASHWAT ASHAPURA WOODS' : 'SHASHWAT WOODS');
+    const firmName = isAshapura ? 'SHASHWAT ASHAPURA WOODS' : 'SHASHWAT WOODS';
+    const division = isAshapura ? 'PLYWOOD & ARCHITECTURAL VENEERS DIVISION' : 'TIMBER & SAWN WOODS DIVISION';
+    const bannerColor = isAshapura ? '0.22 0.12 0.04' : '0.04 0.18 0.14';
     const today = new Date().toISOString().split('T')[0];
     const regNo = vehicle.registration_number || vehicle.vehicle_no || 'TRUCK-01';
 
-    // Top Auspicious
-    streamCommands.push(`0 0 0 rg`);
-    streamCommands.push(`BT /F2 10 Tf 240 818 Td (|| Shree Ganeshay Namah ||) Tj ET`);
+    // Top Auspicious line in RED
+    streamCommands.push(`0.85 0.12 0.12 rg`);
+    streamCommands.push(`BT /F2 10.5 Tf 225 818 Td (|| Shree Ganeshay Namah ||) Tj ET`);
 
     // Top Title Box
-    streamCommands.push(`${darkColor} rg`);
+    streamCommands.push(`${bannerColor} rg`);
     streamCommands.push(`40 760 515 50 re f`);
     streamCommands.push(`1 1 1 rg`);
-    streamCommands.push(`BT /F2 16 Tf 50 790 Td (${this.escapePdfText(firmName)}) Tj ET`);
-    streamCommands.push(`BT /F1 8 Tf 50 772 Td (PLOT NO-163-164, SHOP 1-3, SN-138 NR. VENUS SOCIETY, GANDHIDHAM KUTCH GUJARAT-370205) Tj ET`);
-    streamCommands.push(`BT /F2 8 Tf 400 790 Td (VEHICLE LOGISTICS GATE PASS) Tj ET`);
-    streamCommands.push(`BT /F1 8 Tf 400 772 Td (Date: ${today} | Security Verified) Tj ET`);
+    streamCommands.push(`BT /F2 15 Tf 50 792 Td (${this.escapePdfText(firmName)}) Tj ET`);
+    streamCommands.push(`BT /F2 8 Tf 50 779 Td (${this.escapePdfText(division)}) Tj ET`);
+    streamCommands.push(`BT /F1 7.5 Tf 50 766 Td (PLOT NO-163-164, SHOP 1-3, SN-138 NR. VENUS SOCIETY, GANDHIDHAM KUTCH GUJARAT-370205) Tj ET`);
+    streamCommands.push(`BT /F2 8.5 Tf 400 790 Td (VEHICLE LOGISTICS GATE PASS) Tj ET`);
+    streamCommands.push(`BT /F1 7.5 Tf 400 774 Td (Date: ${today} | Security Verified) Tj ET`);
 
     // Main Details Box
     streamCommands.push(`0.96 0.97 0.98 rg`);
@@ -569,19 +581,23 @@ class ClientMicroPdfGenerator {
     const streamCommands = [];
     const darkColor = '0.08 0.12 0.18';
     const isAshapura = firm?.id === 'shashwat_ashapura_woods' || firm?.name?.toLowerCase().includes('ashapura');
-    const firmName = firm?.name || (isAshapura ? 'SHASHWAT ASHAPURA WOODS' : 'SHASHWAT WOODS');
+    const firmName = isAshapura ? 'SHASHWAT ASHAPURA WOODS' : 'SHASHWAT WOODS';
+    const division = isAshapura ? 'PLYWOOD & ARCHITECTURAL VENEERS DIVISION' : 'TIMBER & SAWN WOODS DIVISION';
+    const bannerColor = isAshapura ? '0.22 0.12 0.04' : '0.04 0.18 0.14';
     const today = new Date().toISOString().split('T')[0];
 
-    streamCommands.push(`0 0 0 rg`);
-    streamCommands.push(`BT /F2 10 Tf 240 818 Td (|| Shree Ganeshay Namah ||) Tj ET`);
+    // Top Auspicious line in RED
+    streamCommands.push(`0.85 0.12 0.12 rg`);
+    streamCommands.push(`BT /F2 10.5 Tf 225 818 Td (|| Shree Ganeshay Namah ||) Tj ET`);
 
-    streamCommands.push(`${darkColor} rg`);
+    streamCommands.push(`${bannerColor} rg`);
     streamCommands.push(`40 760 515 50 re f`);
     streamCommands.push(`1 1 1 rg`);
-    streamCommands.push(`BT /F2 16 Tf 50 790 Td (${this.escapePdfText(firmName)}) Tj ET`);
-    streamCommands.push(`BT /F1 8 Tf 50 772 Td (PLOT NO-163-164, SHOP 1-3, SN-138 NR. VENUS SOCIETY, GANDHIDHAM KUTCH GUJARAT-370205) Tj ET`);
-    streamCommands.push(`BT /F2 8 Tf 400 790 Td (PRODUCT SPECIFICATION SHEET) Tj ET`);
-    streamCommands.push(`BT /F1 8 Tf 400 772 Td (Date: ${today} | Standard Commercial Grade) Tj ET`);
+    streamCommands.push(`BT /F2 15 Tf 50 792 Td (${this.escapePdfText(firmName)}) Tj ET`);
+    streamCommands.push(`BT /F2 8 Tf 50 779 Td (${this.escapePdfText(division)}) Tj ET`);
+    streamCommands.push(`BT /F1 7.5 Tf 50 766 Td (PLOT NO-163-164, SHOP 1-3, SN-138 NR. VENUS SOCIETY, GANDHIDHAM KUTCH GUJARAT-370205) Tj ET`);
+    streamCommands.push(`BT /F2 8.5 Tf 400 790 Td (PRODUCT SPECIFICATION SHEET) Tj ET`);
+    streamCommands.push(`BT /F1 7.5 Tf 400 774 Td (Date: ${today} | Standard Commercial Grade) Tj ET`);
 
     streamCommands.push(`0.96 0.97 0.98 rg`);
     streamCommands.push(`40 600 515 145 re f`);
@@ -630,7 +646,9 @@ class ClientMicroPdfGenerator {
     const streamCommands = [];
     const darkColor = '0.08 0.12 0.18';
     const isAshapura = firm?.id === 'shashwat_ashapura_woods' || firm?.name?.toLowerCase().includes('ashapura');
-    const firmName = firm?.name || (isAshapura ? 'SHASHWAT ASHAPURA WOODS' : 'SHASHWAT WOODS');
+    const firmName = isAshapura ? 'SHASHWAT ASHAPURA WOODS' : 'SHASHWAT WOODS';
+    const division = isAshapura ? 'PLYWOOD & ARCHITECTURAL VENEERS DIVISION' : 'TIMBER & SAWN WOODS DIVISION';
+    const bannerColor = isAshapura ? '0.22 0.12 0.04' : '0.04 0.18 0.14';
     const today = new Date().toISOString().split('T')[0];
 
     const totalBilled = invoices.reduce((acc, i) => acc + (Number(i.total_amount) || 0), 0);
@@ -638,16 +656,18 @@ class ClientMicroPdfGenerator {
     const lowStock = inventory.filter(i => Number(i.current_stock) <= Number(i.min_reorder_level)).length;
     const activeVehicles = vehicles.filter(v => v.status === 'on_delivery').length;
 
-    streamCommands.push(`0 0 0 rg`);
-    streamCommands.push(`BT /F2 10 Tf 240 818 Td (|| Shree Ganeshay Namah ||) Tj ET`);
+    // Top Auspicious line in RED
+    streamCommands.push(`0.85 0.12 0.12 rg`);
+    streamCommands.push(`BT /F2 10.5 Tf 225 818 Td (|| Shree Ganeshay Namah ||) Tj ET`);
 
-    streamCommands.push(`${darkColor} rg`);
+    streamCommands.push(`${bannerColor} rg`);
     streamCommands.push(`40 760 515 50 re f`);
     streamCommands.push(`1 1 1 rg`);
-    streamCommands.push(`BT /F2 16 Tf 50 790 Td (${this.escapePdfText(firmName)}) Tj ET`);
-    streamCommands.push(`BT /F1 8 Tf 50 772 Td (PLOT NO-163-164, SHOP 1-3, SN-138 NR. VENUS SOCIETY, GANDHIDHAM KUTCH GUJARAT-370205) Tj ET`);
-    streamCommands.push(`BT /F2 8 Tf 400 790 Td (DAILY OPERATIONS SUMMARY) Tj ET`);
-    streamCommands.push(`BT /F1 8 Tf 400 772 Td (Date: ${today} | Executive Briefing) Tj ET`);
+    streamCommands.push(`BT /F2 15 Tf 50 792 Td (${this.escapePdfText(firmName)}) Tj ET`);
+    streamCommands.push(`BT /F2 8 Tf 50 779 Td (${this.escapePdfText(division)}) Tj ET`);
+    streamCommands.push(`BT /F1 7.5 Tf 50 766 Td (PLOT NO-163-164, SHOP 1-3, SN-138 NR. VENUS SOCIETY, GANDHIDHAM KUTCH GUJARAT-370205) Tj ET`);
+    streamCommands.push(`BT /F2 8.5 Tf 400 790 Td (DAILY OPERATIONS SUMMARY) Tj ET`);
+    streamCommands.push(`BT /F1 7.5 Tf 400 774 Td (Date: ${today} | Executive Briefing) Tj ET`);
 
     // Stat Grid
     streamCommands.push(`0.96 0.97 0.98 rg`);
@@ -692,23 +712,28 @@ class ClientMicroPdfGenerator {
    */
   generateTransactionPdfBlob({ transaction, firm }) {
     const streamCommands = [];
-    const darkColor = '0.08 0.12 0.18';
     const isAshapura = firm?.id === 'shashwat_ashapura_woods' || firm?.name?.toLowerCase().includes('ashapura');
-    const firmName = firm?.name || (isAshapura ? 'SHASHWAT ASHAPURA WOODS' : 'SHASHWAT WOODS');
+    const firmName = isAshapura ? 'SHASHWAT ASHAPURA WOODS' : 'SHASHWAT WOODS';
+    const division = isAshapura ? 'PLYWOOD & ARCHITECTURAL VENEERS DIVISION' : 'TIMBER & SAWN WOODS DIVISION';
+    const bannerColor = isAshapura ? '0.22 0.12 0.04' : '0.04 0.18 0.14';
+    const darkColor = '0.08 0.12 0.18';
     const today = new Date().toISOString().split('T')[0];
     const isIn = transaction.transaction_type === 'STOCK_IN';
     const ref = transaction.reference_number || 'VOUCHER-AUTO';
 
-    streamCommands.push(`0 0 0 rg`);
-    streamCommands.push(`BT /F2 10 Tf 240 818 Td (|| Shree Ganeshay Namah ||) Tj ET`);
+    // Top Auspicious line in RED
+    streamCommands.push(`0.85 0.12 0.12 rg`);
+    streamCommands.push(`BT /F2 10.5 Tf 225 818 Td (|| Shree Ganeshay Namah ||) Tj ET`);
 
-    streamCommands.push(`${darkColor} rg`);
+    // Top Title Box
+    streamCommands.push(`${bannerColor} rg`);
     streamCommands.push(`40 760 515 50 re f`);
     streamCommands.push(`1 1 1 rg`);
-    streamCommands.push(`BT /F2 16 Tf 50 790 Td (${this.escapePdfText(firmName)}) Tj ET`);
-    streamCommands.push(`BT /F1 8 Tf 50 772 Td (PLOT NO-163-164, SHOP 1-3, SN-138 NR. VENUS SOCIETY, GANDHIDHAM KUTCH GUJARAT-370205) Tj ET`);
-    streamCommands.push(`BT /F2 8 Tf 400 790 Td (${isIn ? 'STOCK INWARD RECEIPT' : 'STOCK OUTWARD DISPATCH'}) Tj ET`);
-    streamCommands.push(`BT /F1 8 Tf 400 772 Td (Voucher Ref: ${this.escapePdfText(ref)} | Date: ${today}) Tj ET`);
+    streamCommands.push(`BT /F2 15 Tf 50 792 Td (${this.escapePdfText(firmName)}) Tj ET`);
+    streamCommands.push(`BT /F2 8 Tf 50 779 Td (${this.escapePdfText(division)}) Tj ET`);
+    streamCommands.push(`BT /F1 7.5 Tf 50 766 Td (PLOT NO-163-164, SHOP 1-3, SN-138 NR. VENUS SOCIETY, GANDHIDHAM KUTCH GUJARAT-370205) Tj ET`);
+    streamCommands.push(`BT /F2 8.5 Tf 380 790 Td (${isIn ? 'STOCK INWARD RECEIPT' : 'STOCK OUTWARD DISPATCH'}) Tj ET`);
+    streamCommands.push(`BT /F1 7.5 Tf 380 774 Td (Voucher Ref: ${this.escapePdfText(ref)} | Date: ${today}) Tj ET`);
 
     streamCommands.push(`0.96 0.97 0.98 rg`);
     streamCommands.push(`40 600 515 145 re f`);
@@ -753,6 +778,10 @@ class ClientMicroPdfGenerator {
    */
   generateSizePcsCftPdfBlob({ title = 'SIZE, PCS & CFT DETAILS', date = DEMO_TALLY_DATE, sections = [], firm, driveName = 'Drive A' }) {
     const list = (!sections || sections.length === 0) ? DEMO_SIZE_PCS_CFT_SECTIONS : sections;
+    const isAshapura = firm?.id === 'shashwat_ashapura_woods' || firm?.name?.toLowerCase().includes('ashapura');
+    const firmName = isAshapura ? 'SHASHWAT ASHAPURA WOODS' : 'SHASHWAT WOODS';
+    const division = isAshapura ? 'PLYWOOD & ARCHITECTURAL VENEERS DIVISION' : 'TIMBER & SAWN WOODS DIVISION';
+    const bannerColor = isAshapura ? '0.22 0.12 0.04' : '0.04 0.18 0.14';
     
     // Split into page 1 (first 4 sections) and page 2 (remaining sections)
     const page1Sections = list.slice(0, 4);
@@ -809,11 +838,19 @@ class ClientMicroPdfGenerator {
 
     // PAGE 1
     const p1 = [];
-    // Page 1 Header
-    p1.push(`0.12 0.20 0.35 rg`);
-    p1.push(`BT /F2 16 Tf 210 790 Td (${this.escapePdfText(title)}) Tj ET`);
-    p1.push(`0.35 0.40 0.48 rg`);
-    p1.push(`BT /F1 9 Tf 265 772 Td (Date: ${this.escapePdfText(date)}) Tj ET`);
+    // Auspicious line in RED
+    p1.push(`0.85 0.12 0.12 rg`);
+    p1.push(`BT /F2 10.5 Tf 225 818 Td (|| Shree Ganeshay Namah ||) Tj ET`);
+
+    // Top Title Box
+    p1.push(`${bannerColor} rg`);
+    p1.push(`40 762 515 48 re f`);
+    p1.push(`1 1 1 rg`);
+    p1.push(`BT /F2 14 Tf 50 792 Td (${this.escapePdfText(firmName)}) Tj ET`);
+    p1.push(`BT /F2 7.5 Tf 50 780 Td (${this.escapePdfText(division)}) Tj ET`);
+    p1.push(`BT /F1 7.5 Tf 50 769 Td (PLOT NO-163-164, GANDHIDHAM KUTCH GUJARAT | Storage: ${this.escapePdfText(driveName)}) Tj ET`);
+    p1.push(`BT /F2 9.5 Tf 380 792 Td (${this.escapePdfText(title)}) Tj ET`);
+    p1.push(`BT /F1 8 Tf 380 776 Td (Date: ${this.escapePdfText(date)}) Tj ET`);
 
     let p1Y = 745;
     page1Sections.forEach(sec => {
@@ -873,24 +910,27 @@ class ClientMicroPdfGenerator {
    */
   generateChallanPdfBlob({ challan, firm }) {
     const streamCommands = [];
-    const darkColor = '0.08 0.12 0.18';
     const isAshapura = firm?.id === 'shashwat_ashapura_woods' || firm?.name?.toLowerCase().includes('ashapura');
-    const firmName = firm?.name || (isAshapura ? 'SHASHWAT ASHAPURA WOODS' : 'SHASHWAT WOODS');
+    const firmName = isAshapura ? 'SHASHWAT ASHAPURA WOODS' : 'SHASHWAT WOODS';
+    const division = isAshapura ? 'PLYWOOD & ARCHITECTURAL VENEERS DIVISION' : 'TIMBER & SAWN WOODS DIVISION';
+    const bannerColor = isAshapura ? '0.22 0.12 0.04' : '0.04 0.18 0.14';
+    const darkColor = '0.08 0.12 0.18';
     const today = challan.challan_date || new Date().toISOString().split('T')[0];
     const isIn = challan.movement_type === 'STOCK_INPUT';
 
-    // Top Auspicious line
-    streamCommands.push(`0 0 0 rg`);
-    streamCommands.push(`BT /F2 10 Tf 240 818 Td (|| Shree Ganeshay Namah ||) Tj ET`);
+    // Top Auspicious line in RED
+    streamCommands.push(`0.85 0.12 0.12 rg`);
+    streamCommands.push(`BT /F2 10.5 Tf 225 818 Td (|| Shree Ganeshay Namah ||) Tj ET`);
 
     // Top Title Box
-    streamCommands.push(`${darkColor} rg`);
+    streamCommands.push(`${bannerColor} rg`);
     streamCommands.push(`40 760 515 50 re f`);
     streamCommands.push(`1 1 1 rg`);
-    streamCommands.push(`BT /F2 16 Tf 50 790 Td (${this.escapePdfText(firmName)}) Tj ET`);
-    streamCommands.push(`BT /F1 8 Tf 50 772 Td (PLOT NO-163-164, GANDHIDHAM KUTCH GUJARAT - COMMERCIAL SAAS PORTAL) Tj ET`);
-    streamCommands.push(`BT /F2 9 Tf 360 790 Td (${isIn ? 'DELIVERY CHALLAN - INWARD (INPUT)' : 'DELIVERY CHALLAN - OUTWARD (OUTPUT)'}) Tj ET`);
-    streamCommands.push(`BT /F1 8 Tf 360 772 Td (Challan No: ${this.escapePdfText(challan.challan_number)} | Date: ${today}) Tj ET`);
+    streamCommands.push(`BT /F2 15 Tf 50 792 Td (${this.escapePdfText(firmName)}) Tj ET`);
+    streamCommands.push(`BT /F2 8 Tf 50 779 Td (${this.escapePdfText(division)}) Tj ET`);
+    streamCommands.push(`BT /F1 7.5 Tf 50 766 Td (PLOT NO-163-164, SHOP 1-3, SN-138 NR. VENUS SOCIETY, GANDHIDHAM KUTCH GUJARAT-370205) Tj ET`);
+    streamCommands.push(`BT /F2 8.5 Tf 340 790 Td (${isIn ? 'DELIVERY CHALLAN - INWARD (INPUT)' : 'DELIVERY CHALLAN - OUTWARD (OUTPUT)'}) Tj ET`);
+    streamCommands.push(`BT /F1 7.5 Tf 340 774 Td (Challan No: ${this.escapePdfText(challan.challan_number)} | Date: ${today}) Tj ET`);
 
     // Challan Details Box
     streamCommands.push(`0.96 0.97 0.98 rg`);
@@ -979,23 +1019,26 @@ class ClientMicroPdfGenerator {
    */
   generateVendorOrderPdfBlob({ order, firm }) {
     const streamCommands = [];
-    const darkColor = '0.08 0.12 0.18';
     const isAshapura = firm?.id === 'shashwat_ashapura_woods' || firm?.name?.toLowerCase().includes('ashapura');
-    const firmName = firm?.name || (isAshapura ? 'SHASHWAT ASHAPURA WOODS' : 'SHASHWAT WOODS');
+    const firmName = isAshapura ? 'SHASHWAT ASHAPURA WOODS' : 'SHASHWAT WOODS';
+    const division = isAshapura ? 'PLYWOOD & ARCHITECTURAL VENEERS DIVISION' : 'TIMBER & SAWN WOODS DIVISION';
+    const bannerColor = isAshapura ? '0.22 0.12 0.04' : '0.04 0.18 0.14';
+    const darkColor = '0.08 0.12 0.18';
     const today = order.order_date || new Date().toISOString().split('T')[0];
 
-    // Top Auspicious line
-    streamCommands.push(`0 0 0 rg`);
-    streamCommands.push(`BT /F2 10 Tf 240 818 Td (|| Shree Ganeshay Namah ||) Tj ET`);
+    // Top Auspicious line in RED
+    streamCommands.push(`0.85 0.12 0.12 rg`);
+    streamCommands.push(`BT /F2 10.5 Tf 225 818 Td (|| Shree Ganeshay Namah ||) Tj ET`);
 
     // Top Title Box
-    streamCommands.push(`${darkColor} rg`);
+    streamCommands.push(`${bannerColor} rg`);
     streamCommands.push(`40 760 515 50 re f`);
     streamCommands.push(`1 1 1 rg`);
-    streamCommands.push(`BT /F2 16 Tf 50 790 Td (${this.escapePdfText(firmName)}) Tj ET`);
-    streamCommands.push(`BT /F1 8 Tf 50 772 Td (PLOT NO-163-164, GANDHIDHAM KUTCH GUJARAT - VENDOR PROCUREMENT DESK) Tj ET`);
-    streamCommands.push(`BT /F2 9 Tf 360 790 Td (PURCHASE ORDER (PO)) Tj ET`);
-    streamCommands.push(`BT /F1 8 Tf 360 772 Td (PO No: ${this.escapePdfText(order.po_number)} | Date: ${today}) Tj ET`);
+    streamCommands.push(`BT /F2 15 Tf 50 792 Td (${this.escapePdfText(firmName)}) Tj ET`);
+    streamCommands.push(`BT /F2 8 Tf 50 779 Td (${this.escapePdfText(division)}) Tj ET`);
+    streamCommands.push(`BT /F1 7.5 Tf 50 766 Td (PLOT NO-163-164, SHOP 1-3, SN-138 NR. VENUS SOCIETY, GANDHIDHAM KUTCH GUJARAT-370205) Tj ET`);
+    streamCommands.push(`BT /F2 8.5 Tf 390 790 Td (PURCHASE ORDER (PO)) Tj ET`);
+    streamCommands.push(`BT /F1 7.5 Tf 390 774 Td (PO No: ${this.escapePdfText(order.po_number)} | Date: ${today}) Tj ET`);
 
     // Vendor Details Card
     streamCommands.push(`0.96 0.97 0.98 rg`);
@@ -1081,21 +1124,28 @@ class ClientMicroPdfGenerator {
   // AVG (AVERAGE) ANALYSIS PDF: Formula AVG = weighted / cft
   // --------------------------------------------------------------------------
   generateAvgPdfBlob({ entry, firm }) {
-    const firmName = firm?.name || 'SHASHWAT GROUP';
+    const isAshapura = firm?.id === 'shashwat_ashapura_woods' || firm?.name?.toLowerCase().includes('ashapura');
+    const firmName = isAshapura ? 'SHASHWAT ASHAPURA WOODS' : 'SHASHWAT WOODS';
+    const division = isAshapura ? 'PLYWOOD & ARCHITECTURAL VENEERS DIVISION' : 'TIMBER & SAWN WOODS DIVISION';
+    const bannerColor = isAshapura ? '0.22 0.12 0.04' : '0.04 0.18 0.14';
+    const darkColor = '0.08 0.12 0.18';
     const driveName = (entry.drive_id || 'drive_a').toUpperCase().replace('_', ' ');
-    const isAshapura = firmName.toLowerCase().includes('ashapura');
-    const primaryColor = isAshapura ? '0.75 0.5 0.05' : '0.1 0.45 0.9';
-    const darkColor = '0.08 0.12 0.22';
 
     const streamCommands = [];
 
-    // Header Band
-    streamCommands.push(`${primaryColor} rg`);
-    streamCommands.push(`0 780 595 62 re f`);
+    // Top Auspicious line in RED
+    streamCommands.push(`0.85 0.12 0.12 rg`);
+    streamCommands.push(`BT /F2 10.5 Tf 225 818 Td (|| Shree Ganeshay Namah ||) Tj ET`);
 
+    // Top Title Box
+    streamCommands.push(`${bannerColor} rg`);
+    streamCommands.push(`40 760 515 50 re f`);
     streamCommands.push(`1 1 1 rg`);
-    streamCommands.push(`BT /F2 16 Tf 50 812 Td (${this.escapePdfText(firmName.toUpperCase())}) Tj ET`);
-    streamCommands.push(`BT /F1 9 Tf 50 795 Td (AVERAGE ANALYSIS CERTIFICATE - FORMULA: AVG = WEIGHTED / CFT) Tj ET`);
+    streamCommands.push(`BT /F2 15 Tf 50 792 Td (${this.escapePdfText(firmName)}) Tj ET`);
+    streamCommands.push(`BT /F2 8 Tf 50 779 Td (${this.escapePdfText(division)}) Tj ET`);
+    streamCommands.push(`BT /F1 7.5 Tf 50 766 Td (PLOT NO-163-164, GANDHIDHAM KUTCH GUJARAT | Storage: ${this.escapePdfText(driveName)}) Tj ET`);
+    streamCommands.push(`BT /F2 8.5 Tf 340 790 Td (AVERAGE ANALYSIS CERTIFICATE) Tj ET`);
+    streamCommands.push(`BT /F1 7.5 Tf 340 774 Td (Formula: AVG = WEIGHTED / CFT) Tj ET`);
 
     // Document Details Box
     streamCommands.push(`0.95 0.97 1 rg`);

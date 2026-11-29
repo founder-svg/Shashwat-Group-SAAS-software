@@ -252,6 +252,13 @@ export default function PendingOrderPreviewModal({
         {/* Modal Body */}
         <div className="p-6 space-y-5 max-h-[75vh] overflow-y-auto">
           
+          {/* Top Auspicious Inscription */}
+          <div className="text-center pt-1 pb-2 border-b border-slate-100">
+            <p className="text-sm font-black text-red-600 tracking-widest font-serif">
+              ॥ श्री गणेशाय नमः ॥
+            </p>
+          </div>
+
           {/* Party or Vendor Card */}
           <div className="bg-slate-50/90 p-4 rounded-xl border border-slate-200 space-y-2">
             <div className="flex items-center justify-between">

@@ -4,6 +4,9 @@
  * Powered by SheetJS (xlsx). Generates professional, native Microsoft Excel (.xlsx) workbooks
  * across all CRM modules: Products, Billing/Invoices, Inventory, Vehicles, Stock Transactions/History,
  * Pending Orders (Stock In/Out, Avg Analysis, Vendor POs), and Cloud Drive.
+ * 
+ * Top auspicious line: ॥ श्री गणेशाय नमः ॥
+ * Dynamic firm branding: SHASHWAT WOODS vs SHASHWAT ASHAPURA WOODS
  */
 
 import * as XLSX from 'xlsx';
@@ -27,12 +30,6 @@ function fitCols(ws) {
   ws['!cols'] = colWidths;
 }
 
-// Download trigger
-function saveWorkbook(wb, filename) {
-  const finalName = filename.endsWith('.xlsx') ? filename : `${filename}.xlsx`;
-  XLSX.writeFile(wb, finalName);
-}
-
 // Format date nicely
 function formatDate(d) {
   if (!d) return new Date().toLocaleDateString('en-IN');
@@ -41,6 +38,49 @@ function formatDate(d) {
   } catch {
     return String(d);
   }
+}
+
+// Download trigger
+function saveWorkbook(wb, filename) {
+  const finalName = filename.endsWith('.xlsx') ? filename : `${filename}.xlsx`;
+  XLSX.writeFile(wb, finalName);
+}
+
+// Generates uniform auspicious and firm header for all worksheets
+function createBrandedHeader(firm = {}, documentTitle = 'ENTERPRISE CRM REPORT') {
+  const isAshapura = firm?.id === 'shashwat_ashapura_woods' || 
+                     (firm?.name || '').toLowerCase().includes('ashapura');
+  const firmName = isAshapura ? 'SHASHWAT ASHAPURA WOODS' : 'SHASHWAT WOODS';
+  const division = isAshapura ? 'PLYWOOD & ARCHITECTURAL VENEERS DIVISION' : 'TIMBER & SAWN WOODS DIVISION';
+  const address = 'PLOT NO-163-164, SHOP 1-3, SN-138 NR. VENUS SOCIETY, GANDHIDHAM KUTCH GUJARAT-370205 | Mo: 91379 21191, 99982 55525';
+  const dateStr = new Date().toLocaleDateString('en-IN');
+
+  return [
+    ['॥ श्री गणेशाय नमः ॥'],
+    [firmName],
+    [division],
+    [`${documentTitle} | Generated: ${dateStr}`],
+    [address],
+    [] // blank row before table
+  ];
+}
+
+// Helper to create worksheet from JSON with branded header
+function createBrandedJsonSheet(rows, firm, documentTitle) {
+  const header = createBrandedHeader(firm, documentTitle);
+  const ws = XLSX.utils.aoa_to_sheet(header);
+  XLSX.utils.sheet_add_json(ws, rows, { origin: 'A7' });
+  fitCols(ws);
+  return ws;
+}
+
+// Helper to create worksheet from AOA with branded header
+function createBrandedAoaSheet(dataRows, firm, documentTitle) {
+  const header = createBrandedHeader(firm, documentTitle);
+  const fullData = [...header, ...dataRows];
+  const ws = XLSX.utils.aoa_to_sheet(fullData);
+  fitCols(ws);
+  return ws;
 }
 
 export const excelExporter = {
@@ -70,21 +110,17 @@ export const excelExporter = {
       'Description / Specifics': p.description || p.specifics || 'N/A'
     }));
 
-    const ws = XLSX.utils.json_to_sheet(rows);
-    fitCols(ws);
+    const ws = createBrandedJsonSheet(rows, firm, 'PRODUCT CATALOG MASTER REGISTER');
     XLSX.utils.book_append_sheet(wb, ws, 'Product Catalog');
     
-    const company = (firm?.name || 'Shashwat_Group').replace(/[^a-zA-Z0-9_-]/g, '_');
-    saveWorkbook(wb, `${company}_Product_Catalog_${Date.now()}.xlsx`);
+    const isAshapura = firm?.id === 'shashwat_ashapura_woods' || (firm?.name || '').toLowerCase().includes('ashapura');
+    const prefix = isAshapura ? 'Shashwat_Ashapura_Woods' : 'Shashwat_Woods';
+    saveWorkbook(wb, `${prefix}_Product_Catalog_${Date.now()}.xlsx`);
   },
 
   exportSingleProductSpecToExcel(product = {}, firm = {}) {
     const wb = XLSX.utils.book_new();
     const data = [
-      ['COMPANY:', firm?.name || 'SHASHWAT GROUP - OPERATIONS'],
-      ['DOCUMENT:', 'PRODUCT SPECIFICATION SHEET (EXCEL)'],
-      ['DATE GENERATED:', new Date().toLocaleString('en-IN')],
-      [],
       ['PROPERTY', 'SPECIFICATION DETAIL'],
       ['SKU Code', product.sku || 'N/A'],
       ['Item Name', product.name || 'N/A'],
@@ -105,22 +141,17 @@ export const excelExporter = {
       ['Specifics', product.specifics || 'N/A']
     ];
 
-    const ws = XLSX.utils.aoa_to_sheet(data);
-    fitCols(ws);
+    const ws = createBrandedAoaSheet(data, firm, `PRODUCT SPECIFICATION: ${product.name || product.sku || 'ITEM'}`);
     XLSX.utils.book_append_sheet(wb, ws, 'Product Specs');
     const sku = (product.sku || 'PROD').replace(/[^a-zA-Z0-9_-]/g, '_');
     saveWorkbook(wb, `Product_Spec_${sku}.xlsx`);
   },
 
   // Adobe Tally format: Sr.no | vechile no | length | width | peace | sq.ft | description | specific | Total
-  exportSizePcsCftTallyToExcel({ title = 'SIZE_PCS_CFT_TALLY', date, sections = [], firm, fileName }) {
+  exportSizePcsCftTallyToExcel({ title = 'SIZE, PCS & CFT MEASUREMENT TALLY', date, sections = [], firm, fileName }) {
     const wb = XLSX.utils.book_new();
     const rows = [];
 
-    rows.push(['COMPANY:', firm?.name || 'SHASHWAT GROUP']);
-    rows.push(['DOCUMENT:', title]);
-    rows.push(['DATE:', date || new Date().toLocaleDateString('en-IN')]);
-    rows.push([]);
     rows.push(['Section / Thickness', 'Sr. No.', 'Vehicle No', 'Length (ft)', 'Width (in)', 'Peace (Pcs)', 'Sq. Ft (L×W×Pcs/144)', 'CFT Volume', 'Description', 'Specific']);
 
     let grandPcs = 0;
@@ -188,8 +219,7 @@ export const excelExporter = {
       'All Sections Combined'
     ]);
 
-    const ws = XLSX.utils.aoa_to_sheet(rows);
-    fitCols(ws);
+    const ws = createBrandedAoaSheet(rows, firm, title || 'SIZE, PCS & CFT DETAILS');
     XLSX.utils.book_append_sheet(wb, ws, 'Tally Sheet');
     saveWorkbook(wb, fileName || `Size_Pcs_CFT_Tally_${Date.now()}.xlsx`);
   },
@@ -215,8 +245,7 @@ export const excelExporter = {
       'Items Count': Array.isArray(inv.items) ? inv.items.length : 1
     }));
 
-    const ws = XLSX.utils.json_to_sheet(rows);
-    fitCols(ws);
+    const ws = createBrandedJsonSheet(rows, firm, 'SALES INVOICES & BILLING REGISTER');
     XLSX.utils.book_append_sheet(wb, ws, 'Sales Register');
     saveWorkbook(wb, `Sales_Invoice_Register_${Date.now()}.xlsx`);
   },
@@ -224,8 +253,6 @@ export const excelExporter = {
   exportSingleInvoiceToExcel(invoice = {}, firm = {}) {
     const wb = XLSX.utils.book_new();
     const rows = [
-      ['COMPANY:', firm?.name || 'SHASHWAT GROUP'],
-      ['DOCUMENT:', 'TAX INVOICE & BILL OF SUPPLY'],
       ['INVOICE NO:', invoice.invoice_number || invoice.id || 'N/A'],
       ['DATE:', formatDate(invoice.created_at || invoice.date)],
       ['CUSTOMER:', invoice.customer_name || 'Cash Customer'],
@@ -258,8 +285,7 @@ export const excelExporter = {
     rows.push(['', '', '', '', 'Tax / GST:', '', Number(invoice.tax_amount || 0)]);
     rows.push(['', '', '', '', 'Grand Total (₹):', '', Number(invoice.total_amount || calcTotal)]);
 
-    const ws = XLSX.utils.aoa_to_sheet(rows);
-    fitCols(ws);
+    const ws = createBrandedAoaSheet(rows, firm, `TAX INVOICE & BILL OF SUPPLY: ${invoice.invoice_number || 'BILL'}`);
     XLSX.utils.book_append_sheet(wb, ws, 'Tax Invoice');
     const invNo = (invoice.invoice_number || 'INV').replace(/[^a-zA-Z0-9_-]/g, '_');
     saveWorkbook(wb, `Invoice_${invNo}.xlsx`);
@@ -286,8 +312,7 @@ export const excelExporter = {
       'Insurance Expiry': formatDate(v.insurance_expiry)
     }));
 
-    const ws = XLSX.utils.json_to_sheet(rows);
-    fitCols(ws);
+    const ws = createBrandedJsonSheet(rows, firm, 'FLEET LOGISTICS & VEHICLES REGISTER');
     XLSX.utils.book_append_sheet(wb, ws, 'Fleet Register');
     saveWorkbook(wb, `Fleet_Vehicle_Register_${Date.now()}.xlsx`);
   },
@@ -295,10 +320,6 @@ export const excelExporter = {
   exportSingleVehiclePassToExcel(vehicle = {}, firm = {}) {
     const wb = XLSX.utils.book_new();
     const data = [
-      ['COMPANY:', firm?.name || 'SHASHWAT GROUP - LOGISTICS'],
-      ['DOCUMENT:', 'VEHICLE DISPATCH GATE PASS (EXCEL)'],
-      ['DATE:', new Date().toLocaleDateString('en-IN')],
-      [],
       ['PROPERTY', 'DETAILS'],
       ['Vehicle Number', vehicle.registration_number || vehicle.vehicle_no || 'N/A'],
       ['Model / Make', vehicle.model || 'Heavy Hauler'],
@@ -313,8 +334,7 @@ export const excelExporter = {
       ['Insurance Validity', formatDate(vehicle.insurance_expiry)]
     ];
 
-    const ws = XLSX.utils.aoa_to_sheet(data);
-    fitCols(ws);
+    const ws = createBrandedAoaSheet(data, firm, `VEHICLE LOGISTICS GATE PASS: ${vehicle.registration_number || vehicle.vehicle_no || 'FLEET'}`);
     XLSX.utils.book_append_sheet(wb, ws, 'Gate Pass');
     const vno = (vehicle.registration_number || vehicle.vehicle_no || 'FLEET').replace(/[^a-zA-Z0-9_-]/g, '_');
     saveWorkbook(wb, `Vehicle_Pass_${vno}.xlsx`);
@@ -341,20 +361,15 @@ export const excelExporter = {
       'Last Restocked': formatDate(it.last_restocked || it.updated_at)
     }));
 
-    const ws = XLSX.utils.json_to_sheet(rows);
-    fitCols(ws);
+    const ws = createBrandedJsonSheet(rows, firm, 'WAREHOUSE MASTER INVENTORY REGISTER');
     XLSX.utils.book_append_sheet(wb, ws, 'Master Inventory');
     saveWorkbook(wb, `Master_Inventory_Register_${Date.now()}.xlsx`);
   },
 
   exportStockSheetToExcel({ item, transactions = [], inventory = [], firm }) {
     const wb = XLSX.utils.book_new();
-    const header = [
-      ['COMPANY:', firm?.name || 'SHASHWAT GROUP'],
-      ['DOCUMENT:', item ? `STOCK LEDGER: ${item.name} (${item.sku})` : 'WAREHOUSE MASTER STOCK LEDGER'],
-      ['DATE:', new Date().toLocaleDateString('en-IN')],
-      []
-    ];
+    const title = item ? `STOCK LEDGER: ${item.name} (${item.sku})` : 'WAREHOUSE MASTER STOCK LEDGER';
+    const header = [];
 
     if (item) {
       header.push(['Item SKU:', item.sku, 'Current Balance:', `${item.current_stock} ${item.unit || 'CFT'}`]);
@@ -376,8 +391,7 @@ export const excelExporter = {
       'Notes': t.notes || 'Routine Entry'
     }));
 
-    const ws = XLSX.utils.json_to_sheet(rows, { header: Object.keys(rows[0] || {}) });
-    fitCols(ws);
+    const ws = createBrandedJsonSheet(rows, firm, title);
     XLSX.utils.book_append_sheet(wb, ws, 'Stock Ledger');
     const name = item ? item.sku : 'Master';
     saveWorkbook(wb, `Stock_Ledger_${name}_${Date.now()}.xlsx`);
@@ -402,8 +416,7 @@ export const excelExporter = {
       'Remarks / Notes': t.notes || 'Logged Entry'
     }));
 
-    const ws = XLSX.utils.json_to_sheet(rows);
-    fitCols(ws);
+    const ws = createBrandedJsonSheet(rows, firm, 'STOCK TRANSACTIONS & AUDIT HISTORY VAULT');
     XLSX.utils.book_append_sheet(wb, ws, 'Audit History');
     saveWorkbook(wb, `Stock_Transactions_History_${Date.now()}.xlsx`);
   },
@@ -411,8 +424,6 @@ export const excelExporter = {
   exportSingleTransactionVoucherToExcel(t = {}, firm = {}) {
     const wb = XLSX.utils.book_new();
     const data = [
-      ['COMPANY:', firm?.name || 'SHASHWAT GROUP'],
-      ['DOCUMENT:', 'STOCK MOVEMENT VOUCHER (EXCEL)'],
       ['VOUCHER NO:', t.reference_number || t.ref_id || 'TXN-001'],
       ['DATE:', formatDate(t.created_at || t.date)],
       [],
@@ -427,8 +438,7 @@ export const excelExporter = {
       ['Notes / Audit Log', t.notes || 'Verified Stock Movement']
     ];
 
-    const ws = XLSX.utils.aoa_to_sheet(data);
-    fitCols(ws);
+    const ws = createBrandedAoaSheet(data, firm, `STOCK MOVEMENT VOUCHER: ${t.reference_number || 'TXN'}`);
     XLSX.utils.book_append_sheet(wb, ws, 'Voucher');
     const ref = (t.reference_number || 'TXN').replace(/[^a-zA-Z0-9_-]/g, '_');
     saveWorkbook(wb, `Stock_Voucher_${ref}.xlsx`);
@@ -454,8 +464,7 @@ export const excelExporter = {
       'Assigned Drive': (c.drive_id || 'Drive A').toUpperCase(),
       'Notes': c.notes || ''
     }));
-    const wsStock = XLSX.utils.json_to_sheet(stockRows);
-    fitCols(wsStock);
+    const wsStock = createBrandedJsonSheet(stockRows, firm, 'PENDING ORDERS: STOCK IN / OUT CHALLANS');
     XLSX.utils.book_append_sheet(wb, wsStock, 'Stock In-Out');
 
     // Sheet 2: Avg Register
@@ -471,8 +480,7 @@ export const excelExporter = {
       'Storage Drive': (a.drive_id || 'Drive A').toUpperCase(),
       'Notes': a.notes || ''
     }));
-    const wsAvg = XLSX.utils.json_to_sheet(avgRows);
-    fitCols(wsAvg);
+    const wsAvg = createBrandedJsonSheet(avgRows, firm, 'PENDING ORDERS: AVG (WEIGHTED/CFT) ANALYSIS');
     XLSX.utils.book_append_sheet(wb, wsAvg, 'Avg Analysis');
 
     // Sheet 3: Vendor Orders Register
@@ -492,8 +500,7 @@ export const excelExporter = {
       'Status': (v.status || 'PENDING').toUpperCase(),
       'Storage Drive': (v.drive_id || 'Drive D').toUpperCase()
     }));
-    const wsVendor = XLSX.utils.json_to_sheet(vendorRows);
-    fitCols(wsVendor);
+    const wsVendor = createBrandedJsonSheet(vendorRows, firm, 'PENDING ORDERS: VENDOR PROCUREMENT REGISTER');
     XLSX.utils.book_append_sheet(wb, wsVendor, 'Vendor Pending Orders');
 
     saveWorkbook(wb, `Pending_Orders_Complete_Register_${Date.now()}.xlsx`);
@@ -517,18 +524,15 @@ export const excelExporter = {
       'Notes': c.notes || ''
     }));
 
-    const ws = XLSX.utils.json_to_sheet(rows);
-    fitCols(ws);
+    const suffix = type === 'ALL' ? 'All In & Out' : type === 'IN' ? 'Inward Stock' : 'Outward Stock';
+    const ws = createBrandedJsonSheet(rows, firm, `STOCK CHALLANS REGISTER (${suffix.toUpperCase()})`);
     XLSX.utils.book_append_sheet(wb, ws, 'Stock In-Out Challans');
-    const suffix = type === 'ALL' ? 'All' : type === 'IN' ? 'Inward' : 'Outward';
-    saveWorkbook(wb, `Stock_${suffix}_Challans_${Date.now()}.xlsx`);
+    saveWorkbook(wb, `Stock_${suffix.replace(/\s+/g, '_')}_Challans_${Date.now()}.xlsx`);
   },
 
   exportSingleChallanToExcel({ challan = {}, firm = {} }) {
     const wb = XLSX.utils.book_new();
     const rows = [
-      ['COMPANY:', firm?.name || 'SHASHWAT GROUP'],
-      ['DOCUMENT:', `STOCK ${challan.movement_type === 'IN' ? 'INWARD' : 'OUTWARD'} CHALLAN`],
       ['CHALLAN NO:', challan.challan_number || 'N/A'],
       ['DATE:', challan.date || new Date().toLocaleDateString('en-IN')],
       ['PARTY NAME:', challan.party_name || 'N/A'],
@@ -568,8 +572,7 @@ export const excelExporter = {
       });
     }
 
-    const ws = XLSX.utils.aoa_to_sheet(rows);
-    fitCols(ws);
+    const ws = createBrandedAoaSheet(rows, firm, `STOCK ${challan.movement_type === 'IN' ? 'INWARD' : 'OUTWARD'} CHALLAN: ${challan.challan_number || 'DOC'}`);
     XLSX.utils.book_append_sheet(wb, ws, 'Challan');
     const cno = (challan.challan_number || 'CHALLAN').replace(/[^a-zA-Z0-9_-]/g, '_');
     saveWorkbook(wb, `Challan_${cno}.xlsx`);
@@ -591,8 +594,7 @@ export const excelExporter = {
       'Remarks': a.notes || ''
     }));
 
-    const ws = XLSX.utils.json_to_sheet(rows);
-    fitCols(ws);
+    const ws = createBrandedJsonSheet(rows, firm, 'AVG (AVERAGE = WEIGHTED / CFT) ANALYSIS REGISTER');
     XLSX.utils.book_append_sheet(wb, ws, 'AVG Calculations');
     saveWorkbook(wb, `AVG_Weighted_Register_${Date.now()}.xlsx`);
   },
@@ -600,8 +602,6 @@ export const excelExporter = {
   exportSingleAvgBatchToExcel({ entry = {}, firm = {} }) {
     const wb = XLSX.utils.book_new();
     const data = [
-      ['COMPANY:', firm?.name || 'SHASHWAT GROUP'],
-      ['DOCUMENT:', 'AVG (AVERAGE) CALCULATION SHEET'],
       ['BATCH REF:', entry.batch_ref || 'AVG-BATCH'],
       ['DATE:', entry.date || new Date().toLocaleDateString('en-IN')],
       [],
@@ -616,8 +616,7 @@ export const excelExporter = {
       ['Calculation Notes', entry.notes || 'Verified Formula Average']
     ];
 
-    const ws = XLSX.utils.aoa_to_sheet(data);
-    fitCols(ws);
+    const ws = createBrandedAoaSheet(data, firm, `AVG (AVERAGE) ANALYSIS CERTIFICATE: ${entry.batch_ref || 'BATCH'}`);
     XLSX.utils.book_append_sheet(wb, ws, 'Avg Batch');
     const ref = (entry.batch_ref || 'AVG').replace(/[^a-zA-Z0-9_-]/g, '_');
     saveWorkbook(wb, `AVG_${ref}.xlsx`);
@@ -644,8 +643,7 @@ export const excelExporter = {
       'Storage Drive': (o.drive_id || 'Drive D').toUpperCase()
     }));
 
-    const ws = XLSX.utils.json_to_sheet(rows);
-    fitCols(ws);
+    const ws = createBrandedJsonSheet(rows, firm, 'VENDOR PROCUREMENT & PENDING ORDERS REGISTER');
     XLSX.utils.book_append_sheet(wb, ws, 'Vendor Orders');
     saveWorkbook(wb, `Vendor_Pending_Orders_Register_${Date.now()}.xlsx`);
   },
@@ -653,8 +651,6 @@ export const excelExporter = {
   exportSingleVendorOrderToExcel({ order = {}, firm = {} }) {
     const wb = XLSX.utils.book_new();
     const rows = [
-      ['COMPANY:', firm?.name || 'SHASHWAT GROUP'],
-      ['DOCUMENT:', 'VENDOR PURCHASE ORDER (EXCEL)'],
       ['PO NUMBER:', order.po_number || 'PO-VND-001'],
       ['ORDER DATE:', order.order_date || new Date().toLocaleDateString('en-IN')],
       ['EXPECTED DELIVERY:', order.expected_delivery_date || 'N/A'],
@@ -698,8 +694,7 @@ export const excelExporter = {
       });
     }
 
-    const ws = XLSX.utils.aoa_to_sheet(rows);
-    fitCols(ws);
+    const ws = createBrandedAoaSheet(rows, firm, `VENDOR PURCHASE ORDER (PO): ${order.po_number || 'PO'}`);
     XLSX.utils.book_append_sheet(wb, ws, 'Vendor PO');
     const po = (order.po_number || 'PO').replace(/[^a-zA-Z0-9_-]/g, '_');
     saveWorkbook(wb, `Vendor_Order_${po}.xlsx`);
@@ -722,8 +717,7 @@ export const excelExporter = {
       'Uploaded At': formatDate(f.created_at || f.date),
       'Is Recycled': f.is_recycled ? 'YES (Drive E)' : 'NO (Active Drive)'
     }));
-    const wsFiles = XLSX.utils.json_to_sheet(fileRows);
-    fitCols(wsFiles);
+    const wsFiles = createBrandedJsonSheet(fileRows, firm, 'CLOUD DATA STORAGE MANIFEST & FILE VAULT');
     XLSX.utils.book_append_sheet(wb, wsFiles, 'Files Manifest');
 
     // Sheet 2: Drives Summary
@@ -735,8 +729,7 @@ export const excelExporter = {
       'Used Space': d.used || '0 MB',
       'Status': d.status || 'Active'
     }));
-    const wsDrives = XLSX.utils.json_to_sheet(driveRows);
-    fitCols(wsDrives);
+    const wsDrives = createBrandedJsonSheet(driveRows, firm, 'CLOUD STORAGE DRIVES ARCHITECTURE & ALLOCATION');
     XLSX.utils.book_append_sheet(wb, wsDrives, 'Drives Allocation');
 
     saveWorkbook(wb, `Cloud_Drive_Storage_Manifest_${Date.now()}.xlsx`);
@@ -754,10 +747,6 @@ export const excelExporter = {
     const balanceDue = totalBilled - totalCash;
 
     const summaryData = [
-      ['COMPANY:', firm?.name || 'SHASHWAT GROUP'],
-      ['DOCUMENT:', 'EXECUTIVE OPERATIONS SUMMARY (EXCEL)'],
-      ['DATE:', new Date().toLocaleDateString('en-IN')],
-      [],
       ['EXECUTIVE METRIC', 'VALUE'],
       ['Total Billed Revenue (₹)', totalBilled],
       ['Cleared Cash / Paid (₹)', totalCash],
@@ -769,8 +758,7 @@ export const excelExporter = {
       ['Vehicles Dispatched / In Transit', vehicles.filter(v => (v.status || '').toLowerCase() === 'on_delivery').length]
     ];
 
-    const wsSummary = XLSX.utils.aoa_to_sheet(summaryData);
-    fitCols(wsSummary);
+    const wsSummary = createBrandedAoaSheet(summaryData, firm, 'EXECUTIVE COMMAND CENTER OPERATIONS SUMMARY');
     XLSX.utils.book_append_sheet(wb, wsSummary, 'Executive Summary');
 
     saveWorkbook(wb, `Executive_Operations_Report_${Date.now()}.xlsx`);

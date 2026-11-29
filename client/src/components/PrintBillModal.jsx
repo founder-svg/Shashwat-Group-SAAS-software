@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { X, Printer, Download, HardDrive, ShieldCheck, FileCheck, Pencil, Eye, FileSpreadsheet } from 'lucide-react';
 import { clientMicroPdf } from '../utils/microPdfGenerator';
 import WhatsAppModal from './WhatsAppModal';
-import { SHASHWAT_GROUP_LOGO } from '../constants/firmLogos';
+import { SHASHWAT_GROUP_LOGO, SHASHWAT_WOODS_LOGO, SHASHWAT_ASHAPURA_WOODS_LOGO } from '../constants/firmLogos';
 import { excelExporter } from '../utils/excelExport';
 
 export default function PrintBillModal({ isOpen, onClose, invoice, firm, onEdit }) {
@@ -204,7 +204,7 @@ export default function PrintBillModal({ isOpen, onClose, invoice, firm, onEdit 
         <div id="printable-bill" className="p-6 sm:p-8 text-slate-900 text-xs bg-white">
           {/* Top Auspicious & Firm Info */}
           <div className="text-center mb-1">
-            <p className="text-xs font-bold text-slate-700 tracking-wider font-serif">
+            <p className="text-sm font-black text-red-600 tracking-widest font-serif">
               ॥ श्री गणेशाय नमः ॥
             </p>
           </div>
@@ -229,12 +229,20 @@ export default function PrintBillModal({ isOpen, onClose, invoice, firm, onEdit 
           <div className="border-2 border-slate-900 rounded-t-lg overflow-hidden">
             <div className="bg-white py-3 px-4 flex items-center justify-between border-b-2 border-slate-900 gap-3">
               <div className="w-14 h-14 rounded-full shrink-0 flex items-center justify-center p-1 border-2 border-amber-600/40 bg-white overflow-hidden shadow-sm">
-                <img src={SHASHWAT_GROUP_LOGO} alt="Shashwat Group" className="max-h-full max-w-full object-contain" />
+                <img 
+                  src={isAshapura ? SHASHWAT_ASHAPURA_WOODS_LOGO : SHASHWAT_WOODS_LOGO} 
+                  alt={companyTitle} 
+                  onError={(e) => { e.currentTarget.src = SHASHWAT_GROUP_LOGO; }}
+                  className="max-h-full max-w-full object-contain" 
+                />
               </div>
               <div className="text-center flex-1">
                 <h2 className="text-lg sm:text-xl font-black text-slate-950 uppercase tracking-wide">
                   {companyTitle}
                 </h2>
+                <p className="text-[10px] font-mono font-bold text-amber-700 tracking-wider uppercase mt-0.5">
+                  {isAshapura ? 'PLYWOOD & ARCHITECTURAL VENEERS DIVISION' : 'TIMBER & SAWN WOODS DIVISION'}
+                </p>
                 <p className="text-[10px] text-slate-600 font-semibold mt-0.5">
                   PLOT NO-163-164, SHOP 1-3, SN-138 NR. VENUS SOCIETY, ANTARJAL, GANDHIDHAM KUTCH GUJARAT-370205 • Mo: +91 91379 21191, 99982-55525
                 </p>

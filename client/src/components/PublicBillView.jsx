@@ -173,7 +173,7 @@ export default function PublicBillView({ invoice, onBackToApp }) {
           
           {/* Top Auspicious Inscription */}
           <div className="text-center mb-1">
-            <p className="text-xs font-bold text-slate-800 tracking-wider font-serif">
+            <p className="text-sm font-black text-red-600 tracking-widest font-serif">
               ॥ श्री गणेशाय नमः ॥
             </p>
           </div>

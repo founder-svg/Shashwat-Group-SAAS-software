@@ -27,15 +27,19 @@ export default function StockSheetModal({
   firm,
   onOpenWhatsAppModal 
 }) {
-  // Close on Escape key press
+  // Close on Escape key press & mark modal active for print stylesheet
   useEffect(() => {
+    document.body.classList.add('modal-printable-active');
     const handleKeyDown = (e) => {
       if (e.key === 'Escape' && isOpen) {
         onClose();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.classList.remove('modal-printable-active');
+      window.removeEventListener('keydown', handleKeyDown);
+    };
   }, [isOpen, onClose]);
 
   if (!isOpen) return null;
@@ -115,14 +119,14 @@ export default function StockSheetModal({
 
   return (
     <div 
-      className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/80 backdrop-blur-sm flex justify-center items-start p-2 sm:p-6"
+      className="printable-modal-overlay fixed inset-0 z-50 overflow-y-auto bg-slate-950/80 backdrop-blur-sm flex justify-center items-start p-2 sm:p-6"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           onClose();
         }
       }}
     >
-      <div className="bg-white rounded-2xl shadow-2xl border border-slate-300 w-full max-w-4xl overflow-hidden my-2 sm:my-6 relative animate-in fade-in zoom-in-95 duration-150">
+      <div className="printable-modal-card bg-white rounded-2xl shadow-2xl border border-slate-300 w-full max-w-4xl overflow-hidden my-2 sm:my-6 relative animate-in fade-in zoom-in-95 duration-150">
         
         {/* STICKY TOP CONTROL BAR */}
         <div className="sticky top-0 z-40 bg-slate-900 text-white px-4 sm:px-6 py-3 border-b border-slate-800 shadow-lg flex flex-wrap items-center justify-between gap-2.5 no-print">
@@ -199,7 +203,7 @@ export default function StockSheetModal({
         </div>
 
         {/* Printable Stock Sheet Content */}
-        <div id="printable-stock-sheet" className="p-6 sm:p-8 text-slate-900 text-xs bg-white">
+        <div id="printable-stock-sheet" className="printable-area p-6 sm:p-8 text-slate-900 text-xs bg-white">
           {/* Top Auspicious & Firm Info */}
           <div className="text-center mb-1">
             <p className="text-sm font-black text-red-600 tracking-widest font-serif">

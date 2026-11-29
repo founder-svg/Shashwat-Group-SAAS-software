@@ -8,24 +8,138 @@
   }
 }
 
-/* Print styles for ultra-compact bills (KB size) */
+/* Universal Print Styles for CRM & ERP Documents */
 @media print {
-  body * {
-    visibility: hidden;
+  @page {
+    size: A4 portrait;
+    margin: 8mm 8mm 8mm 8mm;
   }
-  #printable-bill, #printable-bill * {
-    visibility: visible;
+
+  /* 1. Global Reset for print document layout */
+  html, body {
+    width: 100% !important;
+    height: auto !important;
+    min-height: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    overflow: visible !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
-  #printable-bill {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 100%;
-    margin: 0;
-    padding: 15px;
-    box-shadow: none !important;
-  }
-  .no-print {
+
+  /* 2. Hide all non-printable UI elements */
+  .no-print,
+  .print\:hidden,
+  [data-no-print],
+  nav,
+  aside,
+  header.no-print,
+  button:not(.print-include),
+  input:not(.print-include),
+  select:not(.print-include),
+  textarea:not(.print-include) {
     display: none !important;
+  }
+
+  /* 3. When a printable modal is OPEN (Order Confirmation, Bill, Stock Sheet, Product/Pending Order Preview) */
+  body.modal-printable-active #root > div > *:not(.printable-modal-overlay),
+  body.modal-printable-active #root > div > div.flex-1,
+  body.modal-printable-active nav,
+  body.modal-printable-active aside,
+  body.modal-printable-active main {
+    display: none !important;
+  }
+
+  body.modal-printable-active .printable-modal-overlay {
+    position: static !important;
+    background: transparent !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    height: auto !important;
+    min-height: auto !important;
+    max-height: none !important;
+    width: 100% !important;
+    overflow: visible !important;
+    display: block !important;
+    box-shadow: none !important;
+    inset: auto !important;
+    z-index: auto !important;
+  }
+
+  body.modal-printable-active .printable-modal-card {
+    position: static !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    min-height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    transform: none !important;
+    animation: none !important;
+  }
+
+  /* 4. When NO modal is active (printing page directly, e.g. Audit Trail Sheet) */
+  body:not(.modal-printable-active) .flex-1.flex.overflow-hidden,
+  body:not(.modal-printable-active) main {
+    overflow: visible !important;
+    height: auto !important;
+    max-height: none !important;
+    max-width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    display: block !important;
+  }
+
+  /* 5. Printable Area styling (crisp, vector, full width) */
+  .printable-area,
+  #printable-bill,
+  #printable-stock-sheet,
+  #printable-order-confirmation,
+  #printable-product-preview,
+  #printable-pending-order,
+  #printable-audit-sheet {
+    display: block !important;
+    visibility: visible !important;
+    position: static !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    min-height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+
+  /* 6. Avoid breaking inside table rows and important sections */
+  table {
+    page-break-inside: auto;
+    width: 100% !important;
+  }
+  tr {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+  thead {
+    display: table-header-group !important;
+  }
+  tfoot {
+    display: table-footer-group !important;
+  }
+  .print-avoid-break {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
   }
 }

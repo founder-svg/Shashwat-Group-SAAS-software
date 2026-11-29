@@ -431,8 +431,28 @@ export default function StockTransactions({
 
   return (
     <div className="space-y-6">
+      {/* Print-Only Auspicious Header for Audit Trail Sheet */}
+      <div className="hidden print:block text-center mb-6 pb-4 border-b-2 border-slate-900">
+        <p className="text-sm font-black text-red-600 tracking-widest font-serif mb-1">
+          ॥ श्री गणेशाय नमः ॥
+        </p>
+        <h1 className="text-2xl font-black text-slate-900 uppercase tracking-wide">
+          {firm?.name || 'SHASHWAT WOODS'}
+        </h1>
+        <p className="text-xs font-bold text-slate-700 uppercase tracking-wider mt-0.5">
+          Enterprise Audit Log &amp; Transaction Register
+        </p>
+        <div className="flex justify-center items-center gap-4 text-[11px] font-mono font-bold text-slate-600 mt-2">
+          <span>Scope: {getDateFilterLabel()}</span>
+          <span>&bull;</span>
+          <span>Total Records: {unifiedTimeline.length}</span>
+          <span>&bull;</span>
+          <span>Printed: {new Date().toLocaleDateString('en-IN')}</span>
+        </div>
+      </div>
+
       {/* Page Title & Mission */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 no-print">
         <div>
           <div className="flex items-center space-x-2.5">
             <div className="w-9 h-9 rounded-xl bg-slate-900 text-amber-400 flex items-center justify-center font-black shadow-md border border-slate-800">
@@ -857,7 +877,7 @@ export default function StockTransactions({
       {/* 3D GLASS FOLDER CARDS VAULT (ANIMATED CRM THEME) */}
       {/* ===================================================================== */}
       {viewMode === 'folders' && (
-        <div className="relative rounded-3xl bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 border border-slate-800 p-6 sm:p-10 overflow-hidden shadow-2xl">
+        <div className="relative rounded-3xl bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 border border-slate-800 p-6 sm:p-10 overflow-hidden shadow-2xl print:hidden">
           {/* Subtle desk dot grid background */}
           <div
             aria-hidden="true"
@@ -1047,8 +1067,7 @@ export default function StockTransactions({
       {/* ===================================================================== */}
       {/* AUDIT TABLES VIEW */}
       {/* ===================================================================== */}
-      {viewMode === 'table' && (
-        <>
+      <div id="printable-audit-sheet" className={`printable-area space-y-6 ${viewMode === 'table' ? 'block' : 'hidden print:block'}`}>
           {/* TAB 1: ALL ACTIVITIES UNIFIED TIMELINE */}
           {activeTab === 'ALL' && (
         <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
@@ -1549,8 +1568,7 @@ export default function StockTransactions({
           </div>
         </div>
       )}
-        </>
-      )}
+      </div>
 
       {/* Global WhatsApp Modal for History */}
       {whatsAppModalData && (

@@ -169,7 +169,7 @@ export default function PublicBillView({ invoice, onBackToApp }) {
         )}
 
         {/* The Commercial Invoice Document matching client sample format */}
-        <div id="printable-bill" className="bg-white text-slate-900 rounded-2xl shadow-2xl p-6 sm:p-10 border border-slate-200 text-xs font-sans">
+        <div id="printable-bill" className="printable-area bg-white text-slate-900 rounded-2xl shadow-2xl p-6 sm:p-10 border border-slate-200 text-xs font-sans">
           
           {/* Top Auspicious Inscription */}
           <div className="text-center mb-1">

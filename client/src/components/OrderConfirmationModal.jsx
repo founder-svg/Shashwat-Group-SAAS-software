@@ -177,9 +177,17 @@ export default function OrderConfirmationModal({
     }
   };
 
+  // Mark body for print stylesheet when modal is active
+  useEffect(() => {
+    document.body.classList.add('modal-printable-active');
+    return () => {
+      document.body.classList.remove('modal-printable-active');
+    };
+  }, []);
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-900/80 backdrop-blur-xs overflow-y-auto">
-      <div className="relative w-full max-w-4xl bg-white rounded-3xl shadow-2xl border-2 border-[#E5D2CB] flex flex-col max-h-[96vh] overflow-hidden my-auto animate-in fade-in duration-200">
+    <div className="printable-modal-overlay fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-900/80 backdrop-blur-xs overflow-y-auto">
+      <div className="printable-modal-card relative w-full max-w-4xl bg-white rounded-3xl shadow-2xl border-2 border-[#E5D2CB] flex flex-col max-h-[96vh] overflow-hidden my-auto animate-in fade-in duration-200">
 
         {/* ================================================================= */}
         {/* TOP TOOLBAR (EXCLUDED FROM PRINT)                                 */}
@@ -295,7 +303,7 @@ export default function OrderConfirmationModal({
         {/* MAIN PRINTABLE ORDER CONFIRMATION DOCUMENT                        */}
         {/* Matches Sample 1:1 with Red Invocation & Shashwat Brand Identity  */}
         {/* ================================================================= */}
-        <div className="p-6 sm:p-10 overflow-y-auto flex-1 font-sans text-slate-900 bg-white print:p-0 print:overflow-visible print:max-h-none">
+        <div id="printable-order-confirmation" className="printable-area p-6 sm:p-10 overflow-y-auto flex-1 font-sans text-slate-900 bg-white print:p-0 print:overflow-visible print:max-h-none">
           
           {/* Top Auspicious Invocation in Red */}
           <div className="text-center mb-2">

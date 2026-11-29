@@ -312,17 +312,30 @@ export default function OrderConfirmationModal({
             </span>
           </div>
 
-          {/* Company Brand Header */}
-          <div className="text-center mb-4">
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-[#0D3B2E] uppercase">
-              {firmName}
-            </h1>
-            <p className="text-xs sm:text-sm font-semibold text-slate-600 italic">
-              {firmTagline}
-            </p>
-            <p className="text-xs font-bold text-slate-700 mt-0.5">
-              Phone: +91-9137921191, +91-9998255525
-            </p>
+          {/* Company Brand Header with Round Glowing Logo */}
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3.5 text-center mb-4">
+            <div className="relative shrink-0">
+              <div className="absolute -inset-1 bg-gradient-to-r from-[#BD5338] to-[#E87A50] rounded-full blur-xs opacity-70"></div>
+              <div className="logo-glow-round relative w-14 h-14 rounded-full bg-white border-2 border-[#BD5338] p-1 flex items-center justify-center shrink-0 shadow-md shadow-[#BD5338]/30 ring-2 ring-[#BD5338]/25 overflow-hidden">
+                <img
+                  src={firmLogo}
+                  alt={firmName}
+                  onError={(e) => { e.currentTarget.src = SHASHWAT_GROUP_LOGO; }}
+                  className="max-h-full max-w-full object-contain"
+                />
+              </div>
+            </div>
+            <div className="text-center sm:text-left">
+              <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-[#0D3B2E] uppercase">
+                {firmName}
+              </h1>
+              <p className="text-xs sm:text-sm font-semibold text-slate-600 italic">
+                {firmTagline}
+              </p>
+              <p className="text-xs font-bold text-slate-700 mt-0.5">
+                Phone: +91-9137921191, +91-9998255525
+              </p>
+            </div>
           </div>
 
           {/* Prominent Terracotta / Orange Title Banner */}

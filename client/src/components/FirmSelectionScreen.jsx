@@ -90,8 +90,8 @@ export default function FirmSelectionScreen({
 
         {/* Official Shashwat Group Master Logo Emblem with Hindi Calligraphy */}
         <div className="mb-4 relative group">
-          <div className="absolute -inset-2 bg-gradient-to-r from-[#BD5338]/60 via-[#E87A50]/70 to-[#BD5338]/60 rounded-full blur-xl opacity-90 group-hover:opacity-100 transition duration-500"></div>
-          <div className="relative w-36 h-36 sm:w-44 sm:h-44 rounded-3xl bg-white shadow-2xl border-4 border-[#E5D2CB] ring-4 ring-[#BD5338]/40 backdrop-blur-md flex items-center justify-center p-3.5 transform hover:scale-105 transition-all duration-300 overflow-hidden mx-auto">
+          <div className="absolute -inset-3 bg-gradient-to-r from-[#BD5338] via-[#E87A50] to-[#BD5338] rounded-full blur-xl opacity-80 group-hover:opacity-100 transition duration-500 animate-pulse"></div>
+          <div className="logo-glow-round relative w-36 h-36 sm:w-44 sm:h-44 rounded-full bg-white shadow-2xl shadow-[#BD5338]/40 border-4 border-[#BD5338] ring-6 ring-[#BD5338]/20 backdrop-blur-md flex items-center justify-center p-3.5 transform hover:scale-105 transition-all duration-300 overflow-hidden mx-auto">
             <img
               src={SHASHWAT_GROUP_LOGO}
               alt="Shashwat Group Official Seal"
@@ -153,16 +153,19 @@ export default function FirmSelectionScreen({
               <div className="absolute -right-20 -top-20 w-48 h-48 bg-[#BD5338]/10 rounded-full blur-3xl group-hover:bg-[#BD5338]/20 transition-all duration-500"></div>
 
               <div>
-                {/* Firm Logo Container - Circular Frame */}
-                <div className="w-36 h-36 sm:w-44 sm:h-44 rounded-2xl mx-auto bg-[#FAF6F3] border-2 border-[#E5D2CB] shadow-md p-3 flex items-center justify-center overflow-hidden mb-5 group-hover:border-[#BD5338] group-hover:scale-105 transition-all duration-300 ring-4 ring-[#BD5338]/10">
-                  <img
-                    src={firm.logo || (firm.id === 'shashwat_ashapura_woods' ? SHASHWAT_ASHAPURA_WOODS_LOGO : SHASHWAT_WOODS_LOGO)}
-                    alt={firm.name}
-                    onError={(e) => {
-                      e.currentTarget.src = firm.id === 'shashwat_ashapura_woods' ? SHASHWAT_ASHAPURA_WOODS_LOGO : SHASHWAT_WOODS_LOGO;
-                    }}
-                    className="max-h-full max-w-full object-contain transition-transform duration-300 group-hover:scale-105"
-                  />
+                {/* Firm Logo Container - Circular Glowing Frame */}
+                <div className="relative mx-auto mb-5 w-36 h-36 sm:w-44 sm:h-44">
+                  <div className="absolute -inset-2 bg-gradient-to-r from-[#BD5338] via-[#E87A50] to-[#BD5338] rounded-full blur-md opacity-60 group-hover:opacity-90 transition duration-300"></div>
+                  <div className="logo-glow-round relative w-full h-full rounded-full bg-white border-3 border-[#BD5338] shadow-xl shadow-[#BD5338]/25 p-3.5 flex items-center justify-center overflow-hidden group-hover:scale-105 transition-all duration-300 ring-4 ring-[#BD5338]/20">
+                    <img
+                      src={firm.logo || (firm.id === 'shashwat_ashapura_woods' ? SHASHWAT_ASHAPURA_WOODS_LOGO : SHASHWAT_WOODS_LOGO)}
+                      alt={firm.name}
+                      onError={(e) => {
+                        e.currentTarget.src = firm.id === 'shashwat_ashapura_woods' ? SHASHWAT_ASHAPURA_WOODS_LOGO : SHASHWAT_WOODS_LOGO;
+                      }}
+                      className="max-h-full max-w-full object-contain transition-transform duration-300 group-hover:scale-105"
+                    />
+                  </div>
                 </div>
 
                 {/* Firm Titles & Details */}

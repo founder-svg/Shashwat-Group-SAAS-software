@@ -175,16 +175,19 @@ export default function Navbar({
       <div className="flex flex-col md:flex-row items-center justify-between gap-3">
         {/* Top Left: Active Firm Division Identity & Quick Division Switcher */}
         <div className="flex items-center space-x-3 self-start md:self-auto">
-          {/* Circular Logo Frame */}
-          <div className="w-10 h-10 rounded-2xl bg-[#FDF7F5] border-2 border-[#BD5338]/70 p-1 flex items-center justify-center shrink-0 shadow-xs overflow-hidden">
-            <img
-              src={firm?.logo || (isAshapura ? SHASHWAT_ASHAPURA_WOODS_LOGO : SHASHWAT_WOODS_LOGO)}
-              alt={firm?.name || 'Firm Logo'}
-              onError={(e) => {
-                e.currentTarget.src = isAshapura ? SHASHWAT_ASHAPURA_WOODS_LOGO : SHASHWAT_WOODS_LOGO;
-              }}
-              className="max-h-full max-w-full object-contain"
-            />
+          {/* Circular Glowing Logo Frame */}
+          <div className="relative group shrink-0">
+            <div className="absolute -inset-1 bg-gradient-to-r from-[#BD5338] to-[#E87A50] rounded-full blur-xs opacity-70 group-hover:opacity-100 transition duration-300"></div>
+            <div className="logo-glow-round relative w-10 h-10 rounded-full bg-white border-2 border-[#BD5338] p-1 flex items-center justify-center shrink-0 shadow-md shadow-[#BD5338]/25 ring-2 ring-[#BD5338]/30 overflow-hidden">
+              <img
+                src={firm?.logo || (isAshapura ? SHASHWAT_ASHAPURA_WOODS_LOGO : SHASHWAT_WOODS_LOGO)}
+                alt={firm?.name || 'Firm Logo'}
+                onError={(e) => {
+                  e.currentTarget.src = isAshapura ? SHASHWAT_ASHAPURA_WOODS_LOGO : SHASHWAT_WOODS_LOGO;
+                }}
+                className="max-h-full max-w-full object-contain"
+              />
+            </div>
           </div>
 
           <div>
@@ -298,7 +301,7 @@ export default function Navbar({
 
           {/* Active Logged-in User Profile with Official Round Framed Shashwat Logo */}
           <div className="flex items-center space-x-2 pl-2 border-l border-[#E5D2CB]">
-            <div className="w-9 h-9 rounded-full bg-white border-2 border-[#BD5338]/80 p-0.5 flex items-center justify-center shrink-0 overflow-hidden shadow-xs ring-2 ring-[#BD5338]/20">
+            <div className="logo-glow-round w-9 h-9 rounded-full bg-white border-2 border-[#BD5338] p-0.5 flex items-center justify-center shrink-0 overflow-hidden shadow-md shadow-[#BD5338]/30 ring-2 ring-[#BD5338]/25">
               <img
                 src={firm?.logo || (isAshapura ? SHASHWAT_ASHAPURA_WOODS_LOGO : SHASHWAT_WOODS_LOGO)}
                 alt="Shashwat Group Logo"

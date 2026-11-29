@@ -232,7 +232,7 @@ export default function PrintBillModal({ isOpen, onClose, invoice, firm, onEdit 
           {/* Top Banner: client company name */}
           <div className="border-2 border-slate-900 rounded-t-lg overflow-hidden">
             <div className="bg-white py-3 px-4 flex items-center justify-between border-b-2 border-slate-900 gap-3">
-              <div className="w-14 h-14 rounded-full shrink-0 flex items-center justify-center p-1 border-2 border-amber-600/40 bg-white overflow-hidden shadow-sm">
+              <div className="logo-glow-round w-14 h-14 rounded-full shrink-0 flex items-center justify-center p-1 border-2 border-[#BD5338] bg-white overflow-hidden shadow-md shadow-[#BD5338]/25 ring-2 ring-[#BD5338]/20">
                 <img 
                   src={isAshapura ? SHASHWAT_ASHAPURA_WOODS_LOGO : SHASHWAT_WOODS_LOGO} 
                   alt={companyTitle} 

@@ -31,16 +31,19 @@ export default function Sidebar({ activeTab, setActiveTab, firm }) {
         {/* Top Left: Active Division / Firm Branding */}
         <div className="p-4 border-b border-[#3E2115] bg-[#1A0C07]/80">
           <div className="flex items-center space-x-3">
-            {/* Circular Logo Frame */}
-            <div className="w-11 h-11 rounded-2xl bg-white border-2 border-[#BD5338]/70 p-1 flex items-center justify-center shrink-0 overflow-hidden shadow-sm">
-              <img
-                src={firm?.logo || (firm?.id === 'shashwat_ashapura_woods' ? SHASHWAT_ASHAPURA_WOODS_LOGO : SHASHWAT_WOODS_LOGO)}
-                alt={firm?.name || 'Firm Logo'}
-                onError={(e) => {
-                  e.currentTarget.src = firm?.id === 'shashwat_ashapura_woods' ? SHASHWAT_ASHAPURA_WOODS_LOGO : SHASHWAT_WOODS_LOGO;
-                }}
-                className="max-h-full max-w-full object-contain"
-              />
+            {/* Circular Glowing Logo Frame */}
+            <div className="relative group shrink-0">
+              <div className="absolute -inset-1 bg-gradient-to-r from-[#BD5338] to-[#E87A50] rounded-full blur-xs opacity-70 group-hover:opacity-100 transition duration-300"></div>
+              <div className="logo-glow-round relative w-11 h-11 rounded-full bg-white border-2 border-[#BD5338] p-1 flex items-center justify-center shrink-0 overflow-hidden shadow-md shadow-[#BD5338]/40 ring-2 ring-[#BD5338]/30">
+                <img
+                  src={firm?.logo || (firm?.id === 'shashwat_ashapura_woods' ? SHASHWAT_ASHAPURA_WOODS_LOGO : SHASHWAT_WOODS_LOGO)}
+                  alt={firm?.name || 'Firm Logo'}
+                  onError={(e) => {
+                    e.currentTarget.src = firm?.id === 'shashwat_ashapura_woods' ? SHASHWAT_ASHAPURA_WOODS_LOGO : SHASHWAT_WOODS_LOGO;
+                  }}
+                  className="max-h-full max-w-full object-contain"
+                />
+              </div>
             </div>
             <div className="overflow-hidden">
               <span className="block text-[10px] font-mono font-bold text-[#F7D6CB] tracking-wider uppercase truncate">

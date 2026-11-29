@@ -245,12 +245,15 @@ export default function AuthScreen({ firm, onBackToFirms, onLoginSuccess, initia
 
         {/* Shashwat Group Official Master Seal with Hindi Calligraphy */}
         <div className="flex justify-center mb-3">
-          <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-3xl bg-white shadow-lg border-2 border-[#E5D2CB] p-2 flex items-center justify-center overflow-hidden transform hover:scale-105 transition-all duration-300">
-            <img
-              src={SHASHWAT_GROUP_LOGO}
-              alt="Shashwat Group - Timber & Plywood Manufacturing"
-              className="max-h-full max-w-full object-contain"
-            />
+          <div className="relative group">
+            <div className="absolute -inset-2 bg-gradient-to-r from-[#BD5338] via-[#E87A50] to-[#BD5338] rounded-full blur-md opacity-75 group-hover:opacity-100 transition duration-500 animate-pulse"></div>
+            <div className="logo-glow-round relative w-28 h-28 sm:w-32 sm:h-32 rounded-full bg-white shadow-xl shadow-[#BD5338]/30 border-3 border-[#BD5338] ring-4 ring-[#BD5338]/25 p-2.5 flex items-center justify-center overflow-hidden transform hover:scale-105 transition-all duration-300">
+              <img
+                src={SHASHWAT_GROUP_LOGO}
+                alt="Shashwat Group - Timber & Plywood Manufacturing"
+                className="max-h-full max-w-full object-contain"
+              />
+            </div>
           </div>
         </div>
 
@@ -276,15 +279,18 @@ export default function AuthScreen({ firm, onBackToFirms, onLoginSuccess, initia
           
           {/* Active Operating Division Header */}
           <div className="flex items-center gap-3.5 pb-4 border-b border-[#F0E4DE]">
-            <div className="w-13 h-13 rounded-2xl bg-[#FDF7F5] border border-[#E5D2CB] p-1 flex items-center justify-center shrink-0 overflow-hidden shadow-2xs">
-              <img
-                src={firm?.logo || (firm?.id === 'shashwat_ashapura_woods' ? SHASHWAT_ASHAPURA_WOODS_LOGO : SHASHWAT_WOODS_LOGO)}
-                alt={firm?.name || 'Firm Logo'}
-                onError={(e) => {
-                  e.currentTarget.src = firm?.id === 'shashwat_ashapura_woods' ? SHASHWAT_ASHAPURA_WOODS_LOGO : SHASHWAT_WOODS_LOGO;
-                }}
-                className="max-h-full max-w-full object-contain"
-              />
+            <div className="relative group shrink-0">
+              <div className="absolute -inset-1 bg-gradient-to-r from-[#BD5338] to-[#E87A50] rounded-full blur-sm opacity-70 group-hover:opacity-100 transition duration-300"></div>
+              <div className="logo-glow-round relative w-16 h-16 sm:w-18 sm:h-18 rounded-full bg-white border-2 border-[#BD5338] p-1.5 flex items-center justify-center shrink-0 overflow-hidden shadow-md shadow-[#BD5338]/25 ring-2 ring-[#BD5338]/30">
+                <img
+                  src={firm?.logo || (firm?.id === 'shashwat_ashapura_woods' ? SHASHWAT_ASHAPURA_WOODS_LOGO : SHASHWAT_WOODS_LOGO)}
+                  alt={firm?.name || 'Firm Logo'}
+                  onError={(e) => {
+                    e.currentTarget.src = firm?.id === 'shashwat_ashapura_woods' ? SHASHWAT_ASHAPURA_WOODS_LOGO : SHASHWAT_WOODS_LOGO;
+                  }}
+                  className="max-h-full max-w-full object-contain"
+                />
+              </div>
             </div>
             <div className="overflow-hidden">
               <div className="flex items-center gap-1.5">

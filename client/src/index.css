@@ -8,6 +8,21 @@
   }
 }
 
+/* Elegant Glowing Effects for Round Logos & Badges */
+@keyframes logoGlowPulse {
+  0%, 100% {
+    box-shadow: 0 0 16px rgba(189, 83, 56, 0.45), 0 0 32px rgba(232, 122, 80, 0.25);
+  }
+  50% {
+    box-shadow: 0 0 26px rgba(189, 83, 56, 0.75), 0 0 50px rgba(232, 122, 80, 0.5);
+  }
+}
+
+.logo-glow-round {
+  border-radius: 9999px !important;
+  animation: logoGlowPulse 3s ease-in-out infinite;
+}
+
 /* Universal Print Styles for CRM & ERP Documents */
 @media print {
   @page {

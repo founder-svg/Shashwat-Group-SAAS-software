@@ -37,6 +37,9 @@ const targetDirs = [
 for (const target of targetDirs) {
   try {
     if (target !== clientDist) {
+      if (fs.existsSync(target)) {
+        fs.rmSync(target, { recursive: true, force: true });
+      }
       fs.mkdirSync(target, { recursive: true });
       fs.cpSync(clientDist, target, { recursive: true });
       console.log('Successfully mirrored dist to:', target);

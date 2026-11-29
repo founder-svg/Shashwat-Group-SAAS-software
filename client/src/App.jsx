@@ -611,10 +611,15 @@ export default function App() {
                 />
               )}
 
-              {/* Module 5: DATA (4x Cloud Drives - 60 GB) with Edit & Delete & Recycle Bin */}
+              {/* Module 5: DATA (Cloud Storage Drives with Chain Auto-Failover & Disaster Recovery) */}
               {activeTab === 'data' && (
                 <CloudDrive 
                   firm={selectedFirm}
+                  user={user}
+                  inventory={inventory}
+                  invoices={invoices}
+                  vehicles={vehicles}
+                  transactions={transactions}
                   driveFiles={driveFiles} 
                   onUpdateFile={handleUpdateFile}
                   onDeleteFile={handleDeleteFile}

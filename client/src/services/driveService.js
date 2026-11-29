@@ -134,19 +134,212 @@ export const driveService = {
 
   // User-chosen active storage target drive for all incoming data
   getDefaultTargetDrive() {
-    if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem(LOCAL_TARGET_DRIVE_KEY);
-      if (saved && ['drive_a', 'drive_b', 'drive_c', 'drive_d'].includes(saved)) {
-        return saved;
-      }
-    }
-    return 'drive_a';
+    // If chain auto-failover is active, resolve target through the chain
+    return this.getActiveTargetDriveForSave();
   },
 
   setDefaultTargetDrive(driveId) {
     if (typeof window !== 'undefined') {
       localStorage.setItem(LOCAL_TARGET_DRIVE_KEY, driveId);
     }
+  },
+
+  // --------------------------------------------------------------------------
+  // DRIVE CHAIN CASCADE SYSTEM (A -> B -> C -> D Auto-Failover & Rotation)
+  // --------------------------------------------------------------------------
+  getChainStates() {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('shashwat_drive_chain_states');
+      if (saved) {
+        try {
+          return JSON.parse(saved);
+        } catch (e) {}
+      }
+    }
+    return {
+      drive_a: { is_full: false, simulated_full: false },
+      drive_b: { is_full: false, simulated_full: false },
+      drive_c: { is_full: false, simulated_full: false },
+      drive_d: { is_full: false, simulated_full: false }
+    };
+  },
+
+  setDriveFullState(driveId, isFull) {
+    if (typeof window !== 'undefined') {
+      const states = this.getChainStates();
+      states[driveId] = { is_full: !!isFull, simulated_full: !!isFull };
+      localStorage.setItem('shashwat_drive_chain_states', JSON.stringify(states));
+      
+      const hierarchy = this.getChainHierarchy();
+      window.dispatchEvent(new CustomEvent('shashwat_drive_chain_updated', { detail: { states, hierarchy } }));
+
+      // If all drives become full, fire storage alarm!
+      if (hierarchy.allDrivesFull) {
+        window.dispatchEvent(new CustomEvent('shashwat_storage_alarm', { detail: { reason: 'ALL_DRIVES_FULL', hierarchy } }));
+      }
+      return hierarchy;
+    }
+    return null;
+  },
+
+  resetDriveChain() {
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem('shashwat_drive_chain_states');
+      const hierarchy = this.getChainHierarchy();
+      window.dispatchEvent(new CustomEvent('shashwat_drive_chain_updated', { detail: { states: {}, hierarchy } }));
+      return hierarchy;
+    }
+    return null;
+  },
+
+  getChainHierarchy() {
+    const states = this.getChainStates();
+    const activeDriveIds = ['drive_a', 'drive_b', 'drive_c', 'drive_d'];
+    const drivesConfig = this.getDrivesConfig();
+
+    const chain = [];
+    let primaryDriveId = null;
+    let secondaryDriveId = null;
+    let archiveDriveId = null;
+    let coldBackupDriveId = null;
+    const availableDrives = [];
+
+    activeDriveIds.forEach((id) => {
+      const isFull = !!(states[id]?.is_full || states[id]?.simulated_full);
+      if (!isFull) {
+        availableDrives.push(id);
+      }
+    });
+
+    // Dynamic rotation cascade:
+    // If A is not full -> A = Primary, B = Secondary, C = Extended Archive, D = Cold Backup
+    // If A is full -> A = Full (Locked), B = Primary, C = Secondary, D = Cold Backup & Archive
+    // If A & B are full -> A & B = Full, C = Primary, D = Secondary
+    // If A, B & C are full -> A, B, C = Full, D = Primary
+    // If A, B, C & D are full -> ALL FULL (Alarm sent via Gmail)
+    if (availableDrives.length > 0) {
+      primaryDriveId = availableDrives[0];
+      secondaryDriveId = availableDrives[1] || null;
+      archiveDriveId = availableDrives[2] || null;
+      coldBackupDriveId = availableDrives[3] || null;
+    }
+
+    activeDriveIds.forEach(id => {
+      const isFull = !!(states[id]?.is_full || states[id]?.simulated_full);
+      const conf = drivesConfig.find(d => d.id === id) || { name: id.toUpperCase(), label: 'Drive' };
+      let roleLabel = 'Standby Storage';
+      let roleBadge = 'STANDBY';
+      let roleColor = 'blue';
+
+      if (isFull) {
+        roleLabel = 'Full (Locked - Auto-Rerouted)';
+        roleBadge = 'FULL (LOCKED)';
+        roleColor = 'rose';
+      } else if (id === primaryDriveId) {
+        roleLabel = 'Primary Active Storage (Live Saves)';
+        roleBadge = 'PRIMARY ACTIVE';
+        roleColor = 'emerald';
+      } else if (id === secondaryDriveId) {
+        roleLabel = 'Secondary Standby Storage (Next in Line)';
+        roleBadge = 'SECONDARY STANDBY';
+        roleColor = 'blue';
+      } else if (id === archiveDriveId) {
+        roleLabel = 'Extended Archive Storage';
+        roleBadge = 'EXTENDED ARCHIVE';
+        roleColor = 'purple';
+      } else if (id === coldBackupDriveId) {
+        roleLabel = 'Cold Backup & Deep Vault';
+        roleBadge = 'COLD BACKUP';
+        roleColor = 'amber';
+      }
+
+      chain.push({
+        id,
+        name: conf.name,
+        email: conf.email,
+        folder_id: conf.folder_id,
+        is_full: isFull,
+        is_primary: id === primaryDriveId,
+        roleLabel,
+        roleBadge,
+        roleColor
+      });
+    });
+
+    const allDrivesFull = availableDrives.length === 0;
+
+    return {
+      chain,
+      primaryDriveId,
+      secondaryDriveId,
+      archiveDriveId,
+      coldBackupDriveId,
+      activeTargetDriveId: primaryDriveId,
+      allDrivesFull,
+      availableCount: availableDrives.length
+    };
+  },
+
+  // Auto-failover resolver for every save across the CRM
+  getActiveTargetDriveForSave(preferredDriveId = null) {
+    const hierarchy = this.getChainHierarchy();
+    const states = this.getChainStates();
+
+    if (hierarchy.allDrivesFull) {
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('shashwat_storage_alarm', { detail: { reason: 'ALL_DRIVES_FULL', hierarchy } }));
+      }
+      return null;
+    }
+
+    // If a specific drive was requested, verify it is not full
+    if (preferredDriveId && preferredDriveId !== 'auto' && preferredDriveId !== 'chain') {
+      const isPreferredFull = !!(states[preferredDriveId]?.is_full || states[preferredDriveId]?.simulated_full);
+      if (!isPreferredFull) {
+        return preferredDriveId;
+      }
+      console.warn(`[Auto Chain Failover]: Target ${preferredDriveId} is FULL. Automatically rerouting to active primary: ${hierarchy.primaryDriveId}`);
+    }
+
+    // Fall back to current primary in the chain (A -> B -> C -> D)
+    return hierarchy.primaryDriveId || 'drive_a';
+  },
+
+  // Generates and triggers the Gmail Storage Exhaustion Alarm
+  sendGmailStorageAlarm({ userEmail = 'admin@shashwatgroup.com', userName = 'Administrator (HQ)', firmName = 'Shashwat Group' } = {}) {
+    const today = new Date().toLocaleString('en-IN');
+    const recipient = userEmail || 'admin@shashwatgroup.com';
+    const subject = encodeURIComponent(`[CRITICAL CRM STORAGE ALARM] All 4 Cloud Drives Full - Auto-Failover Exhausted (${firmName})`);
+    
+    const body = encodeURIComponent(
+      `URGENT STORAGE ALARM - SHASHWAT GROUP ENTERPRISE CRM\n` +
+      `----------------------------------------------------------------------\n` +
+      `Date & Time: ${today}\n` +
+      `Recipient User: ${userName} (${recipient})\n` +
+      `Affected Firm: ${firmName}\n` +
+      `System State: CRITICAL STORAGE EXHAUSTION (ALL DRIVES FULL)\n\n` +
+      `INCIDENT SUMMARY:\n` +
+      `- Drive A (Primary 15GB): 100% Full (Locked)\n` +
+      `- Drive B (Secondary 15GB): 100% Full (Locked)\n` +
+      `- Drive C (Extended Archive 15GB): 100% Full (Locked)\n` +
+      `- Drive D (Cold Backup 15GB): 100% Full (Locked)\n\n` +
+      `AUTOMATIC CASCADE FAILOVER STATUS:\n` +
+      `All 4 sequential storage tiers in the drive chain (A -> B -> C -> D) have been exhausted.\n` +
+      `To prevent accidental data loss or file overwrite, new automatic saves are currently on hold.\n\n` +
+      `IMMEDIATE ACTIONS REQUIRED:\n` +
+      `1. Log in to Shashwat Group CRM -> DATA (Storage Drives).\n` +
+      `2. Download a complete Disaster Recovery Archive (ZIP or Master JSON) from the Disaster Recovery Vault.\n` +
+      `3. Empty Recycle Bin (Drive E) or connect additional Google Drive storage.\n` +
+      `4. In Drive Config, reset or unlock drive quotas.\n\n` +
+      `----------------------------------------------------------------------\n` +
+      `Automated Notification generated by Shashwat Group SaaS CRM Engine.\n`
+    );
+
+    const mailtoUrl = `mailto:${recipient}?subject=${subject}&body=${body}`;
+    if (typeof window !== 'undefined') {
+      window.open(mailtoUrl, '_blank');
+    }
+    return mailtoUrl;
   },
 
   async getFiles(driveId = null, category = null) {
@@ -175,13 +368,23 @@ export const driveService = {
     return { data: getCachedFiles(), error: null };
   },
 
-  async addFileRecord({ fileName, folderCategory, fileSizeKB, driveId = null, webViewLink }) {
+  async addFileRecord({ fileName, folderCategory, fileSizeKB, driveId = null, webViewLink, title }) {
     const files = getCachedFiles();
-    const targetDrive = driveId || this.getDefaultTargetDrive() || 'drive_a';
+    const targetDrive = this.getActiveTargetDriveForSave(driveId);
+    
+    if (!targetDrive) {
+      return { 
+        data: null, 
+        error: { 
+          message: 'CRITICAL STORAGE EXHAUSTION: All cloud storage drives (Drive A, B, C, D) are full. Alarm alert sent to user Gmail.' 
+        } 
+      };
+    }
+
     const newFile = {
       id: `df-${Date.now()}`,
       file_name: fileName,
-      title: fileName.replace(/\.[^/.]+$/, ""),
+      title: title || fileName.replace(/\.[^/.]+$/, ""),
       folder_category: folderCategory || 'Operations',
       category: folderCategory || 'Operations',
       file_size_kb: Number(fileSizeKB) || 5.0,

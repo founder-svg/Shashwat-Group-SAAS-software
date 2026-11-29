@@ -1,14 +1,16 @@
-import React from 'react';
-import { HardDrive, CheckCircle2 } from 'lucide-react';
-import { MULTI_DRIVES } from '../services/driveService';
+import React, { useMemo } from 'react';
+import { HardDrive, CheckCircle2, ShieldAlert, Zap } from 'lucide-react';
+import { MULTI_DRIVES, driveService } from '../services/driveService';
 
 export default function DriveSelector({
   value = 'drive_a',
   onChange,
   label = 'Cloud Storage Target Drive',
-  helpText = 'Choose which 15GB Google Drive to store this record (75GB Total Storage)'
+  helpText = 'Sequential failover chain: Drive A -> Drive B -> Drive C -> Drive D.'
 }) {
   const activeDrives = MULTI_DRIVES.filter(d => !d.is_recycle_bin);
+  const hierarchy = useMemo(() => driveService.getChainHierarchy(), [value]);
+  const states = useMemo(() => driveService.getChainStates(), [value]);
 
   const driveThemes = {
     drive_a: {
@@ -37,23 +39,43 @@ export default function DriveSelector({
     }
   };
 
+  const isSelectedDriveFull = !!(states[value]?.is_full || states[value]?.simulated_full);
+
   return (
     <div className="space-y-1.5">
       <div className="flex items-center justify-between">
         <label className="block text-xs font-bold text-slate-800 flex items-center gap-1.5">
           <HardDrive className="w-3.5 h-3.5 text-blue-600" />
           <span>{label}</span>
-          <span className="text-[10px] font-normal text-slate-500">(Choose Drive)</span>
+          <span className="text-[10px] font-normal text-slate-500">(Chain Cascade)</span>
         </label>
-        <span className="text-[10px] font-mono font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
-          💾 {value?.replace('_', ' ').toUpperCase()} SELECTED
-        </span>
+
+        <div className="flex items-center gap-1.5">
+          <span className="text-[10px] font-mono font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200 flex items-center gap-1">
+            <Zap className="w-3 h-3 text-amber-500" />
+            <span>ACTIVE PRIMARY: {(hierarchy.primaryDriveId || 'DRIVE A').replace('_', ' ').toUpperCase()}</span>
+          </span>
+        </div>
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
         {activeDrives.map((d) => {
           const isSelected = value === d.id;
+          const isFull = !!(states[d.id]?.is_full || states[d.id]?.simulated_full);
+          const isPrimary = hierarchy.primaryDriveId === d.id;
+          const isSecondary = hierarchy.secondaryDriveId === d.id;
+          const isArchive = hierarchy.archiveDriveId === d.id;
+          const isCold = hierarchy.coldBackupDriveId === d.id;
+
           const theme = driveThemes[d.id] || driveThemes.drive_a;
+
+          let roleTag = isPrimary ? 'PRIMARY' : isSecondary ? 'SECONDARY' : isArchive ? 'ARCHIVE' : isCold ? 'COLD BACKUP' : 'STANDBY';
+          let roleTagColor = isPrimary ? 'bg-emerald-600 text-white' : isSecondary ? 'bg-blue-600 text-white' : isArchive ? 'bg-purple-600 text-white' : 'bg-slate-600 text-white';
+
+          if (isFull) {
+            roleTag = 'FULL (LOCKED)';
+            roleTagColor = 'bg-rose-600 text-white';
+          }
 
           return (
             <button
@@ -61,7 +83,11 @@ export default function DriveSelector({
               type="button"
               onClick={() => onChange && onChange(d.id)}
               className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between relative ${
-                isSelected ? theme.activeBg : theme.inactiveBg
+                isFull 
+                  ? 'bg-rose-50/60 border-rose-300 text-slate-700 opacity-90'
+                  : isSelected 
+                    ? theme.activeBg 
+                    : theme.inactiveBg
               }`}
             >
               <div className="flex items-center justify-between mb-1">
@@ -69,26 +95,39 @@ export default function DriveSelector({
                   {d.name}
                 </span>
                 {isSelected ? (
-                  <CheckCircle2 className={`w-3.5 h-3.5 ${theme.accent}`} />
+                  <CheckCircle2 className={`w-3.5 h-3.5 ${isFull ? 'text-rose-600' : theme.accent}`} />
                 ) : (
                   <span className="text-[9px] font-bold text-slate-400">15 GB</span>
                 )}
               </div>
-              <p className="text-[10px] text-slate-500 leading-tight truncate">
-                {d.label}
-              </p>
-              <div className="mt-1 flex items-center justify-between">
-                <span className={`text-[9px] font-bold px-1.5 py-0.2 rounded ${isSelected ? theme.badge : 'bg-slate-100 text-slate-600'}`}>
-                  15 GB
+
+              <div className="my-0.5">
+                <span className={`text-[8.5px] font-black uppercase px-1.5 py-0.5 rounded tracking-wider block text-center ${roleTagColor}`}>
+                  {roleTag}
                 </span>
-                <span className="text-[9px] font-mono text-slate-400">G-Drive</span>
+              </div>
+
+              <div className="mt-1 flex items-center justify-between">
+                <span className="text-[9px] font-bold text-slate-500">
+                  {isFull ? 'Space 0 MB' : 'Available'}
+                </span>
+                <span className="text-[9px] font-mono text-slate-400">Google Drive</span>
               </div>
             </button>
           );
         })}
       </div>
 
-      {helpText && (
+      {isSelectedDriveFull && (
+        <div className="flex items-center gap-1.5 p-2 rounded-lg bg-amber-50 border border-amber-300 text-amber-900 text-[11px] font-semibold animate-in fade-in">
+          <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0" />
+          <span>
+            {value.replace('_', ' ').toUpperCase()} is marked FULL. The chain will automatically failover and store this record on <strong>{hierarchy.primaryDriveId?.replace('_', ' ').toUpperCase()}</strong>.
+          </span>
+        </div>
+      )}
+
+      {helpText && !isSelectedDriveFull && (
         <p className="text-[10px] text-slate-500 italic">
           {helpText}
         </p>

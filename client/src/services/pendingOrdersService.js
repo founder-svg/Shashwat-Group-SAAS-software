@@ -288,7 +288,7 @@ export const pendingOrdersService = {
 
   addChallan(challan) {
     const list = this.getChallans();
-    const targetDrive = challan.drive_id || driveService.getDefaultTargetDrive() || 'drive_a';
+    const targetDrive = driveService.getActiveTargetDriveForSave(challan.drive_id) || 'drive_a';
     const newRecord = {
       ...challan,
       id: challan.id || `ch-${Date.now()}`,
@@ -389,7 +389,7 @@ export const pendingOrdersService = {
 
   addVendorOrder(order) {
     const list = this.getVendorOrders();
-    const targetDrive = order.drive_id || driveService.getDefaultTargetDrive() || 'drive_a';
+    const targetDrive = driveService.getActiveTargetDriveForSave(order.drive_id) || 'drive_a';
     const newRecord = {
       ...order,
       id: order.id || `vo-${Date.now()}`,
@@ -498,7 +498,7 @@ export const pendingOrdersService = {
 
   addAvgEntry(entry) {
     const list = this.getAvgEntries();
-    const targetDrive = entry.drive_id || driveService.getDefaultTargetDrive() || 'drive_a';
+    const targetDrive = driveService.getActiveTargetDriveForSave(entry.drive_id) || 'drive_a';
     const computedAvg = this.calculateAvg(entry.weighted_value, entry.cft);
     const newRecord = {
       ...entry,

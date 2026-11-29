@@ -22,16 +22,40 @@ import {
   Send,
   UploadCloud,
   FileCheck,
-  FileSpreadsheet
+  FileSpreadsheet,
+  ShieldAlert,
+  Zap,
+  Mail,
+  FileArchive,
+  Copy,
+  Link,
+  RefreshCw,
+  ArrowRight,
+  Lock,
+  Unlock,
+  Radio
 } from 'lucide-react';
 import { driveService, MULTI_DRIVES } from '../services/driveService';
 import { moduleWhatsApp } from '../utils/moduleWhatsAppSharer';
 import WhatsAppModal from '../components/WhatsAppModal';
 import { clientMicroPdf } from '../utils/microPdfGenerator';
 import { excelExporter } from '../utils/excelExport';
+import { disasterRecovery } from '../utils/disasterRecovery';
+import { pendingOrdersService } from '../services/pendingOrdersService';
 
-export default function CloudDrive({ firm, driveFiles = [], onUpdateFile, onDeleteFile, onReloadData }) {
-  // Navigation: 'all' | 'drive_a' | 'drive_b' | 'drive_c' | 'recycle_bin'
+export default function CloudDrive({ 
+  firm, 
+  user,
+  inventory = [],
+  invoices = [],
+  vehicles = [],
+  transactions = [],
+  driveFiles = [], 
+  onUpdateFile, 
+  onDeleteFile, 
+  onReloadData 
+}) {
+  // Navigation: 'all' | 'drive_a' | 'drive_b' | 'drive_c' | 'drive_d' | 'recycle_bin'
   const [selectedDrive, setSelectedDrive] = useState('all');
   const [activeCategory, setActiveCategory] = useState('ALL');
   const [searchKeyword, setSearchKeyword] = useState('');
@@ -49,12 +73,6 @@ export default function CloudDrive({ firm, driveFiles = [], onUpdateFile, onDele
   const [uploadDriveId, setUploadDriveId] = useState(() => driveService.getDefaultTargetDrive());
   const [uploadSizeKB, setUploadSizeKB] = useState(125);
 
-  const handleSelectDefaultTargetDrive = (driveId) => {
-    driveService.setDefaultTargetDrive(driveId);
-    setDefaultTargetDriveState(driveId);
-    setUploadDriveId(driveId);
-  };
-
   const [isDriveConfigOpen, setIsDriveConfigOpen] = useState(false);
   const [drivesConfig, setDrivesConfig] = useState(() => driveService.getDrivesConfig());
   const [whatsAppDriveFile, setWhatsAppDriveFile] = useState(null);
@@ -62,6 +80,18 @@ export default function CloudDrive({ firm, driveFiles = [], onUpdateFile, onDele
   // Load all files (active + recycle bin) directly from service for fresh state
   const [localFiles, setLocalFiles] = useState([]);
   const [stats, setStats] = useState(() => driveService.getMultiDriveStats());
+
+  // --------------------------------------------------------------------------
+  // DRIVE CHAIN CASCADE SYSTEM STATE
+  // --------------------------------------------------------------------------
+  const [chainHierarchy, setChainHierarchy] = useState(() => driveService.getChainHierarchy());
+  const [chainStates, setChainStates] = useState(() => driveService.getChainStates());
+  const [isDisasterRecoveryOpen, setIsDisasterRecoveryOpen] = useState(false);
+  const [isStorageAlarmModalOpen, setIsStorageAlarmModalOpen] = useState(false);
+  const [restoreStatus, setRestoreStatus] = useState(null);
+  const [cloudLinkInfo, setCloudLinkInfo] = useState(null);
+  const [copiedLink, setCopiedLink] = useState(false);
+  const [isGeneratingZip, setIsGeneratingZip] = useState(false);
 
   const refreshFiles = async () => {
     const res = await driveService.getAllFilesRaw();
@@ -74,6 +104,30 @@ export default function CloudDrive({ firm, driveFiles = [], onUpdateFile, onDele
   useEffect(() => {
     refreshFiles();
   }, [driveFiles]);
+
+  // Listen to chain updates & storage exhaustion alarms
+  useEffect(() => {
+    const handleChainUpdate = () => {
+      const h = driveService.getChainHierarchy();
+      setChainHierarchy(h);
+      setChainStates(driveService.getChainStates());
+      setDefaultTargetDriveState(driveService.getDefaultTargetDrive());
+    };
+
+    const handleAlarm = () => {
+      const h = driveService.getChainHierarchy();
+      setChainHierarchy(h);
+      setIsStorageAlarmModalOpen(true);
+    };
+
+    window.addEventListener('shashwat_drive_chain_updated', handleChainUpdate);
+    window.addEventListener('shashwat_storage_alarm', handleAlarm);
+
+    return () => {
+      window.removeEventListener('shashwat_drive_chain_updated', handleChainUpdate);
+      window.removeEventListener('shashwat_storage_alarm', handleAlarm);
+    };
+  }, []);
 
   // Current active files vs Recycle Bin files
   const activeFiles = useMemo(() => {
@@ -121,115 +175,243 @@ export default function CloudDrive({ firm, driveFiles = [], onUpdateFile, onDele
     { id: 'Accounts', name: 'Accounts & Vouchers' },
   ];
 
-  // Actions
+  // Chain actions
+  const handleToggleDriveFull = (driveId) => {
+    const currentIsFull = !!(chainStates[driveId]?.is_full || chainStates[driveId]?.simulated_full);
+    const updatedHierarchy = driveService.setDriveFullState(driveId, !currentIsFull);
+    if (updatedHierarchy?.allDrivesFull) {
+      setIsStorageAlarmModalOpen(true);
+    }
+  };
+
+  const handleResetChain = () => {
+    driveService.resetDriveChain();
+    setChainHierarchy(driveService.getChainHierarchy());
+    setChainStates(driveService.getChainStates());
+  };
+
+  const handleSendGmailStorageAlarm = () => {
+    driveService.sendGmailStorageAlarm({
+      userEmail: user?.email || 'admin@shashwatgroup.com',
+      userName: user?.name || `${user?.firstName || 'Admin'} ${user?.lastName || ''}`,
+      firmName: firm?.name || 'Shashwat Group'
+    });
+  };
+
+  // Compile full CRM database for disaster recovery
+  const getCompiledMasterData = () => {
+    const challans = pendingOrdersService.getChallans();
+    const avgEntries = pendingOrdersService.getAvgEntries();
+    const vendorOrders = pendingOrdersService.getVendorOrders();
+
+    return disasterRecovery.compileMasterDatabase({
+      firm,
+      user,
+      products: inventory,
+      invoices,
+      vehicles,
+      inventory,
+      transactions,
+      driveFiles: localFiles,
+      challans,
+      avgEntries,
+      vendorOrders
+    });
+  };
+
+  // Disaster Recovery Handlers
+  const handleDownloadMasterJson = () => {
+    const data = getCompiledMasterData();
+    disasterRecovery.downloadMasterJsonDatabase(data);
+  };
+
+  const handleDownloadZipBundle = async () => {
+    setIsGeneratingZip(true);
+    try {
+      const data = getCompiledMasterData();
+      await disasterRecovery.downloadDisasterRecoveryZip(data);
+    } finally {
+      setIsGeneratingZip(false);
+    }
+  };
+
+  const handleGenerateCloudLink = () => {
+    const data = getCompiledMasterData();
+    const info = disasterRecovery.generateCloudRestoreLink(data);
+    setCloudLinkInfo(info);
+  };
+
+  const handleCopyCloudLink = () => {
+    if (cloudLinkInfo?.cloudRestoreUrl) {
+      navigator.clipboard.writeText(cloudLinkInfo.cloudRestoreUrl);
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 3000);
+    }
+  };
+
+  const handleRestoreFileSelected = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      try {
+        const content = event.target?.result;
+        const result = disasterRecovery.restoreDatabaseFromJson(content);
+        if (result.success) {
+          setRestoreStatus({
+            success: true,
+            message: `Successfully restored database! Products: ${result.restoredCounts.products}, Invoices: ${result.restoredCounts.invoices}, Vehicles: ${result.restoredCounts.vehicles}, Inventory: ${result.restoredCounts.inventory}, Documents: ${result.restoredCounts.driveFiles}.`
+          });
+          refreshFiles();
+          if (onReloadData) onReloadData();
+        } else {
+          setRestoreStatus({ success: false, message: result.error || 'Failed to restore backup.' });
+        }
+      } catch (err) {
+        setRestoreStatus({ success: false, message: err.message || 'Error processing backup file.' });
+      }
+    };
+    reader.readAsText(file);
+  };
+
+  // Upload file action
   const handleUploadSubmit = async (e) => {
     e.preventDefault();
     if (!uploadFileName.trim()) {
       alert('Please enter a document name.');
       return;
     }
-    const safeName = uploadFileName.endsWith('.pdf') ? uploadFileName : `${uploadFileName}.pdf`;
-    await driveService.addFileRecord({
-      fileName: safeName,
+
+    const res = await driveService.addFileRecord({
+      fileName: uploadFileName.endsWith('.pdf') ? uploadFileName : `${uploadFileName}.pdf`,
       folderCategory: uploadCategory,
       fileSizeKB: uploadSizeKB,
-      driveId: uploadDriveId,
-      webViewLink: 'https://drive.google.com'
+      driveId: uploadDriveId
     });
-    setUploadFileName('');
-    setIsUploadModalOpen(false);
-    refreshFiles();
-    if (onReloadData) onReloadData();
-  };
 
-  const handleEditSubmit = async (e) => {
-    e.preventDefault();
-    if (!editName.trim()) {
-      alert('File name cannot be empty');
+    if (res.error) {
+      alert(res.error.message);
       return;
     }
+
+    setIsUploadModalOpen(false);
+    setUploadFileName('');
+    refreshFiles();
+  };
+
+  // Edit file action
+  const handleEditSubmit = async (e) => {
+    e.preventDefault();
+    if (!editingFile) return;
+
     await driveService.updateFile(editingFile.id, {
-      file_name: editName.trim(),
+      file_name: editName,
       folder_category: editCategory,
       drive_id: editDriveId
     });
+
     setEditingFile(null);
     refreshFiles();
-    if (onReloadData) onReloadData();
   };
 
-  const handleMoveDrive = async (file, targetDriveId) => {
-    await driveService.moveFile(file.id, targetDriveId);
-    refreshFiles();
-    if (onReloadData) onReloadData();
-  };
-
-  const handleSoftDelete = async (file) => {
-    if (confirm(`Move "${file.file_name}" to Drive E (Recycle Bin)?\n\nYou can restore it at any time.`)) {
-      await driveService.deleteFile(file.id, false);
-      refreshFiles();
-      if (onReloadData) onReloadData();
+  // Delete / Soft delete action
+  const handleDeleteAction = async (file) => {
+    if (file.is_deleted) {
+      if (confirm(`Permanently delete "${file.file_name}" from Drive E (Recycle Bin)? This cannot be undone.`)) {
+        await driveService.deleteFile(file.id, true);
+        refreshFiles();
+      }
+    } else {
+      if (confirm(`Move "${file.file_name}" to Drive E (Recycle Bin)?`)) {
+        await driveService.deleteFile(file.id, false);
+        refreshFiles();
+      }
     }
   };
 
-  const handleRestoreFile = async (file) => {
+  // Restore action
+  const handleRestoreAction = async (file) => {
     await driveService.restoreFile(file.id);
     refreshFiles();
-    if (onReloadData) onReloadData();
   };
 
-  const handlePermanentDelete = async (file) => {
-    if (confirm(`PERMANENT DELETE WARNING:\n\nAre you sure you want to permanently erase "${file.file_name}"?\n\nThis cannot be undone.`)) {
-      await driveService.deleteFile(file.id, true);
-      refreshFiles();
-      if (onReloadData) onReloadData();
-    }
-  };
-
+  // Empty Recycle Bin
   const handleEmptyRecycleBin = async () => {
-    if (confirm("EMPTY RECYCLE BIN WARNING:\n\nAre you sure you want to permanently erase ALL deleted documents in Drive E (Recycle Bin)?")) {
+    if (confirm('Permanently wipe all files in Drive E (Recycle Bin)?')) {
       await driveService.emptyRecycleBin();
       refreshFiles();
-      if (onReloadData) onReloadData();
     }
   };
 
-  const handleDownloadPdf = (file) => {
-    clientMicroPdf.generateAndDownload({
-      title: file.file_name || 'Document',
-      subtitle: `${firm?.name || 'Shashwat Group'} Cloud Archive • ${file.drive_id?.toUpperCase() || 'DRIVE A'}`,
-      companyName: firm?.name || 'Shashwat Group',
-      data: [
-        { label: 'Document Name', value: file.file_name },
-        { label: 'Category', value: file.folder_category || file.category || 'General' },
-        { label: 'Cloud Storage Drive', value: (file.drive_id || 'drive_a').toUpperCase() },
-        { label: 'File Size', value: `${file.file_size_kb || 5} KB` },
-        { label: 'Archived Date', value: file.created_at || file.uploaded_at || '2026-11-28' },
-        { label: 'Google Drive Sync', value: 'Verified & Securely Synced' }
-      ]
-    });
-  };
-
-  const getDriveBadge = (driveId) => {
-    if (driveId === 'drive_b') {
-      return <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">Drive B (15GB)</span>;
-    }
-    if (driveId === 'drive_c') {
-      return <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200">Drive C (15GB)</span>;
-    }
-    if (driveId === 'drive_d') {
-      return <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">Drive D (15GB)</span>;
-    }
-    if (driveId === 'recycle_bin') {
-      return <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">Drive E (Recycle Bin)</span>;
-    }
-    return <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">Drive A (15GB)</span>;
-  };
+  const userEmail = user?.email || 'admin@shashwatgroup.com';
+  const userName = user?.name || `${user?.firstName || 'Admin'} ${user?.lastName || ''}`;
 
   return (
     <div className="space-y-6">
+      
       {/* ===================================================================== */}
-      {/* 1. TOP HEADER & UNIFIED MULTI-DRIVE CAPACITY GAUGE                     */}
+      {/* CRITICAL STORAGE EXHAUSTION ALARM BANNER (When all drives full)       */}
+      {/* ===================================================================== */}
+      {chainHierarchy.allDrivesFull && (
+        <div className="bg-gradient-to-r from-red-600 via-rose-700 to-red-600 text-white rounded-2xl p-5 shadow-lg border-2 border-red-400 animate-pulse flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+          <div className="flex items-center space-x-3.5">
+            <div className="w-11 h-11 rounded-xl bg-white/20 border border-white/40 flex items-center justify-center shrink-0">
+              <ShieldAlert className="w-6 h-6 text-white" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-black uppercase tracking-wider px-2 py-0.5 rounded bg-black/30 text-red-200">
+                  CRITICAL STORAGE EXHAUSTION ALARM
+                </span>
+                <span className="text-[11px] font-mono font-bold text-red-100">
+                  ALL 4 CLOUD DRIVES FULL (100%)
+                </span>
+              </div>
+              <h3 className="text-base font-black tracking-tight text-white mt-0.5">
+                Drive A, B, C &amp; D Capacity Exhausted &bull; Auto-Failover Sequence Blocked
+              </h3>
+              <p className="text-xs text-red-100 mt-1 max-w-2xl leading-relaxed">
+                Emergency alert dispatched to registered admin Gmail: <strong>{userEmail}</strong>. New automatic document saves are paused to protect against data overwrite.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 self-end md:self-auto shrink-0">
+            <button
+              type="button"
+              onClick={handleSendGmailStorageAlarm}
+              className="px-3.5 py-2 rounded-xl bg-white text-red-700 hover:bg-red-50 text-xs font-black transition shadow-md flex items-center gap-1.5 cursor-pointer"
+              title="Open pre-composed alert email in Gmail"
+            >
+              <Mail className="w-4 h-4 text-red-600" />
+              <span>Send Gmail Alert</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsDisasterRecoveryOpen(true)}
+              className="px-3.5 py-2 rounded-xl bg-red-950/80 hover:bg-red-950 text-white border border-red-400 text-xs font-bold transition shadow-md flex items-center gap-1.5 cursor-pointer"
+            >
+              <FileArchive className="w-4 h-4 text-amber-300" />
+              <span>Download Backup (ZIP)</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleResetChain}
+              className="px-3 py-2 rounded-xl bg-white/20 hover:bg-white/30 text-white text-xs font-bold transition cursor-pointer"
+              title="Unlock all drives and reset to Drive A"
+            >
+              <RotateCcw className="w-4 h-4" />
+              <span>Reset Chain</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ===================================================================== */}
+      {/* 1. TOP HEADER & DISASTER RECOVERY ACCESS                              */}
       {/* ===================================================================== */}
       <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
@@ -240,24 +422,38 @@ export default function CloudDrive({ firm, driveFiles = [], onUpdateFile, onDele
             <div>
               <h2 className="text-xl font-black text-slate-900 tracking-tight flex items-center gap-2">
                 <span>DATA Storage Drives</span>
+                <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 border border-blue-200">
+                  CHAIN AUTO-FAILOVER READY
+                </span>
               </h2>
               <p className="text-xs text-slate-500 font-medium">
-                4 Dedicated Active Storage Drives (Drive A, B, C, D) + 1 Recycle Bin Vault (Drive E)
+                Sequential Failover (Drive A &rarr; B &rarr; C &rarr; D) with Gmail Critical Alerts &amp; Offline Disaster Recovery Vault.
               </p>
             </div>
           </div>
         </div>
 
         {/* Quick Action Buttons */}
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          {/* USER REQUEST: Dedicated Disaster Recovery Button */}
+          <button
+            type="button"
+            onClick={() => setIsDisasterRecoveryOpen(true)}
+            className="inline-flex items-center gap-1.5 px-4 py-2 bg-gradient-to-r from-blue-700 via-indigo-700 to-blue-800 hover:from-blue-800 hover:to-indigo-900 text-white rounded-xl text-xs font-black transition shadow-md cursor-pointer ring-2 ring-blue-400/40"
+            title="Download complete CRM database (ZIP / JSON / Cloud Link) for virus / corruption protection"
+          >
+            <ShieldCheck className="w-4 h-4 text-emerald-300" />
+            <span>Disaster Recovery Vault</span>
+          </button>
+
           <button
             type="button"
             onClick={() => excelExporter.exportCloudDriveManifestToExcel({ files: activeFiles, drives: drivesConfig, firm })}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
             title="Download Drive Storage Manifest as Excel Spreadsheet (.xlsx)"
           >
             <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-200" />
-            <span>Export Drive Manifest (Excel)</span>
+            <span>Excel Manifest</span>
           </button>
 
           <button
@@ -273,7 +469,7 @@ export default function CloudDrive({ firm, driveFiles = [], onUpdateFile, onDele
           <button
             type="button"
             onClick={() => {
-              setUploadDriveId(driveService.getDefaultTargetDrive());
+              setUploadDriveId(driveService.getDefaultTargetDrive() || 'drive_a');
               setIsUploadModalOpen(true);
             }}
             className="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition shadow-sm cursor-pointer"
@@ -285,63 +481,122 @@ export default function CloudDrive({ firm, driveFiles = [], onUpdateFile, onDele
       </div>
 
       {/* ===================================================================== */}
-      {/* USER TARGET DRIVE SELECTOR: USER CHOOSES WHERE DATA IS STORED         */}
+      {/* 2. THE DRIVE CHAIN FLOW VISUALIZER & CASCADE MONITOR                  */}
       {/* ===================================================================== */}
-      <div className="bg-gradient-to-r from-blue-50 via-indigo-50 to-slate-50 border border-blue-200 rounded-2xl p-4 shadow-xs">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-blue-600 text-white shadow-xs">
-              <Database className="w-5 h-5" />
-            </div>
+      <div className="bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 text-white rounded-2xl p-5 shadow-md space-y-4 border border-blue-900/60">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-white/10">
+          <div className="flex items-center space-x-2">
+            <span className="p-1.5 rounded-lg bg-blue-500/20 text-blue-300 border border-blue-400/30">
+              <Zap className="w-4 h-4" />
+            </span>
             <div>
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-black uppercase tracking-wider text-blue-900">
-                  Target Storage Destination
+              <h3 className="text-sm font-black tracking-tight text-white flex items-center gap-2">
+                <span>Autonomous Drive Chain &amp; Failover Sequence</span>
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+                  CYCLE: A &rarr; B &rarr; C &rarr; D
                 </span>
-                <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-blue-600 text-white shadow-xs">
-                  Active: {defaultTargetDrive.replace('_', ' ').toUpperCase()}
-                </span>
-              </div>
-              <p className="text-xs text-slate-600 mt-0.5">
-                Choose which of the 4 cloud drives stores your incoming data, documents, and backups:
+              </h3>
+              <p className="text-[11px] text-slate-300 mt-0.5">
+                If primary fills up, the next drive automatically promotes to Primary. If all 4 drives exhaust, critical Gmail alarm triggers to: <span className="font-mono text-amber-300 underline underline-offset-2">{userEmail}</span>.
               </p>
             </div>
           </div>
 
-          {/* Drive Selector Pills */}
-          <div className="flex flex-wrap items-center gap-2">
-            {[
-              { id: 'drive_a', name: 'Drive A', label: 'Primary (15GB)' },
-              { id: 'drive_b', name: 'Drive B', label: 'Secondary (15GB)' },
-              { id: 'drive_c', name: 'Drive C', label: 'Archive (15GB)' },
-              { id: 'drive_d', name: 'Drive D', label: 'Cold Backup (15GB)' },
-            ].map(d => {
-              const isSelected = defaultTargetDrive === d.id;
-              return (
-                <button
-                  key={d.id}
-                  type="button"
-                  onClick={() => handleSelectDefaultTargetDrive(d.id)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer border ${
-                    isSelected
-                      ? 'bg-slate-900 text-white border-slate-900 shadow-sm'
-                      : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-300'
-                  }`}
-                >
-                  {isSelected && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />}
-                  <span>{d.name}</span>
-                  <span className={`text-[10px] font-normal ${isSelected ? 'text-slate-300' : 'text-slate-500'}`}>
-                    ({d.label})
-                  </span>
-                </button>
-              );
-            })}
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleSendGmailStorageAlarm}
+              className="px-2.5 py-1 rounded-lg bg-red-600/30 hover:bg-red-600/50 text-red-200 border border-red-400/40 text-[10px] font-bold transition flex items-center gap-1 cursor-pointer"
+              title="Test Gmail storage alert notification"
+            >
+              <Mail className="w-3 h-3 text-red-300" />
+              <span>Test Gmail Alert</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleResetChain}
+              className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 border border-white/20 text-[10px] font-bold transition flex items-center gap-1 cursor-pointer"
+              title="Reset all drives to empty/unlocked"
+            >
+              <RotateCcw className="w-3 h-3" />
+              <span>Reset Chain</span>
+            </button>
           </div>
+        </div>
+
+        {/* Chain Visual Flow Grid */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+          {chainHierarchy.chain.map((d, idx) => {
+            const isFull = d.is_full;
+            const isPrimary = d.is_primary;
+
+            return (
+              <div 
+                key={d.id}
+                className={`p-3.5 rounded-xl border transition relative flex flex-col justify-between ${
+                  isFull 
+                    ? 'bg-rose-950/40 border-rose-500/60 text-rose-100 ring-1 ring-rose-500/30'
+                    : isPrimary
+                      ? 'bg-emerald-950/40 border-emerald-500 text-emerald-50 ring-2 ring-emerald-500/40'
+                      : 'bg-white/5 border-white/15 text-slate-200'
+                }`}
+              >
+                <div>
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono font-black text-sm tracking-tight flex items-center gap-1.5">
+                      {isFull ? <Lock className="w-3.5 h-3.5 text-rose-400" /> : <HardDrive className="w-3.5 h-3.5 text-blue-400" />}
+                      <span>{d.name}</span>
+                    </span>
+                    <span className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-full ${
+                      isFull 
+                        ? 'bg-rose-500 text-white'
+                        : isPrimary
+                          ? 'bg-emerald-500 text-slate-950 font-black'
+                          : 'bg-white/15 text-slate-300'
+                    }`}>
+                      {d.roleBadge}
+                    </span>
+                  </div>
+
+                  <p className="text-[11px] text-slate-300 mt-2 font-medium">
+                    {d.roleLabel}
+                  </p>
+
+                  <div className="mt-2 text-[10px] font-mono text-slate-400 space-y-0.5">
+                    <p className="truncate">Acc: {d.email}</p>
+                    <p>Allocation: 15 GB Dedicated</p>
+                  </div>
+                </div>
+
+                {/* Simulation Control Toggle */}
+                <div className="mt-3 pt-2.5 border-t border-white/10 flex items-center justify-between">
+                  <span className="text-[10px] text-slate-400">
+                    Status: {isFull ? '100% Full (Locked)' : 'Space Available'}
+                  </span>
+
+                  <button
+                    type="button"
+                    onClick={() => handleToggleDriveFull(d.id)}
+                    className={`px-2 py-1 rounded text-[10px] font-black uppercase transition cursor-pointer flex items-center gap-1 ${
+                      isFull 
+                        ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-xs'
+                        : 'bg-rose-600/80 hover:bg-rose-600 text-white shadow-xs'
+                    }`}
+                    title={isFull ? `Mark ${d.name} as available space` : `Simulate ${d.name} as 100% full to test failover`}
+                  >
+                    {isFull ? <Unlock className="w-2.5 h-2.5" /> : <Lock className="w-2.5 h-2.5" />}
+                    <span>{isFull ? 'Unlock Space' : 'Simulate Full'}</span>
+                  </button>
+                </div>
+              </div>
+            );
+          })}
         </div>
       </div>
 
       {/* ===================================================================== */}
-      {/* 2. THE 5 DRIVES ARCHITECTURE METRICS CARDS                            */}
+      {/* 3. THE 5 DRIVES ARCHITECTURE METRICS CARDS                            */}
       {/* ===================================================================== */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
         {/* DRIVE A: PRIMARY STORAGE */}
@@ -357,21 +612,25 @@ export default function CloudDrive({ firm, driveFiles = [], onUpdateFile, onDele
             <span className="text-[11px] font-bold uppercase tracking-wider text-blue-700 font-mono">
               Drive A (Primary)
             </span>
-            {defaultTargetDrive === 'drive_a' ? (
-              <span className="px-1.5 py-0.5 rounded-full bg-blue-600 text-white text-[9px] font-bold">TARGET</span>
+            {chainStates.drive_a?.is_full ? (
+              <span className="px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[9px] font-black">LOCKED</span>
+            ) : chainHierarchy.primaryDriveId === 'drive_a' ? (
+              <span className="px-1.5 py-0.5 rounded-full bg-emerald-600 text-white text-[9px] font-bold">PRIMARY</span>
             ) : (
               <span className="w-2 h-2 rounded-full bg-blue-500" />
             )}
           </div>
           <div className="mt-2">
             <h3 className="text-xl font-black text-slate-900">
-              {(stats.drive_a?.used_kb || 0).toFixed(1)} KB <span className="text-xs text-slate-500 font-normal">/ 15 GB</span>
+              {chainStates.drive_a?.is_full ? '15.0 GB (FULL)' : `${(stats.drive_a?.used_kb || 0).toFixed(1)} KB`} <span className="text-xs text-slate-500 font-normal">/ 15 GB</span>
             </h3>
             <p className="text-[11px] text-slate-500 mt-0.5">{stats.drive_a?.count || 0} Active Documents</p>
           </div>
           <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[10px] text-slate-600">
             <span>Daily Operations</span>
-            <span className="font-bold text-blue-600">Active</span>
+            <span className={`font-bold ${chainStates.drive_a?.is_full ? 'text-rose-600' : 'text-blue-600'}`}>
+              {chainStates.drive_a?.is_full ? 'Locked (Full)' : 'Active'}
+            </span>
           </div>
         </div>
 
@@ -388,21 +647,25 @@ export default function CloudDrive({ firm, driveFiles = [], onUpdateFile, onDele
             <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 font-mono">
               Drive B (Secondary)
             </span>
-            {defaultTargetDrive === 'drive_b' ? (
-              <span className="px-1.5 py-0.5 rounded-full bg-emerald-600 text-white text-[9px] font-bold">TARGET</span>
+            {chainStates.drive_b?.is_full ? (
+              <span className="px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[9px] font-black">LOCKED</span>
+            ) : chainHierarchy.primaryDriveId === 'drive_b' ? (
+              <span className="px-1.5 py-0.5 rounded-full bg-emerald-600 text-white text-[9px] font-bold">PROMOTED PRIMARY</span>
             ) : (
               <span className="w-2 h-2 rounded-full bg-emerald-500" />
             )}
           </div>
           <div className="mt-2">
             <h3 className="text-xl font-black text-slate-900">
-              {(stats.drive_b?.used_kb || 0).toFixed(1)} KB <span className="text-xs text-slate-500 font-normal">/ 15 GB</span>
+              {chainStates.drive_b?.is_full ? '15.0 GB (FULL)' : `${(stats.drive_b?.used_kb || 0).toFixed(1)} KB`} <span className="text-xs text-slate-500 font-normal">/ 15 GB</span>
             </h3>
             <p className="text-[11px] text-slate-500 mt-0.5">{stats.drive_b?.count || 0} Active Documents</p>
           </div>
           <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[10px] text-slate-600">
             <span>Logistics &amp; Fleet</span>
-            <span className="font-bold text-emerald-600">Ready</span>
+            <span className={`font-bold ${chainStates.drive_b?.is_full ? 'text-rose-600' : 'text-emerald-600'}`}>
+              {chainStates.drive_b?.is_full ? 'Locked' : chainHierarchy.primaryDriveId === 'drive_b' ? 'Active Primary' : 'Secondary'}
+            </span>
           </div>
         </div>
 
@@ -419,21 +682,25 @@ export default function CloudDrive({ firm, driveFiles = [], onUpdateFile, onDele
             <span className="text-[11px] font-bold uppercase tracking-wider text-purple-700 font-mono">
               Drive C (Archive)
             </span>
-            {defaultTargetDrive === 'drive_c' ? (
-              <span className="px-1.5 py-0.5 rounded-full bg-purple-600 text-white text-[9px] font-bold">TARGET</span>
+            {chainStates.drive_c?.is_full ? (
+              <span className="px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[9px] font-black">LOCKED</span>
+            ) : chainHierarchy.primaryDriveId === 'drive_c' ? (
+              <span className="px-1.5 py-0.5 rounded-full bg-emerald-600 text-white text-[9px] font-bold">PROMOTED PRIMARY</span>
             ) : (
               <span className="w-2 h-2 rounded-full bg-purple-500" />
             )}
           </div>
           <div className="mt-2">
             <h3 className="text-xl font-black text-slate-900">
-              {(stats.drive_c?.used_kb || 0).toFixed(1)} KB <span className="text-xs text-slate-500 font-normal">/ 15 GB</span>
+              {chainStates.drive_c?.is_full ? '15.0 GB (FULL)' : `${(stats.drive_c?.used_kb || 0).toFixed(1)} KB`} <span className="text-xs text-slate-500 font-normal">/ 15 GB</span>
             </h3>
             <p className="text-[11px] text-slate-500 mt-0.5">{stats.drive_c?.count || 0} Archived Records</p>
           </div>
           <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[10px] text-slate-600">
             <span>Legal &amp; Permits</span>
-            <span className="font-bold text-purple-600">Archive</span>
+            <span className={`font-bold ${chainStates.drive_c?.is_full ? 'text-rose-600' : 'text-purple-600'}`}>
+              {chainStates.drive_c?.is_full ? 'Locked' : chainHierarchy.primaryDriveId === 'drive_c' ? 'Active Primary' : 'Archive'}
+            </span>
           </div>
         </div>
 
@@ -450,21 +717,25 @@ export default function CloudDrive({ firm, driveFiles = [], onUpdateFile, onDele
             <span className="text-[11px] font-bold uppercase tracking-wider text-amber-700 font-mono">
               Drive D (Backup)
             </span>
-            {defaultTargetDrive === 'drive_d' ? (
-              <span className="px-1.5 py-0.5 rounded-full bg-amber-600 text-white text-[9px] font-bold">TARGET</span>
+            {chainStates.drive_d?.is_full ? (
+              <span className="px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[9px] font-black">LOCKED</span>
+            ) : chainHierarchy.primaryDriveId === 'drive_d' ? (
+              <span className="px-1.5 py-0.5 rounded-full bg-emerald-600 text-white text-[9px] font-bold">LAST STORAGE TIER</span>
             ) : (
               <span className="w-2 h-2 rounded-full bg-amber-500" />
             )}
           </div>
           <div className="mt-2">
             <h3 className="text-xl font-black text-slate-900">
-              {(stats.drive_d?.used_kb || 0).toFixed(1)} KB <span className="text-xs text-slate-500 font-normal">/ 15 GB</span>
+              {chainStates.drive_d?.is_full ? '15.0 GB (FULL)' : `${(stats.drive_d?.used_kb || 0).toFixed(1)} KB`} <span className="text-xs text-slate-500 font-normal">/ 15 GB</span>
             </h3>
             <p className="text-[11px] text-slate-500 mt-0.5">{stats.drive_d?.count || 0} Backup Records</p>
           </div>
           <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[10px] text-slate-600">
             <span>Cold Data &amp; Logs</span>
-            <span className="font-bold text-amber-600">Secure</span>
+            <span className={`font-bold ${chainStates.drive_d?.is_full ? 'text-rose-600' : 'text-amber-600'}`}>
+              {chainStates.drive_d?.is_full ? 'Locked' : 'Cold Backup'}
+            </span>
           </div>
         </div>
 
@@ -499,7 +770,7 @@ export default function CloudDrive({ firm, driveFiles = [], onUpdateFile, onDele
       </div>
 
       {/* ===================================================================== */}
-      {/* 3. DRIVE NAVIGATION TABS & RECYCLE BIN BANNER                         */}
+      {/* 4. DRIVE NAVIGATION TABS & RECYCLE BIN BANNER                         */}
       {/* ===================================================================== */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
         <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-200/80 border border-slate-300 overflow-x-auto text-xs font-bold text-slate-700">
@@ -567,236 +838,213 @@ export default function CloudDrive({ firm, driveFiles = [], onUpdateFile, onDele
           <button
             type="button"
             onClick={() => setSelectedDrive('recycle_bin')}
-            className={`px-3 py-1.5 rounded-lg transition cursor-pointer shrink-0 flex items-center gap-1.5 ${
+            className={`px-3 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1 shrink-0 ${
               selectedDrive === 'recycle_bin'
                 ? 'bg-rose-600 text-white shadow-xs'
                 : 'hover:text-rose-700 hover:bg-rose-50 text-rose-600'
             }`}
           >
             <Trash2 className="w-3.5 h-3.5" />
-            <span>Recycle Bin (Drive E) ({recycleFiles.length})</span>
+            <span>Recycle Bin (Drive E)</span>
           </button>
         </div>
 
-        {/* Search input */}
-        <div className="relative w-full sm:w-64">
+        {/* Search & Category Filter */}
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           <input
             type="text"
+            placeholder="Search documents by name or folder..."
             value={searchKeyword}
             onChange={(e) => setSearchKeyword(e.target.value)}
-            placeholder="Search documents by name..."
-            className="w-full pl-9 pr-3 py-1.5 text-xs bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 text-slate-800"
+            className="px-3 py-1.5 bg-white border border-slate-300 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 flex-1 sm:w-56"
           />
-          <span className="absolute left-3 top-2 text-slate-400">
-            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-            </svg>
-          </span>
+
+          <select
+            value={activeCategory}
+            onChange={(e) => setActiveCategory(e.target.value)}
+            className="px-3 py-1.5 bg-white border border-slate-300 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none"
+          >
+            {categories.map(c => (
+              <option key={c.id} value={c.id}>{c.name}</option>
+            ))}
+          </select>
         </div>
       </div>
 
-      {/* RECYCLE BIN BANNER NOTIFICATION (Active when Recycle Bin tab is selected) */}
+      {/* Recycle Bin Top Banner (When Recycle Bin is active) */}
       {selectedDrive === 'recycle_bin' && (
-        <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 bg-rose-100 rounded-lg text-rose-600">
-              <Trash2 className="w-5 h-5" />
+        <div className="bg-rose-50 border border-rose-200 rounded-2xl p-4 flex items-center justify-between text-xs text-rose-900 animate-in fade-in">
+          <div className="flex items-center space-x-3">
+            <div className="p-2 bg-rose-600 text-white rounded-lg">
+              <Trash2 className="w-4 h-4" />
             </div>
             <div>
-              <h4 className="text-sm font-bold">Drive E: Dedicated 15 GB Recycle Bin &amp; Deleted Data Recovery Vault</h4>
-              <p className="text-xs text-rose-700">
-                Deleted files are never destroyed instantly. They are moved here and can be restored back to Drive A, B, C, or D anytime.
+              <h4 className="font-bold text-rose-950">Drive E: Dedicated Recycle Bin Vault</h4>
+              <p className="text-rose-700 text-[11px]">
+                Files moved here are kept safely on the independent 15 GB Recycle Drive. You can restore them back to their original drive anytime.
               </p>
             </div>
           </div>
-
           {recycleFiles.length > 0 && (
             <button
               type="button"
               onClick={handleEmptyRecycleBin}
-              className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition shadow-xs cursor-pointer flex items-center gap-1.5 shrink-0"
+              className="px-3.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-lg transition shadow-xs cursor-pointer text-xs shrink-0"
             >
-              <Trash2 className="w-3.5 h-3.5" />
-              <span>Empty Recycle Bin</span>
+              Empty Recycle Bin
             </button>
           )}
         </div>
       )}
 
       {/* ===================================================================== */}
-      {/* 4. DOCUMENTS LISTING TABLE                                            */}
+      {/* 5. FILES & DOCUMENTS TABLE                                            */}
       {/* ===================================================================== */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="p-4 border-b border-slate-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 bg-slate-50">
-          <div className="flex items-center gap-2">
-            <HardDrive className="w-4 h-4 text-blue-600" />
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-700">
-              {selectedDrive === 'recycle_bin' 
-                ? `Recycle Bin Vault (${displayedFiles.length} Deleted Files)`
-                : selectedDrive === 'all'
-                ? `Active Cloud Documents Across All 4 Drives (${displayedFiles.length} Files)`
-                : `${selectedDrive.replace('_', ' ').toUpperCase()} Documents (${displayedFiles.length} Files)`}
-            </span>
-          </div>
-
-          {/* Category Filter Pills (when not in Recycle Bin) */}
-          {selectedDrive !== 'recycle_bin' && (
-            <div className="flex items-center gap-1.5 overflow-x-auto text-[11px] font-semibold text-slate-500">
-              {categories.map((c) => (
-                <button
-                  key={c.id}
-                  onClick={() => setActiveCategory(c.id)}
-                  className={`px-2.5 py-1 rounded-md transition cursor-pointer ${
-                    activeCategory === c.id
-                      ? 'bg-slate-900 text-white font-bold'
-                      : 'hover:text-slate-800 hover:bg-slate-200/60'
-                  }`}
-                >
-                  {c.name}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Table */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-100/70 border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider text-[10px]">
+            <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase tracking-wider text-[10px]">
               <tr>
-                <th className="py-3 px-4">Document Details</th>
-                <th className="py-3 px-3">Storage Drive</th>
-                <th className="py-3 px-3">Category</th>
-                <th className="py-3 px-3">Size</th>
-                <th className="py-3 px-3">{selectedDrive === 'recycle_bin' ? 'Deleted At' : 'Archived At'}</th>
-                <th className="py-3 px-4 text-right">Actions</th>
+                <th className="py-3 px-4">Document / File Name</th>
+                <th className="py-3 px-4">Storage Drive</th>
+                <th className="py-3 px-4">Category</th>
+                <th className="py-3 px-4">Size</th>
+                <th className="py-3 px-4">Uploaded Date</th>
+                <th className="py-3 px-4 text-center">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
               {displayedFiles.length === 0 ? (
                 <tr>
                   <td colSpan="6" className="py-12 text-center text-slate-400">
-                    {selectedDrive === 'recycle_bin' 
-                      ? 'Recycle Bin is currently clean and empty.'
-                      : 'No documents found for this drive or category filter.'}
+                    <Cloud className="w-10 h-10 mx-auto mb-2 text-slate-300 stroke-1" />
+                    <p className="text-sm font-semibold">No documents found in this view.</p>
+                    <p className="text-xs text-slate-400 mt-1">
+                      Upload a new PDF document or select "All Active" to view existing records.
+                    </p>
                   </td>
                 </tr>
               ) : (
-                displayedFiles.map((file) => (
-                  <tr key={file.id} className="hover:bg-slate-50/80 transition">
-                    {/* Document Details */}
-                    <td className="py-3 px-4">
-                      <div className="flex items-center gap-3">
-                        <div className={`p-2 rounded-lg ${
-                          file.is_deleted ? 'bg-rose-50 text-rose-600' : 'bg-blue-50 text-blue-600'
+                displayedFiles.map((file) => {
+                  const driveName = (file.drive_id || 'drive_a').replace('_', ' ').toUpperCase();
+                  const isDeleted = file.is_deleted === true || file.drive_id === 'recycle_bin';
+
+                  return (
+                    <tr key={file.id} className="hover:bg-slate-50/80 transition">
+                      <td className="py-3 px-4">
+                        <div className="flex items-center space-x-2.5">
+                          <div className={`p-1.5 rounded-lg shrink-0 ${
+                            isDeleted ? 'bg-rose-100 text-rose-600' : 'bg-blue-50 text-blue-600'
+                          }`}>
+                            <FileText className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <span className="font-bold text-slate-900 block truncate max-w-xs sm:max-w-md">
+                              {file.file_name}
+                            </span>
+                            <span className="text-[10px] text-slate-400 block font-mono">
+                              ID: {file.id}
+                            </span>
+                          </div>
+                        </div>
+                      </td>
+
+                      <td className="py-3 px-4 whitespace-nowrap">
+                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                          file.drive_id === 'recycle_bin' 
+                            ? 'bg-rose-100 text-rose-700 border border-rose-200' 
+                            : file.drive_id === 'drive_b'
+                              ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                              : file.drive_id === 'drive_c'
+                                ? 'bg-purple-100 text-purple-800 border border-purple-200'
+                                : file.drive_id === 'drive_d'
+                                  ? 'bg-amber-100 text-amber-800 border border-amber-200'
+                                  : 'bg-blue-100 text-blue-800 border border-blue-200'
                         }`}>
-                          <FileText className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <p className="font-bold text-slate-900 leading-tight">{file.file_name}</p>
-                          <p className="text-[10px] text-slate-500">{file.title || 'Official Commercial Record'}</p>
-                        </div>
-                      </div>
-                    </td>
-
-                    {/* Storage Drive Badge */}
-                    <td className="py-3 px-3">
-                      {getDriveBadge(file.drive_id)}
-                      {file.is_deleted && file.original_drive && (
-                        <span className="block text-[9px] text-slate-400 mt-0.5">
-                          Origin: {file.original_drive.toUpperCase()}
+                          💾 {driveName}
                         </span>
-                      )}
-                    </td>
+                      </td>
 
-                    {/* Category */}
-                    <td className="py-3 px-3 font-semibold text-slate-700">
-                      {file.folder_category || file.category || 'Operations'}
-                    </td>
+                      <td className="py-3 px-4 whitespace-nowrap">
+                        <span className="inline-block px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-semibold border border-slate-200">
+                          {file.folder_category || file.category || 'Operations'}
+                        </span>
+                      </td>
 
-                    {/* File Size */}
-                    <td className="py-3 px-3 font-mono text-slate-600">
-                      {Number(file.file_size_kb || 5).toFixed(1)} KB
-                    </td>
+                      <td className="py-3 px-4 whitespace-nowrap font-mono text-slate-600">
+                        {Number(file.file_size_kb || 5).toFixed(1)} KB
+                      </td>
 
-                    {/* Date */}
-                    <td className="py-3 px-3 text-slate-500 text-[11px]">
-                      {file.is_deleted ? (file.deleted_at || 'Recently') : (file.uploaded_at || file.created_at || '2026-11-28')}
-                    </td>
+                      <td className="py-3 px-4 whitespace-nowrap font-mono text-slate-500 text-[11px]">
+                        {file.uploaded_at || file.created_at || '2026-11-20'}
+                      </td>
 
-                    {/* Action Controls */}
-                    <td className="py-3 px-4 text-right">
-                      {file.is_deleted ? (
-                        <div className="inline-flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => handleRestoreFile(file)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold border border-emerald-200 transition cursor-pointer"
-                            title="Restore document to original drive"
-                          >
-                            <RotateCcw className="w-3.5 h-3.5" />
-                            <span>Restore</span>
-                          </button>
+                      <td className="py-3 px-4 whitespace-nowrap text-center">
+                        <div className="flex items-center justify-center space-x-1.5">
+                          {isDeleted ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => handleRestoreAction(file)}
+                                className="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded-lg transition cursor-pointer"
+                                title="Restore to original drive"
+                              >
+                                <RotateCcw className="w-4 h-4" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteAction(file)}
+                                className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer"
+                                title="Delete Permanently"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </>
+                          ) : (
+                            <>
+                              {/* Send to WhatsApp */}
+                              <button
+                                type="button"
+                                onClick={() => setWhatsAppDriveFile(file)}
+                                className="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded-lg transition cursor-pointer"
+                                title="Send Document PDF to WhatsApp"
+                              >
+                                <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
+                                  <path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.582 2.128 2.182-.573c.978.58 1.911.928 3.145.929 3.178 0 5.767-2.587 5.768-5.766.001-3.187-2.575-5.77-5.764-5.771zm3.392 8.244c-.144.405-.837.774-1.17.824-.299.045-.677.063-1.092-.069-.252-.08-.575-.187-.988-.365-1.739-.751-2.874-2.502-2.961-2.617-.087-.116-.708-.94-.708-1.793s.448-1.273.607-1.446c.159-.173.346-.217.462-.217l.332.006c.106.005.249-.04.39.298.144.347.491 1.2.534 1.287.043.087.072.188.014.304-.058.116-.087.188-.173.289l-.26.304c-.087.086-.177.18-.076.354.101.174.449.741.964 1.201.662.591 1.221.774 1.394.86s.275.072.376-.044c.101-.116.433-.506.549-.68.116-.173.231-.145.39-.087s1.011.477 1.184.564.289.13.332.202c.043.073.043.419-.101.824z"/>
+                                </svg>
+                              </button>
 
-                          <button
-                            type="button"
-                            onClick={() => handlePermanentDelete(file)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold border border-rose-200 transition cursor-pointer"
-                            title="Permanently erase from storage"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                            <span>Delete</span>
-                          </button>
+                              {/* Edit File Metadata / Reassign Drive */}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingFile(file);
+                                  setEditName(file.file_name);
+                                  setEditCategory(file.folder_category || file.category || 'Operations');
+                                  setEditDriveId(file.drive_id || 'drive_a');
+                                }}
+                                className="p-1.5 text-amber-600 hover:bg-amber-50 rounded-lg transition cursor-pointer"
+                                title="Edit File or Move Drive"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+
+                              {/* Move to Recycle Bin (Soft Delete) */}
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteAction(file)}
+                                className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer"
+                                title="Move to Recycle Bin (Drive E)"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </>
+                          )}
                         </div>
-                      ) : (
-                        <div className="inline-flex items-center gap-1">
-                          {/* Move Drive Selector */}
-                          <select
-                            value={file.drive_id || 'drive_a'}
-                            onChange={(e) => handleMoveDrive(file, e.target.value)}
-                            className="text-[11px] font-semibold bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-md py-1 px-1.5 text-slate-700 cursor-pointer mr-1"
-                            title="Transfer file to another drive"
-                          >
-                            <option value="drive_a">Move to Drive A</option>
-                            <option value="drive_b">Move to Drive B</option>
-                            <option value="drive_c">Move to Drive C</option>
-                            <option value="drive_d">Move to Drive D</option>
-                          </select>
-
-                          {/* Download Vector PDF */}
-                          <button
-                            type="button"
-                            onClick={() => handleDownloadPdf(file)}
-                            className="p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-blue-50 transition cursor-pointer"
-                            title="Download Micro-PDF Document"
-                          >
-                            <Download className="w-3.5 h-3.5" />
-                          </button>
-
-                          {/* WhatsApp Delivery */}
-                          <button
-                            type="button"
-                            onClick={() => setWhatsAppDriveFile(file)}
-                            className="p-1.5 rounded-lg text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 transition cursor-pointer"
-                            title="Send Document via WhatsApp"
-                          >
-                            <Send className="w-3.5 h-3.5" />
-                          </button>
-
-                          {/* Delete to Recycle Bin */}
-                          <button
-                            type="button"
-                            onClick={() => handleSoftDelete(file)}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
-                            title="Delete to Drive E (Recycle Bin)"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      )}
-                    </td>
-                  </tr>
-                ))
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
@@ -804,7 +1052,203 @@ export default function CloudDrive({ firm, driveFiles = [], onUpdateFile, onDele
       </div>
 
       {/* ===================================================================== */}
-      {/* 5. UPLOAD DOCUMENT MODAL                                              */}
+      {/* 6. DISASTER RECOVERY & TOTAL DATA VAULT MODAL                         */}
+      {/* ===================================================================== */}
+      {isDisasterRecoveryOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs overflow-y-auto">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-3xl w-full p-6 animate-in fade-in my-8 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-4 border-b border-slate-200">
+              <div className="flex items-center space-x-3">
+                <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-md">
+                  <ShieldCheck className="w-5 h-5 text-white" />
+                </div>
+                <div>
+                  <h3 className="text-base font-black text-slate-900 tracking-tight flex items-center gap-2">
+                    <span>Disaster Recovery &amp; Safe Data Vault</span>
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-blue-100 text-blue-800 border border-blue-200">
+                      RANSOMWARE &bull; CORRUPTION &bull; VIRUS SAFE
+                    </span>
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Export your complete CRM data safely to USB, external SSD, or email for instant 1-second system restoration.
+                  </p>
+                </div>
+              </div>
+              <button 
+                type="button" 
+                onClick={() => setIsDisasterRecoveryOpen(false)}
+                className="text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {restoreStatus && (
+              <div className={`my-4 p-3.5 rounded-xl border text-xs font-bold flex items-center gap-2 ${
+                restoreStatus.success ? 'bg-emerald-50 text-emerald-900 border-emerald-300' : 'bg-rose-50 text-rose-900 border-rose-300'
+              }`}>
+                {restoreStatus.success ? <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" /> : <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />}
+                <span>{restoreStatus.message}</span>
+              </div>
+            )}
+
+            <div className="my-5 grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+              
+              {/* OPTION 1: DIRECT DOWNLOAD (JSON DATABASE) */}
+              <div className="p-4 rounded-xl border border-blue-200 bg-blue-50/50 hover:bg-blue-50 transition flex flex-col justify-between space-y-3">
+                <div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-black uppercase tracking-wider text-blue-900 flex items-center gap-1.5">
+                      <Database className="w-4 h-4 text-blue-600" /> Option 1: Direct Master JSON
+                    </span>
+                    <span className="text-[9px] font-bold px-2 py-0.5 rounded bg-blue-600 text-white">
+                      ONE-CLICK
+                    </span>
+                  </div>
+                  <h4 className="text-sm font-bold text-slate-900 mt-1">
+                    Complete Database Snapshot (.json)
+                  </h4>
+                  <p className="text-[11px] text-slate-600 mt-1 leading-relaxed">
+                    Downloads the raw encrypted database containing 100% of your products, customer invoices, fleet passes, stock ledgers, and challans in a single portable file.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleDownloadMasterJson}
+                  className="w-full py-2.5 px-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl transition shadow-xs cursor-pointer flex items-center justify-center gap-1.5 text-xs"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>Download Master Database (.json)</span>
+                </button>
+              </div>
+
+              {/* OPTION 2: DOWNLOAD AS ZIP FILE */}
+              <div className="p-4 rounded-xl border border-emerald-200 bg-emerald-50/50 hover:bg-emerald-50 transition flex flex-col justify-between space-y-3">
+                <div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-black uppercase tracking-wider text-emerald-900 flex items-center gap-1.5">
+                      <FileArchive className="w-4 h-4 text-emerald-600" /> Option 2: Full ZIP Bundle
+                    </span>
+                    <span className="text-[9px] font-bold px-2 py-0.5 rounded bg-emerald-600 text-white">
+                      RECOMMENDED
+                    </span>
+                  </div>
+                  <h4 className="text-sm font-bold text-slate-900 mt-1">
+                    Offline Disaster Recovery Archive (.zip)
+                  </h4>
+                  <p className="text-[11px] text-slate-600 mt-1 leading-relaxed">
+                    Packages the complete Master JSON + 8 CSV tables viewable directly in Excel (Invoices, Products, Fleet, Stock) + step-by-step restoration readme guide.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleDownloadZipBundle}
+                  disabled={isGeneratingZip}
+                  className="w-full py-2.5 px-3 bg-emerald-700 hover:bg-emerald-800 text-white font-bold rounded-xl transition shadow-xs cursor-pointer flex items-center justify-center gap-1.5 text-xs disabled:opacity-50"
+                >
+                  {isGeneratingZip ? <RefreshCw className="w-4 h-4 animate-spin" /> : <FileArchive className="w-4 h-4 text-emerald-200" />}
+                  <span>{isGeneratingZip ? 'Generating Bundle...' : 'Download Complete Archive (.zip)'}</span>
+                </button>
+              </div>
+
+              {/* OPTION 3: GENERATE CLOUD RESTORE LINK */}
+              <div className="p-4 rounded-xl border border-purple-200 bg-purple-50/50 hover:bg-purple-50 transition flex flex-col justify-between space-y-3">
+                <div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-black uppercase tracking-wider text-purple-900 flex items-center gap-1.5">
+                      <Link className="w-4 h-4 text-purple-600" /> Option 3: Remote Backup Link
+                    </span>
+                    <span className="text-[9px] font-bold px-2 py-0.5 rounded bg-purple-600 text-white">
+                      REMOTE CLOUD
+                    </span>
+                  </div>
+                  <h4 className="text-sm font-bold text-slate-900 mt-1">
+                    Cryptographic Cloud Snapshot Link
+                  </h4>
+                  <p className="text-[11px] text-slate-600 mt-1 leading-relaxed">
+                    Generates a timestamped cloud restore link with SHA-256 verification so you can download and restore your data on another laptop or mobile phone.
+                  </p>
+                </div>
+
+                {cloudLinkInfo ? (
+                  <div className="space-y-2">
+                    <div className="p-2 bg-white rounded-lg border border-purple-300 font-mono text-[10px] text-purple-950 truncate">
+                      {cloudLinkInfo.cloudRestoreUrl}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleCopyCloudLink}
+                      className="w-full py-2 px-3 bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-xl transition cursor-pointer flex items-center justify-center gap-1.5 text-xs"
+                    >
+                      {copiedLink ? <CheckCircle2 className="w-4 h-4 text-emerald-300" /> : <Copy className="w-4 h-4" />}
+                      <span>{copiedLink ? 'Link Copied to Clipboard!' : 'Copy Cloud Restore Link'}</span>
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleGenerateCloudLink}
+                    className="w-full py-2.5 px-3 bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-xl transition shadow-xs cursor-pointer flex items-center justify-center gap-1.5 text-xs"
+                  >
+                    <Link className="w-4 h-4" />
+                    <span>Generate Cloud Restore Link</span>
+                  </button>
+                )}
+              </div>
+
+              {/* OPTION 4: SYSTEM RESTORE FROM BACKUP FILE */}
+              <div className="p-4 rounded-xl border border-amber-300 bg-amber-50/50 hover:bg-amber-50 transition flex flex-col justify-between space-y-3">
+                <div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-black uppercase tracking-wider text-amber-950 flex items-center gap-1.5">
+                      <RotateCcw className="w-4 h-4 text-amber-600" /> Restore System
+                    </span>
+                    <span className="text-[9px] font-bold px-2 py-0.5 rounded bg-amber-600 text-white">
+                      RECOVERY
+                    </span>
+                  </div>
+                  <h4 className="text-sm font-bold text-slate-900 mt-1">
+                    Restore from Backup JSON
+                  </h4>
+                  <p className="text-[11px] text-slate-600 mt-1 leading-relaxed">
+                    Upload a previously downloaded `.json` backup file to immediately reinstate all invoices, stock, products, and vehicles on this or any new computer.
+                  </p>
+                </div>
+
+                <label className="w-full py-2.5 px-3 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl transition shadow-xs cursor-pointer flex items-center justify-center gap-1.5 text-xs">
+                  <UploadCloud className="w-4 h-4 text-amber-300" />
+                  <span>Choose Backup File to Restore</span>
+                  <input
+                    type="file"
+                    accept=".json"
+                    onChange={handleRestoreFileSelected}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+
+            </div>
+
+            <div className="pt-4 border-t border-slate-200 flex justify-between items-center text-xs">
+              <span className="text-[11px] text-slate-500 font-mono">
+                Admin: {userEmail} &bull; Firm: {firm?.name || 'Shashwat Group'}
+              </span>
+              <button
+                type="button"
+                onClick={() => setIsDisasterRecoveryOpen(false)}
+                className="px-5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold transition cursor-pointer"
+              >
+                Close Vault
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ===================================================================== */}
+      {/* 7. UPLOAD DOCUMENT MODAL                                              */}
       {/* ===================================================================== */}
       {isUploadModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
@@ -837,19 +1281,19 @@ export default function CloudDrive({ firm, driveFiles = [], onUpdateFile, onDele
               </div>
 
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Target Storage Drive</label>
+                <label className="block font-bold text-slate-700 mb-1">Target Storage Drive (Chain Failover Enabled)</label>
                 <select
                   value={uploadDriveId}
                   onChange={(e) => setUploadDriveId(e.target.value)}
                   className="w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-900 font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                 >
-                  <option value="drive_a">Drive A (Primary Storage - 15 GB)</option>
-                  <option value="drive_b">Drive B (Secondary Storage - 15 GB)</option>
-                  <option value="drive_c">Drive C (Extended Archive - 15 GB)</option>
-                  <option value="drive_d">Drive D (Backup &amp; Cold Storage - 15 GB)</option>
+                  <option value="drive_a">Drive A {chainStates.drive_a?.is_full ? '(FULL - LOCKED)' : '(Primary - 15 GB)'}</option>
+                  <option value="drive_b">Drive B {chainStates.drive_b?.is_full ? '(FULL - LOCKED)' : '(Secondary - 15 GB)'}</option>
+                  <option value="drive_c">Drive C {chainStates.drive_c?.is_full ? '(FULL - LOCKED)' : '(Extended Archive - 15 GB)'}</option>
+                  <option value="drive_d">Drive D {chainStates.drive_d?.is_full ? '(FULL - LOCKED)' : '(Backup & Cold - 15 GB)'}</option>
                 </select>
                 <p className="text-[10px] text-slate-500 mt-1">
-                  15 GB capacity allocated per drive. Drive E acts automatically as the Recycle Bin.
+                  If selected drive is full, the chain automatically reroutes to: <strong>{(chainHierarchy.primaryDriveId || 'DRIVE A').replace('_', ' ').toUpperCase()}</strong>.
                 </p>
               </div>
 
@@ -902,7 +1346,89 @@ export default function CloudDrive({ firm, driveFiles = [], onUpdateFile, onDele
       )}
 
       {/* ===================================================================== */}
-      {/* 6. GOOGLE DRIVE MULTI-ACCOUNT CONFIGURATION MODAL                     */}
+      {/* 8. EDIT FILE / MOVE DRIVE MODAL                                       */}
+      {/* ===================================================================== */}
+      {editingFile && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+          <div className="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-6 animate-in fade-in">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-200">
+              <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                <Pencil className="w-4 h-4 text-amber-600" />
+                <span>Edit Document / Reassign Drive</span>
+              </h3>
+              <button 
+                type="button" 
+                onClick={() => setEditingFile(null)}
+                className="text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleEditSubmit} className="space-y-4 mt-4 text-xs">
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">File Name</label>
+                <input
+                  type="text"
+                  required
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-900 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Assigned Storage Drive</label>
+                <select
+                  value={editDriveId}
+                  onChange={(e) => setEditDriveId(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-900 font-bold focus:outline-none"
+                >
+                  <option value="drive_a">Drive A (Primary Storage - 15 GB)</option>
+                  <option value="drive_b">Drive B (Secondary Storage - 15 GB)</option>
+                  <option value="drive_c">Drive C (Extended Archive - 15 GB)</option>
+                  <option value="drive_d">Drive D (Backup &amp; Cold Storage - 15 GB)</option>
+                  <option value="recycle_bin">Drive E (Recycle Bin - 15 GB)</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Category</label>
+                <select
+                  value={editCategory}
+                  onChange={(e) => setEditCategory(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-900 focus:outline-none"
+                >
+                  <option value="Operations">Stock &amp; Operations</option>
+                  <option value="Logistics">Logistics &amp; Transport</option>
+                  <option value="Permits">Forest Permits</option>
+                  <option value="Certificates">BIS Test Certificates</option>
+                  <option value="Accounts">Accounts &amp; Vouchers</option>
+                </select>
+              </div>
+
+              <div className="pt-3 border-t border-slate-200 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingFile(null)}
+                  className="px-4 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold transition cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold transition shadow-sm cursor-pointer"
+                >
+                  Update File
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ===================================================================== */}
+      {/* 9. GOOGLE DRIVE MULTI-ACCOUNT CONFIGURATION MODAL                    */}
       {/* ===================================================================== */}
       {isDriveConfigOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
@@ -923,11 +1449,11 @@ export default function CloudDrive({ firm, driveFiles = [], onUpdateFile, onDele
 
             <div className="my-4 space-y-4 text-xs">
               <p className="text-slate-600">
-                To maximize free enterprise storage without third-party fees, this CRM distributes files across <strong>5 independent 15 GB Google Drive accounts</strong>: 4 dedicated active storage drives (60 GB total) and 1 dedicated Recycle Bin drive (15 GB).
+                To maximize free enterprise storage without third-party fees, this CRM distributes files across <strong>5 independent 15 GB Google Drive accounts</strong>: 4 dedicated active storage drives (60 GB total) with automatic chain failover, and 1 dedicated Recycle Bin drive (15 GB).
               </p>
 
               <div className="space-y-3">
-                {drivesConfig.map((d, index) => (
+                {drivesConfig.map((d) => (
                   <div key={d.id} className="p-3.5 rounded-xl border border-slate-200 bg-slate-50 space-y-2">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">

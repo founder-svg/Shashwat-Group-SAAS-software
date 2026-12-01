@@ -39,13 +39,8 @@ export const EMPLOYEE_ROLES = [
 
 export const OFFICIAL_APPROVER_EMAILS = [
   {
-    id: 'manan',
-    label: 'Manan Sir (Boss - Primary)',
-    email: 'manan@shashwatashapurawoods.com'
-  },
-  {
     id: 'info',
-    label: 'Shashwat Ashapura HQ Info',
+    label: 'Shashwat Ashapura HQ Official (Boss / Admin)',
     email: 'info@shashwatashapurawoods.com'
   }
 ];

@@ -1,6 +1,6 @@
 // ==============================================================================
-// SHASHWAT GROUP SAAS CRM - AUTHENTICATION & 2-EMAIL BOSS APPROVAL OTP ENGINE
-// Confirmation OTP routes ONLY to manan@shashwatashapurawoods.com / info@shashwatashapurawoods.com
+// SHASHWAT GROUP SAAS CRM - AUTHENTICATION & BOSS APPROVAL OTP ENGINE
+// Confirmation OTP routes ONLY to info@shashwatashapurawoods.com
 // Supports Boss (Manan Sir) vs Worker hierarchy & cross-device Supabase user sync
 // ==============================================================================
 import { supabase, isConfigured } from '../config/supabaseClient';
@@ -14,26 +14,12 @@ const PENDING_OTP_SESSION_KEY = 'shashwat_pending_otp';
 // Default pre-seeded Boss & Worker personnel accounts
 const DEFAULT_AUTHORIZED_USERS = [
   {
-    id: 'usr-manan-boss',
-    email: 'manan@shashwatashapurawoods.com',
-    password: 'shashwat@123',
-    firstName: 'Manan',
-    lastName: 'Sir',
-    name: 'Manan Sir (Boss)',
-    phone: '+91-9137921191',
-    role: 'Boss / Owner (Manan Sir)',
-    accountType: 'boss',
-    firmId: 'shashwat_ashapura_woods',
-    firmName: 'Shashwat Ashapura Woods',
-    createdAt: '2026-01-01T00:00:00.000Z'
-  },
-  {
     id: 'usr-info-boss',
     email: 'info@shashwatashapurawoods.com',
     password: 'shashwat@123',
-    firstName: 'Shashwat HQ',
-    lastName: 'Info',
-    name: 'Shashwat HQ Info (Boss)',
+    firstName: 'Manan Sir',
+    lastName: '(HQ Boss)',
+    name: 'Manan Sir • Info HQ (Boss)',
     phone: '+91-9998255525',
     role: 'Boss / Owner (Manan Sir)',
     accountType: 'boss',
@@ -103,7 +89,6 @@ function determineAccountType(email, role) {
   const e = (email || '').toLowerCase();
   const r = (role || '').toLowerCase();
   if (
-    e === 'manan@shashwatashapurawoods.com' ||
     e === 'info@shashwatashapurawoods.com' ||
     e === 'admin@shashwatgroup.com' ||
     r.includes('boss') ||
@@ -197,7 +182,7 @@ export const authService = {
         phone: u.phone,
         role: u.role,
         account_type: u.accountType || determineAccountType(u.email, u.role),
-        approved_by_email: u.approvedByEmail || 'manan@shashwatashapurawoods.com',
+        approved_by_email: u.approvedByEmail || 'info@shashwatashapurawoods.com',
         firm_id: u.firmId || 'shashwat_woods',
         firm_name: u.firmName || 'Shashwat Woods',
         created_at: u.createdAt || new Date().toISOString(),
@@ -312,7 +297,7 @@ export const authService = {
       phone: phone?.trim() || '+91-9876543210',
       role: role.trim(),
       accountType,
-      approvedByEmail: approvedByEmail || 'manan@shashwatashapurawoods.com',
+      approvedByEmail: approvedByEmail || 'info@shashwatashapurawoods.com',
       firmId: selectedFirm?.id || 'shashwat_woods',
       firmName: selectedFirm?.name || 'Shashwat Woods',
       createdAt: new Date().toISOString()
@@ -349,8 +334,7 @@ export const authService = {
   },
 
   /**
-   * Dispatch 6-digit Confirmation OTP strictly to the selected Permanent Admin Email(s):
-   * - manan@shashwatashapurawoods.com
+   * Dispatch 6-digit Confirmation OTP strictly to the single Permanent Official Email:
    * - info@shashwatashapurawoods.com
    * NEVER sends the OTP to the applicant's personal email.
    */
@@ -361,7 +345,7 @@ export const authService = {
     role = 'Worker / Data Entry Operator',
     phone = '',
     purpose = 'signup',
-    approverChoice = 'manan', // 'manan' | 'info' | 'both'
+    approverChoice = 'info',
     firmName = 'Shashwat Group'
   }) {
     if (!email || !email.includes('@')) {
@@ -369,11 +353,8 @@ export const authService = {
     }
 
     const cleanApplicantEmail = email.trim().toLowerCase();
-    const targetEmails = approverChoice === 'both'
-      ? OFFICIAL_APPROVER_EMAILS.map(a => a.email)
-      : approverChoice === 'info'
-        ? ['info@shashwatashapurawoods.com']
-        : ['manan@shashwatashapurawoods.com'];
+    const primaryApprover = OFFICIAL_APPROVER_EMAILS[0]?.email || 'info@shashwatashapurawoods.com';
+    const targetEmails = [primaryApprover];
 
     // Generate cryptographically random 6-digit OTP
     const code = Math.floor(100000 + Math.random() * 900000).toString();

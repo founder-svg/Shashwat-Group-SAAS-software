@@ -35,7 +35,7 @@ export default function AuthScreen({ firm, onBackToFirms, onLoginSuccess, initia
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [approverChoice, setApproverChoice] = useState('manan'); // 'manan' | 'info' | 'both'
+  const [approverChoice, setApproverChoice] = useState('info'); // Single official approver: info@shashwatashapurawoods.com
   const [rememberMe, setRememberMe] = useState(true);
 
   // OTP states
@@ -126,7 +126,7 @@ export default function AuthScreen({ firm, onBackToFirms, onLoginSuccess, initia
 
     setLoading(true);
     try {
-      const approvedByEmail = dispatchDetails?.targetEmails?.join(', ') || 'manan@shashwatashapurawoods.com';
+      const approvedByEmail = dispatchDetails?.targetEmails?.join(', ') || 'info@shashwatashapurawoods.com';
       const newUser = await authService.register(
         {
           email,
@@ -460,19 +460,11 @@ export default function AuthScreen({ firm, onBackToFirms, onLoginSuccess, initia
                 <div className="flex flex-wrap gap-1.5 justify-center">
                   <button
                     type="button"
-                    onClick={() => fillDemoAccount('manan@shashwatashapurawoods.com', 'shashwat@123')}
-                    className="px-2 py-1 rounded-lg bg-[#FDF7F5] border border-[#BD5338]/40 text-[10px] font-black text-[#8A341E] hover:bg-[#FBECE7] transition cursor-pointer"
-                    title="Sign in as Manan Sir (Boss)"
-                  >
-                    👑 Manan Sir (Boss)
-                  </button>
-                  <button
-                    type="button"
                     onClick={() => fillDemoAccount('info@shashwatashapurawoods.com', 'shashwat@123')}
-                    className="px-2 py-1 rounded-lg bg-[#FDF7F5] border border-[#E5D2CB] text-[10px] font-bold text-[#8A341E] hover:bg-[#FBECE7] transition cursor-pointer"
-                    title="Sign in as HQ Info (Boss)"
+                    className="px-2.5 py-1 rounded-lg bg-[#FDF7F5] border border-[#BD5338]/40 text-[10px] font-black text-[#8A341E] hover:bg-[#FBECE7] transition cursor-pointer"
+                    title="Sign in as Manan Sir / Info HQ (Boss)"
                   >
-                    🏢 Info HQ (Boss)
+                    👑 Manan Sir / Info HQ (Boss)
                   </button>
                   <button
                     type="button"
@@ -634,62 +626,20 @@ export default function AuthScreen({ firm, onBackToFirms, onLoginSuccess, initia
                 </div>
               </div>
 
-              {/* Choose Which Official Admin Email Receives the 6-Digit Approval OTP */}
-              <div className="p-3 rounded-2xl bg-[#FDF7F5] border border-[#E5D2CB] space-y-2">
+              {/* Single Verified Official Company Email for 6-Digit Approval OTP */}
+              <div className="p-3 rounded-2xl bg-[#FDF7F5] border border-[#E5D2CB] space-y-1.5">
                 <label className="block text-[11px] font-black text-[#8A341E] uppercase tracking-wider">
-                  Send Confirmation OTP To (Boss / Official Email):
+                  Official Approval OTP Email:
                 </label>
-                <div className="space-y-1.5">
-                  <label className={`flex items-center gap-2 p-2 rounded-xl border text-xs cursor-pointer transition ${
-                    approverChoice === 'manan' ? 'bg-white border-[#BD5338] shadow-2xs font-bold text-slate-900' : 'bg-white/60 border-[#E5D2CB] text-slate-700'
-                  }`}>
-                    <input
-                      type="radio"
-                      name="approverChoice"
-                      checked={approverChoice === 'manan'}
-                      onChange={() => setApproverChoice('manan')}
-                      className="text-[#BD5338] focus:ring-[#BD5338]"
-                    />
-                    <div className="min-w-0">
-                      <span className="block truncate">Manan Sir (Boss)</span>
-                      <span className="text-[10px] font-mono text-[#BD5338] block truncate">manan@shashwatashapurawoods.com</span>
-                    </div>
-                  </label>
-
-                  <label className={`flex items-center gap-2 p-2 rounded-xl border text-xs cursor-pointer transition ${
-                    approverChoice === 'info' ? 'bg-white border-[#BD5338] shadow-2xs font-bold text-slate-900' : 'bg-white/60 border-[#E5D2CB] text-slate-700'
-                  }`}>
-                    <input
-                      type="radio"
-                      name="approverChoice"
-                      checked={approverChoice === 'info'}
-                      onChange={() => setApproverChoice('info')}
-                      className="text-[#BD5338] focus:ring-[#BD5338]"
-                    />
-                    <div className="min-w-0">
-                      <span className="block truncate">Company HQ Info Desk</span>
-                      <span className="text-[10px] font-mono text-[#BD5338] block truncate">info@shashwatashapurawoods.com</span>
-                    </div>
-                  </label>
-
-                  <label className={`flex items-center gap-2 p-2 rounded-xl border text-xs cursor-pointer transition ${
-                    approverChoice === 'both' ? 'bg-white border-[#BD5338] shadow-2xs font-bold text-slate-900' : 'bg-white/60 border-[#E5D2CB] text-slate-700'
-                  }`}>
-                    <input
-                      type="radio"
-                      name="approverChoice"
-                      checked={approverChoice === 'both'}
-                      onChange={() => setApproverChoice('both')}
-                      className="text-[#BD5338] focus:ring-[#BD5338]"
-                    />
-                    <div className="min-w-0">
-                      <span className="block truncate">Both Official Admin Emails</span>
-                      <span className="text-[10px] font-mono text-[#BD5338] block truncate">manan@... &amp; info@shashwatashapurawoods.com</span>
-                    </div>
-                  </label>
+                <div className="flex items-center gap-2.5 p-2.5 rounded-xl border border-[#BD5338] bg-white shadow-2xs text-xs font-bold text-slate-900">
+                  <ShieldCheck className="w-4 h-4 text-[#BD5338] shrink-0" />
+                  <div className="min-w-0">
+                    <span className="block truncate">Shashwat Ashapura Official HQ</span>
+                    <span className="text-[11px] font-mono text-[#BD5338] block truncate">info@shashwatashapurawoods.com</span>
+                  </div>
                 </div>
                 <p className="text-[10px] text-slate-500 leading-snug">
-                  Note: Confirmation OTP is sent ONLY to the selected company approval email(s) — NOT to your personal email.
+                  Note: Your 6-digit approval OTP is sent ONLY to <strong>info@shashwatashapurawoods.com</strong> — NOT to your personal email.
                 </p>
               </div>
 
@@ -720,7 +670,7 @@ export default function AuthScreen({ firm, onBackToFirms, onLoginSuccess, initia
                   Approval OTP sent to:
                 </p>
                 <div className="mt-1 space-y-0.5">
-                  {(dispatchDetails?.targetEmails || ['manan@shashwatashapurawoods.com']).map((target) => (
+                  {(dispatchDetails?.targetEmails || ['info@shashwatashapurawoods.com']).map((target) => (
                     <span key={target} className="block text-[11px] font-mono font-bold text-[#BD5338]">
                       {target}
                     </span>
@@ -833,17 +783,12 @@ export default function AuthScreen({ firm, onBackToFirms, onLoginSuccess, initia
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                  Send Reset OTP To Official Admin Email:
+                  Reset OTP Official Recipient:
                 </label>
-                <select
-                  value={approverChoice}
-                  onChange={(e) => setApproverChoice(e.target.value)}
-                  className="w-full px-3 py-2.5 bg-[#FAF6F3] border border-[#E5D2CB] rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:border-[#BD5338]"
-                >
-                  <option value="manan">Manan Sir (manan@shashwatashapurawoods.com)</option>
-                  <option value="info">HQ Info (info@shashwatashapurawoods.com)</option>
-                  <option value="both">Both (manan@... &amp; info@shashwatashapurawoods.com)</option>
-                </select>
+                <div className="px-3 py-2.5 bg-[#FAF6F3] border border-[#E5D2CB] rounded-xl text-xs font-bold text-[#BD5338] flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 shrink-0" />
+                  <span>info@shashwatashapurawoods.com</span>
+                </div>
               </div>
 
               <button
@@ -874,7 +819,7 @@ export default function AuthScreen({ firm, onBackToFirms, onLoginSuccess, initia
               <div className="text-center">
                 <h3 className="text-sm font-black text-slate-900">Set New Password</h3>
                 <p className="text-xs text-slate-500 mt-1">
-                  Enter the 6-digit reset OTP sent to <strong className="text-[#BD5338]">{(dispatchDetails?.targetEmails || ['manan@shashwatashapurawoods.com']).join(' & ')}</strong>
+                  Enter the 6-digit reset OTP sent to <strong className="text-[#BD5338]">{(dispatchDetails?.targetEmails || ['info@shashwatashapurawoods.com']).join(' & ')}</strong>
                 </p>
               </div>
 

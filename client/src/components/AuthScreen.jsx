@@ -8,7 +8,7 @@ import { authService } from '../services/authService';
 import { SHASHWAT_WOODS_LOGO, SHASHWAT_ASHAPURA_WOODS_LOGO, SHASHWAT_GROUP_LOGO } from '../constants/firmLogos';
 import { EMPLOYEE_ROLES, OFFICIAL_APPROVER_EMAILS } from '../constants/firms';
 import { isConfigured } from '../config/supabaseClient';
-import { getEmailGatewayConfig } from '../services/emailGatewayService';
+import { getEmailGatewayConfig, syncEmailGatewayFromCloud } from '../services/emailGatewayService';
 import CloudSyncModal from './CloudSyncModal';
 import EmailGatewayModal from './EmailGatewayModal';
 
@@ -56,9 +56,15 @@ export default function AuthScreen({ firm, onBackToFirms, onLoginSuccess, initia
     return () => clearInterval(interval);
   }, [mode, timer]);
 
-  // Sync user list from cloud on auth mount
+  // Sync user list and Google Apps Script OTP relay URL from cloud on auth mount
   useEffect(() => {
     authService.syncUsersFromCloud();
+    syncEmailGatewayFromCloud().then((cfg) => {
+      if (cfg) setEmailGatewayCfg(cfg);
+    });
+    const onEmailUpdated = () => setEmailGatewayCfg(getEmailGatewayConfig());
+    window.addEventListener('shashwat-email-gateway-updated', onEmailUpdated);
+    return () => window.removeEventListener('shashwat-email-gateway-updated', onEmailUpdated);
   }, []);
 
   // Handlers
@@ -641,9 +647,9 @@ export default function AuthScreen({ firm, onBackToFirms, onLoginSuccess, initia
                     onClick={() => setShowEmailGatewayModal(true)}
                     className="text-[10px] font-bold text-[#BD5338] hover:underline cursor-pointer"
                   >
-                    {emailGatewayCfg.hasGas || emailGatewayCfg.hasEmailJs
-                      ? `✓ ${emailGatewayCfg.activeProvider.replace(/_/g, ' ').toUpperCase()}`
-                      : '⚙ Configure Free Relay'}
+                    {emailGatewayCfg.hasGas
+                      ? '✓ Google Apps Script Active'
+                      : '⚙ Connect Google Apps Script'}
                   </button>
                 </div>
                 <div className="flex items-center gap-2.5 p-2.5 rounded-xl border border-[#BD5338] bg-white shadow-2xs text-xs font-bold text-slate-900">
@@ -931,13 +937,11 @@ export default function AuthScreen({ firm, onBackToFirms, onLoginSuccess, initia
               onClick={() => setShowEmailGatewayModal(true)}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-[#E5D2CB] hover:border-[#BD5338] text-[11px] font-bold text-slate-700 shadow-2xs transition cursor-pointer"
             >
-              <Mail className={`w-3.5 h-3.5 ${emailGatewayCfg.hasGas || emailGatewayCfg.hasEmailJs ? 'text-emerald-600' : 'text-[#BD5338]'}`} />
+              <Mail className={`w-3.5 h-3.5 ${emailGatewayCfg.hasGas ? 'text-emerald-600' : 'text-[#BD5338]'}`} />
               <span>
                 {emailGatewayCfg.hasGas
-                  ? 'OTP Relay: Google Script'
-                  : emailGatewayCfg.hasEmailJs
-                    ? 'OTP Relay: EmailJS'
-                    : 'Setup Free Email OTP Relay'}
+                  ? 'Google Apps Script OTP Connected'
+                  : 'Connect Google Apps Script OTP (Free)'}
               </span>
             </button>
           </div>

@@ -68,7 +68,17 @@ export function getShareableSyncLink() {
   const cfg = getSupabaseConfig();
   if (!cfg.configured || typeof window === 'undefined') return '';
   const base = window.location.origin + window.location.pathname;
-  return `${base}?sb_url=${encodeURIComponent(cfg.url)}&sb_key=${encodeURIComponent(cfg.anonKey)}`;
+  let link = `${base}?sb_url=${encodeURIComponent(cfg.url)}&sb_key=${encodeURIComponent(cfg.anonKey)}`;
+  try {
+    const emailCfgRaw = localStorage.getItem('shashwat_email_gateway_config');
+    if (emailCfgRaw) {
+      const emailCfg = JSON.parse(emailCfgRaw);
+      if (emailCfg?.gasUrl) {
+        link += `&gas_url=${encodeURIComponent(emailCfg.gasUrl)}`;
+      }
+    }
+  } catch (e) {}
+  return link;
 }
 
 // Fresh empty data store - no mock or demo records

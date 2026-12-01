@@ -1,18 +1,27 @@
 // ==============================================================================
-// SHASHWAT GROUP SAAS CRM - MULTI-PROVIDER FREE EMAIL OTP GATEWAY
-// Priority order:
-//   1. Google Apps Script Web App (100% Free, sends directly from HQ Google account)
-//   2. EmailJS REST API (Free 200 emails/month, works in Browser + Windows .exe)
-//   3. FormSubmit AJAX (Backup for public HTTPS domains after email activation)
+// SHASHWAT GROUP SAAS CRM - GOOGLE APPS SCRIPT OTP & ALERT MAIL SERVICE
+// Official Default Inbox: info@shashwatashapurawoods.com
+// Syncs configuration across Supabase Cloud DB + URL params + localStorage
 // ==============================================================================
+import { supabase, isConfigured } from '../config/supabaseClient';
 
 const EMAIL_GATEWAY_CONFIG_KEY = 'shashwat_email_gateway_config';
+const CLOUD_CONFIG_RECORD_ID = 'system_email_gas_config';
 const DEFAULT_OFFICIAL_APPROVER = 'info@shashwatashapurawoods.com';
 
-// FormSubmit encrypted token visible in official activation email for info@shashwatashapurawoods.com
 const KNOWN_FORMSUBMIT_ALIASES = {
   'info@shashwatashapurawoods.com': '3b35ebb86b7411e2134cbfc9871efcdc'
 };
+
+function loadStoredConfig() {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const raw = localStorage.getItem(EMAIL_GATEWAY_CONFIG_KEY);
+      if (raw) return JSON.parse(raw);
+    }
+  } catch (e) {}
+  return {};
+}
 
 function readUrlBootParams() {
   if (typeof window === 'undefined') return {};
@@ -41,18 +50,11 @@ function readUrlBootParams() {
   return {};
 }
 
-function loadStoredConfig() {
-  try {
-    if (typeof localStorage !== 'undefined') {
-      const raw = localStorage.getItem(EMAIL_GATEWAY_CONFIG_KEY);
-      if (raw) return JSON.parse(raw);
-    }
-  } catch (e) {}
-  return {};
-}
-
-// Apply shareable team query params on boot if present
 readUrlBootParams();
+
+export function isValidGasUrl(url) {
+  return /^https:\/\/script\.google\.com\/macros\/s\/.+\/exec(\?.*)?$/i.test((url || '').trim());
+}
 
 export function getEmailGatewayConfig() {
   const stored = loadStoredConfig();
@@ -69,12 +71,13 @@ export function getEmailGatewayConfig() {
   const formsubmitToken = (stored.formsubmitToken || envFsToken || '').trim();
   const useFormSubmitAlias = stored.useFormSubmitAlias !== undefined ? Boolean(stored.useFormSubmitAlias) : false;
 
-  const hasGas = /^https:\/\/script\.google\.com\/macros\/s\/.+\/exec/i.test(gasUrl);
+  const hasGas = isValidGasUrl(gasUrl);
   const hasEmailJs = Boolean(emailjsServiceId && emailjsTemplateId && emailjsPublicKey);
 
-  let activeProvider = 'formsubmit';
+  let activeProvider = 'unconfigured';
   if (hasGas) activeProvider = 'google_apps_script';
   else if (hasEmailJs) activeProvider = 'emailjs';
+  else if (formsubmitToken || useFormSubmitAlias) activeProvider = 'formsubmit';
 
   return {
     gasUrl,
@@ -87,6 +90,48 @@ export function getEmailGatewayConfig() {
     hasEmailJs,
     activeProvider
   };
+}
+
+async function pushEmailConfigToCloud(cfg) {
+  if (!isConfigured || !supabase || !cfg.gasUrl) return;
+  try {
+    await supabase.from('pending_orders_sync').upsert([{
+      id: CLOUD_CONFIG_RECORD_ID,
+      record_type: 'system_config',
+      firm_id: 'shashwat_group',
+      payload: {
+        gasUrl: cfg.gasUrl,
+        updatedAt: new Date().toISOString()
+      },
+      updated_at: new Date().toISOString()
+    }], { onConflict: 'id' });
+  } catch (e) {}
+}
+
+export async function syncEmailGatewayFromCloud() {
+  const local = getEmailGatewayConfig();
+  if (!isConfigured || !supabase) return local;
+  try {
+    const { data, error } = await supabase
+      .from('pending_orders_sync')
+      .select('payload')
+      .eq('id', CLOUD_CONFIG_RECORD_ID)
+      .single();
+
+    if (!error && data?.payload?.gasUrl && isValidGasUrl(data.payload.gasUrl)) {
+      const current = loadStoredConfig();
+      if (current.gasUrl !== data.payload.gasUrl) {
+        localStorage.setItem(
+          EMAIL_GATEWAY_CONFIG_KEY,
+          JSON.stringify({ ...current, gasUrl: data.payload.gasUrl })
+        );
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('shashwat-email-gateway-updated'));
+        }
+      }
+    }
+  } catch (e) {}
+  return getEmailGatewayConfig();
 }
 
 export function saveEmailGatewayConfig(config) {
@@ -103,6 +148,7 @@ export function saveEmailGatewayConfig(config) {
   if (typeof localStorage !== 'undefined') {
     localStorage.setItem(EMAIL_GATEWAY_CONFIG_KEY, JSON.stringify(next));
   }
+  pushEmailConfigToCloud(next);
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('shashwat-email-gateway-updated'));
   }
@@ -152,17 +198,12 @@ function buildOtpHtmlBody({ actionLabel, code, applicantFullName, applicantEmail
   `;
 }
 
-async function sendViaGoogleAppsScript(cfg, emailPayload) {
+async function postToGas(gasUrl, payload) {
   // POST with text/plain avoids CORS OPTIONS preflight against script.google.com/macros/s/.../exec
-  const response = await fetch(cfg.gasUrl, {
+  const response = await fetch(gasUrl, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify({
-      to: emailPayload.targetEmail,
-      subject: emailPayload.subject,
-      textBody: emailPayload.textBody,
-      htmlBody: emailPayload.htmlBody
-    })
+    body: JSON.stringify(payload)
   });
 
   const text = await response.text();
@@ -173,10 +214,15 @@ async function sendViaGoogleAppsScript(cfg, emailPayload) {
     return {
       ok: false,
       provider: 'google_apps_script',
-      error: parsed?.error || `Google Apps Script HTTP ${response.status}`
+      error: parsed?.error || `Google Apps Script HTTP ${response.status}. Confirm Web App access is set to "Anyone".`
     };
   }
-  return { ok: true, provider: 'google_apps_script', email: emailPayload.targetEmail };
+  return {
+    ok: true,
+    provider: 'google_apps_script',
+    email: parsed?.deliveredTo || DEFAULT_OFFICIAL_APPROVER,
+    quotaRemaining: parsed?.quotaRemaining
+  };
 }
 
 async function sendViaEmailJs(cfg, emailPayload) {
@@ -244,27 +290,77 @@ async function sendViaFormSubmit(cfg, emailPayload) {
   let parsed = null;
   try { parsed = JSON.parse(rawText); } catch (e) {}
 
-  // FormSubmit frequently returns HTTP 200 even on failure with { success: "false", message: "..." }
   const reportedFalse = parsed && 'success' in parsed && String(parsed.success).toLowerCase() !== 'true';
-
   if (!response.ok || reportedFalse) {
     const rawMsg = parsed?.message || rawText || `HTTP ${response.status}`;
-    const needsActivation = /activat|local|web server/i.test(rawMsg);
     return {
       ok: false,
       provider: 'formsubmit',
-      needsActivation,
+      needsActivation: /activat|local|web server/i.test(rawMsg),
       error: rawMsg
     };
   }
-
   return { ok: true, provider: 'formsubmit', email: emailPayload.targetEmail };
 }
 
 export const emailGatewayService = {
   getConfig: getEmailGatewayConfig,
   saveConfig: saveEmailGatewayConfig,
+  syncFromCloud: syncEmailGatewayFromCloud,
   getShareableOtpConfigLink,
+  isValidGasUrl,
+
+  async sendTestEmail(gasUrl) {
+    const cleanUrl = (gasUrl || getEmailGatewayConfig().gasUrl || '').trim();
+    if (!isValidGasUrl(cleanUrl)) {
+      return {
+        ok: false,
+        provider: 'google_apps_script',
+        error: 'Enter a valid Google Apps Script Web App URL ending in /exec'
+      };
+    }
+    try {
+      return await postToGas(cleanUrl, {
+        action: 'test',
+        subject: '॥ श्री गणेशाय नमः ॥ Shashwat Group CRM - Google Apps Script Connected Successfully',
+        textBody:
+          `Jay Ganesh!\n\nYour Google Apps Script OTP & Cloud Alert relay is connected and working.\n` +
+          `Time: ${new Date().toLocaleString('en-IN')}\n` +
+          `Official Approver Inbox: ${DEFAULT_OFFICIAL_APPROVER}`,
+        htmlBody: buildOtpHtmlBody({
+          actionLabel: 'Live Connection Test Passed',
+          code: 'OK-200',
+          applicantFullName: 'Shashwat CRM System Check',
+          applicantEmail: DEFAULT_OFFICIAL_APPROVER,
+          phone: 'Verified Web App Relay',
+          role: 'Google Apps Script (100% Free)',
+          firmName: 'Shashwat Group SaaS CRM'
+        })
+      });
+    } catch (e) {
+      return {
+        ok: false,
+        provider: 'google_apps_script',
+        error: e?.message || 'Network error testing Google Apps Script relay'
+      };
+    }
+  },
+
+  async sendStorageAlarmEmail({ userEmail, userName, firmName, subject, textBody }) {
+    const cfg = getEmailGatewayConfig();
+    if (!cfg.hasGas) return { ok: false, skipped: true };
+    try {
+      return await postToGas(cfg.gasUrl, {
+        action: 'storage_alarm',
+        extraRecipient: userEmail,
+        subject,
+        textBody,
+        htmlBody: `<pre style="font-family:Consolas,monospace;font-size:13px;background:#FFF7ED;border:2px solid #DC2626;padding:16px;border-radius:12px;">${textBody}</pre>`
+      });
+    } catch (e) {
+      return { ok: false, error: e?.message || 'Failed sending alarm via Google Apps Script' };
+    }
+  },
 
   async sendOtpEmail({
     targetEmail = DEFAULT_OFFICIAL_APPROVER,
@@ -315,7 +411,13 @@ export const emailGatewayService = {
 
     try {
       if (cfg.hasGas) {
-        return await sendViaGoogleAppsScript(cfg, emailPayload);
+        return await postToGas(cfg.gasUrl, {
+          action: 'otp',
+          to: targetEmail,
+          subject,
+          textBody,
+          htmlBody
+        });
       }
       if (cfg.hasEmailJs) {
         return await sendViaEmailJs(cfg, emailPayload);

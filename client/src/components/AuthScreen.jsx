@@ -736,7 +736,7 @@ export default function AuthScreen({ firm, onBackToFirms, onLoginSuccess, initia
                   )}
                 </div>
                 <p className="text-[10px] text-slate-400">
-                  First-time FormSubmit setup: Manan Sir / Info inbox should click FormSubmit&apos;s 1-time &quot;Activate Form&quot; email if prompt appears.
+                  Delivered securely via Shashwat CRM Google Apps Script Relay to info@shashwatashapurawoods.com.
                 </p>
               </div>
 

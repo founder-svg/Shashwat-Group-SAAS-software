@@ -8,6 +8,7 @@ import { supabase, isConfigured } from '../config/supabaseClient';
 const EMAIL_GATEWAY_CONFIG_KEY = 'shashwat_email_gateway_config';
 const CLOUD_CONFIG_RECORD_ID = 'system_email_gas_config';
 const DEFAULT_OFFICIAL_APPROVER = 'info@shashwatashapurawoods.com';
+const DEFAULT_GAS_OTP_URL = 'https://script.google.com/macros/s/AKfycby5KueyjHtRkGTajJ38gXAE9n8sA44ooqRFgnUoxIeMU27GngtJeXL2D3SxpZ4kndrT/exec';
 
 const KNOWN_FORMSUBMIT_ALIASES = {
   'info@shashwatashapurawoods.com': '3b35ebb86b7411e2134cbfc9871efcdc'
@@ -64,7 +65,7 @@ export function getEmailGatewayConfig() {
   const envEjsKey = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_EMAILJS_PUBLIC_KEY) || '';
   const envFsToken = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_FORMSUBMIT_ALIAS) || '';
 
-  const gasUrl = (stored.gasUrl || envGas || '').trim();
+  const gasUrl = (stored.gasUrl || envGas || DEFAULT_GAS_OTP_URL).trim();
   const emailjsServiceId = (stored.emailjsServiceId || envEjsService || '').trim();
   const emailjsTemplateId = (stored.emailjsTemplateId || envEjsTemplate || '').trim();
   const emailjsPublicKey = (stored.emailjsPublicKey || envEjsKey || '').trim();

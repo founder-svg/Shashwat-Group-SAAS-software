@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { 
   X, 
   Eye, 
@@ -40,16 +41,17 @@ export default function PendingOrderPreviewModal({
   const [driveSavedStatus, setDriveSavedStatus] = useState(null);
 
   useEffect(() => {
+    if (!isOpen || !data) return;
     document.body.classList.add('modal-printable-active');
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape' && isOpen) onClose();
+      if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => {
       document.body.classList.remove('modal-printable-active');
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isOpen, onClose]);
+  }, [isOpen, data, onClose]);
 
   useEffect(() => {
     setDriveSavedStatus(null);
@@ -168,7 +170,7 @@ export default function PendingOrderPreviewModal({
     window.open(url, '_blank');
   };
 
-  return (
+  return createPortal(
     <div className="printable-modal-overlay fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 overflow-y-auto">
       <div className="printable-modal-card bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-3xl overflow-hidden my-8 animate-in fade-in zoom-in-95 duration-150">
         
@@ -504,6 +506,7 @@ export default function PendingOrderPreviewModal({
         </div>
 
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

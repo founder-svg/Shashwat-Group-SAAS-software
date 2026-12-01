@@ -697,7 +697,7 @@ export default function StockTransactions({
       {/* Main Tabs Navigation & Filter Controls */}
       <div className="bg-white p-2.5 rounded-2xl border border-slate-200 shadow-xs flex flex-wrap items-center justify-between gap-3 no-print">
         {/* Liquid Glass Navbar for History Tabs */}
-        <div className="overflow-x-auto py-1">
+        <div className="overflow-x-auto overflow-y-hidden no-scrollbar py-2 px-1 max-w-full">
           <LiquidNavbar
             tone="light"
             sound={false}

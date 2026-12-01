@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Boxes,
   Plus,
@@ -16,7 +16,8 @@ import {
   Trash2,
   FileSpreadsheet,
   Send,
-  HardDrive
+  HardDrive,
+  Settings2
 } from 'lucide-react';
 import { calculateCft, isPlywoodItem } from '../utils/woodCalculator';
 import StockSheetModal from '../components/StockSheetModal';
@@ -28,6 +29,8 @@ import ProductPreviewModal from '../components/ProductPreviewModal';
 import SizePcsCftTallyTable from '../components/SizePcsCftTallyTable';
 import { computeGrandTotals } from '../data/tallyDemoData';
 import { excelExporter } from '../utils/excelExport';
+import { woodCategoryService } from '../services/woodCategoryService';
+import WoodCategoryManagerModal from '../components/WoodCategoryManagerModal';
 
 export default function Inventory({ 
   firm,
@@ -47,14 +50,30 @@ export default function Inventory({
   const [showAddModal, setShowAddModal] = useState(false);
   const [stockSheetItem, setStockSheetItem] = useState(null);
   const [isStockSheetOpen, setIsStockSheetOpen] = useState(false);
+  const [autoPrintStockSheet, setAutoPrintStockSheet] = useState(false);
   const [whatsAppTarget, setWhatsAppTarget] = useState(null);
   const [previewProductItem, setPreviewProductItem] = useState(null);
+  const [showWoodManager, setShowWoodManager] = useState(false);
+  const [customCategoryMode, setCustomCategoryMode] = useState(false);
+  const [editCustomCategoryMode, setEditCustomCategoryMode] = useState(false);
+  const [, setWoodCatsVersion] = useState(0);
+
+  useEffect(() => {
+    woodCategoryService.syncFromInventory(inventory);
+  }, [inventory]);
+
+  useEffect(() => {
+    const onUpdate = () => setWoodCatsVersion(v => v + 1);
+    window.addEventListener('shashwat-wood-categories-updated', onUpdate);
+    return () => window.removeEventListener('shashwat-wood-categories-updated', onUpdate);
+  }, []);
   
   // Edit Item State
   const [editingItem, setEditingItem] = useState(null);
   const [editSku, setEditSku] = useState('');
   const [editName, setEditName] = useState('');
-  const [editCategory, setEditCategory] = useState('Raw Materials');
+  // Default Category State synced with Wood Types
+  const [editCategory, setEditCategory] = useState('Teak Wood (Sagwan)');
   const [editItemType, setEditItemType] = useState('raw_material');
   const [editUnit, setEditUnit] = useState('pcs');
   const [editCost, setEditCost] = useState('');
@@ -73,7 +92,7 @@ export default function Inventory({
   // New Item State
   const [sku, setSku] = useState('');
   const [name, setName] = useState('');
-  const [category, setCategory] = useState('Raw Materials');
+  const [category, setCategory] = useState('Teak Wood (Sagwan)');
   const [itemType, setItemType] = useState('raw_material');
   const [unit, setUnit] = useState('Peace');
   const [costPrice, setCostPrice] = useState('');
@@ -110,7 +129,10 @@ export default function Inventory({
     setEditTallySections(item.tally_sections || []);
   };
 
-  const categories = ['ALL', ...new Set(inventory.filter(i => isAshapura || !isPlywoodItem(i)).map(i => i.category || 'General Timber'))];
+  const selectableWoodCategories = woodCategoryService.getSelectOptions({ isAshapura }).map(c => c.name);
+  const keptFilterTabs = woodCategoryService.getFilterTabs({ isAshapura }).map(c => c.name);
+  const inventoryItemCats = inventory.filter(i => isAshapura || !isPlywoodItem(i)).map(i => i.category).filter(Boolean);
+  const categories = ['ALL', ...Array.from(new Set([...keptFilterTabs, ...inventoryItemCats]))];
 
   const filteredInventory = inventory.filter((item) => {
     // If firm is Shashwat Woods, strictly show only wood items
@@ -119,8 +141,9 @@ export default function Inventory({
     }
     const matchesSearch =
       item.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      item.sku?.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesCat = categoryFilter === 'ALL' || item.category === categoryFilter;
+      item.sku?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      item.category?.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesCat = categoryFilter === 'ALL' || (item.category || '').toLowerCase() === categoryFilter.toLowerCase();
     return matchesSearch && matchesCat;
   });
 
@@ -164,10 +187,14 @@ export default function Inventory({
       if (grand.grandCft > 0) finalCft = grand.grandCft.toFixed(3);
     }
 
+    const finalCat = (category || 'Teak Wood (Sagwan)').trim();
+    const isPlyCat = finalCat.toLowerCase().includes('ply') || finalCat.toLowerCase().includes('door') || finalCat.toLowerCase().includes('board');
+    woodCategoryService.ensureCategoryExists(finalCat, isPlyCat ? 'plywood' : 'wood');
+
     onAddItem({
       sku,
       name,
-      category,
+      category: finalCat,
       item_type: itemType,
       unit: unit || 'Peace',
       length: lVal,
@@ -187,6 +214,8 @@ export default function Inventory({
       tally_sections: finalTally,
       tally_date: '21/11/2026'
     });
+
+    setCustomCategoryMode(false);
 
     setShowAddModal(false);
     setSku('');
@@ -226,10 +255,14 @@ export default function Inventory({
       if (grand.grandCft > 0) editFinalCft = grand.grandCft.toFixed(3);
     }
 
+    const finalEditCat = (editCategory || 'Teak Wood (Sagwan)').trim();
+    const isPlyEditCat = finalEditCat.toLowerCase().includes('ply') || finalEditCat.toLowerCase().includes('door') || finalEditCat.toLowerCase().includes('board');
+    woodCategoryService.ensureCategoryExists(finalEditCat, isPlyEditCat ? 'plywood' : 'wood');
+
     onUpdateItem(editingItem.id, {
       sku: editSku,
       name: editName,
-      category: editCategory,
+      category: finalEditCat,
       item_type: editItemType,
       unit: editUnit,
       length: editLVal,
@@ -249,6 +282,7 @@ export default function Inventory({
       tally_date: editingItem.tally_date || '21/11/2026'
     });
 
+    setEditCustomCategoryMode(false);
     setEditingItem(null);
   };
 
@@ -269,11 +303,27 @@ export default function Inventory({
 
   return (
     <div className="space-y-5">
+      {/* Print-Only Auspicious Header for Inventory Sheet */}
+      <div className="hidden print:block text-center mb-5 pb-3 border-b-2 border-slate-900">
+        <p className="text-sm font-black text-red-600 tracking-widest font-serif mb-1">
+          ॥ श्री गणेशाय नमः ॥
+        </p>
+        <h1 className="text-2xl font-black text-slate-900 uppercase tracking-wide">
+          {firm?.name || (isAshapura ? 'SHASHWAT ASHAPURA WOODS' : 'SHASHWAT WOODS')}
+        </h1>
+        <p className="text-xs font-bold text-slate-700 uppercase tracking-wider mt-0.5">
+          Warehouse Inventory &amp; Stock Register ({categoryFilter === 'ALL' ? 'All Wood Types' : categoryFilter})
+        </p>
+        <p className="text-[11px] font-mono text-slate-600 mt-1">
+          Total Items: {filteredInventory.length} &bull; Printed: {new Date().toLocaleDateString('en-IN')}
+        </p>
+      </div>
+
       {/* Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 no-print">
         <div>
           <div className="flex items-center space-x-2">
-            <h2 className="text-xl font-bold text-slate-900 tracking-tight">Inventory Management (Stock In & Out)</h2>
+            <h2 className="text-xl font-bold text-slate-900 tracking-tight">Inventory Management (Stock In &amp; Out)</h2>
           </div>
           <p className="text-xs text-slate-500 mt-0.5">
             Real-time warehouse balance tracking, Stock In (Input) receipts, and Stock Out (Output) delivery dispatches.
@@ -281,17 +331,29 @@ export default function Inventory({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {/* Print Table directly */}
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="flex items-center space-x-1.5 px-3.5 py-2 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 rounded-lg text-xs font-bold transition shadow-xs cursor-pointer"
+            title="Print Inventory Stock Register"
+          >
+            <Printer className="w-4 h-4 text-[#BD5338]" />
+            <span>Print Table</span>
+          </button>
+
           {/* Master Warehouse Stock Sheet Button */}
           <button
             onClick={() => {
               setStockSheetItem(null);
+              setAutoPrintStockSheet(false);
               setIsStockSheetOpen(true);
             }}
             className="flex items-center space-x-1.5 px-3.5 py-2 bg-blue-700 hover:bg-blue-800 text-white rounded-lg text-xs font-bold transition shadow-sm cursor-pointer"
             title="Generate and view master stock in & out sheet"
           >
             <FileSpreadsheet className="w-4 h-4 text-amber-300" />
-            <span>Stock Sheet (PDF & Print)</span>
+            <span>Stock Sheet (PDF &amp; Print)</span>
           </button>
 
           <button
@@ -357,31 +419,43 @@ export default function Inventory({
       </div>
 
       {/* Filter and Search */}
-      <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm flex flex-col sm:flex-row justify-between items-center gap-3">
-        <div className="relative w-full sm:w-72">
+      <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm flex flex-col lg:flex-row justify-between items-stretch lg:items-center gap-3 no-print">
+        <div className="relative w-full lg:w-72 shrink-0">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
           <input
             type="text"
-            placeholder="Search by SKU or item name..."
+            placeholder="Search by SKU, item name or wood type..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full text-xs pl-9 pr-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500"
           />
         </div>
 
-        <div className="overflow-x-auto py-1">
-          <LiquidNavbar
-            tone="light"
-            sound={false}
-            active={categories.indexOf(categoryFilter)}
-            onChange={(idx) => {
-              if (categories[idx]) setCategoryFilter(categories[idx]);
-            }}
-            items={categories.map((cat, i) => ({
-              label: cat,
-              fx: i % 2 === 0 ? 'drop' : 'pop'
-            }))}
-          />
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 min-w-0 flex-1 justify-end">
+          <div className="overflow-x-auto overflow-y-hidden no-scrollbar py-2 px-1 max-w-full">
+            <LiquidNavbar
+              tone="light"
+              sound={false}
+              active={Math.max(0, categories.findIndex(c => c.toLowerCase() === categoryFilter.toLowerCase()))}
+              onChange={(idx) => {
+                if (categories[idx]) setCategoryFilter(categories[idx]);
+              }}
+              items={categories.map((cat, i) => ({
+                label: cat === 'ALL' ? 'All Items' : cat,
+                fx: i % 2 === 0 ? 'drop' : 'pop'
+              }))}
+            />
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setShowWoodManager(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#FAF6F3] hover:bg-[#F5ECE4] border border-[#E5D2CB] text-[#8A341E] text-xs font-bold transition shadow-2xs shrink-0 cursor-pointer"
+            title="Add, Keep or Remove Wood Types across Inventory & Products"
+          >
+            <Settings2 className="w-3.5 h-3.5 text-[#BD5338]" />
+            <span>Wood Types</span>
+          </button>
         </div>
       </div>
 
@@ -400,7 +474,7 @@ export default function Inventory({
                 <th className="py-3 px-3 text-right">Cost Price (₹)</th>
                 <th className="py-3 px-3 text-right">Selling Price (₹)</th>
                 <th className="py-3 px-3 text-center">Status</th>
-                <th className="py-3 px-3 text-center">Actions</th>
+                <th className="py-3 px-3 text-center no-print">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -498,7 +572,7 @@ export default function Inventory({
                       </td>
 
                       {/* Actions: Preview, PDF, Print, WhatsApp, Edit, Delete */}
-                      <td className="py-3 px-3 text-center whitespace-nowrap">
+                      <td className="py-3 px-3 text-center whitespace-nowrap no-print">
                         <div className="flex items-center justify-center gap-1">
                           {/* 1. Preview Full Product Specs (Eye Button) */}
                           <button
@@ -513,6 +587,7 @@ export default function Inventory({
                           <button
                             onClick={() => {
                               setStockSheetItem(item);
+                              setAutoPrintStockSheet(false);
                               setIsStockSheetOpen(true);
                             }}
                             className="p-1.5 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded-lg transition border border-indigo-200 shadow-2xs cursor-pointer"
@@ -525,8 +600,8 @@ export default function Inventory({
                           <button
                             onClick={() => {
                               setStockSheetItem(item);
+                              setAutoPrintStockSheet(true);
                               setIsStockSheetOpen(true);
-                              setTimeout(() => window.print(), 350);
                             }}
                             className="p-1.5 bg-slate-100 text-slate-700 hover:bg-slate-200 rounded-lg transition border border-slate-200 shadow-2xs cursor-pointer"
                             title="Print Stock Sheet"
@@ -578,7 +653,11 @@ export default function Inventory({
       {/* ------------------------------------------------------------- */}
       <StockSheetModal
         isOpen={isStockSheetOpen}
-        onClose={() => setIsStockSheetOpen(false)}
+        onClose={() => {
+          setIsStockSheetOpen(false);
+          setAutoPrintStockSheet(false);
+        }}
+        autoPrint={autoPrintStockSheet}
         item={stockSheetItem}
         inventory={inventory}
         transactions={transactions}
@@ -637,13 +716,46 @@ export default function Inventory({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Category</label>
-                  <input
-                    type="text"
-                    value={editCategory}
-                    onChange={(e) => setEditCategory(e.target.value)}
-                    className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500"
-                  />
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-xs font-semibold text-slate-700">Wood Type / Category</label>
+                    <button
+                      type="button"
+                      onClick={() => setEditCustomCategoryMode(!editCustomCategoryMode)}
+                      className="text-[10px] font-bold text-[#BD5338] hover:underline cursor-pointer"
+                    >
+                      {editCustomCategoryMode ? 'Saved List' : '+ Custom Wood'}
+                    </button>
+                  </div>
+                  {editCustomCategoryMode ? (
+                    <input
+                      type="text"
+                      placeholder="Enter wood type name..."
+                      value={editCategory}
+                      onChange={(e) => setEditCategory(e.target.value)}
+                      className="w-full text-xs px-3 py-2 border border-[#BD5338] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#BD5338]"
+                    />
+                  ) : (
+                    <select
+                      value={editCategory}
+                      onChange={(e) => {
+                        if (e.target.value === '__CUSTOM__') {
+                          setEditCustomCategoryMode(true);
+                          setEditCategory('');
+                        } else {
+                          setEditCategory(e.target.value);
+                        }
+                      }}
+                      className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+                    >
+                      {!selectableWoodCategories.includes(editCategory) && editCategory && (
+                        <option value={editCategory}>{editCategory}</option>
+                      )}
+                      {selectableWoodCategories.map(cat => (
+                        <option key={cat} value={cat}>{cat}</option>
+                      ))}
+                      <option value="__CUSTOM__">+ Add New Custom Wood Type...</option>
+                    </select>
+                  )}
                 </div>
               </div>
 
@@ -890,14 +1002,48 @@ export default function Inventory({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Category</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Electrical & Control"
-                    value={category}
-                    onChange={(e) => setCategory(e.target.value)}
-                    className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg focus:outline-none"
-                  />
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-xs font-semibold text-slate-700">Wood Type / Category</label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!customCategoryMode) setCategory('');
+                        else setCategory(selectableWoodCategories[0] || 'Teak Wood (Sagwan)');
+                        setCustomCategoryMode(!customCategoryMode);
+                      }}
+                      className="text-[10px] font-bold text-[#BD5338] hover:underline cursor-pointer"
+                    >
+                      {customCategoryMode ? 'Saved List' : '+ New Wood Type'}
+                    </button>
+                  </div>
+                  {customCategoryMode ? (
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. Burma Teak, Deodar, Spruce..."
+                      value={category}
+                      onChange={(e) => setCategory(e.target.value)}
+                      className="w-full text-xs px-3 py-2 border border-[#BD5338] rounded-lg bg-amber-50/40 focus:outline-none focus:ring-2 focus:ring-[#BD5338]"
+                    />
+                  ) : (
+                    <select
+                      value={category}
+                      onChange={(e) => {
+                        if (e.target.value === '__CUSTOM__') {
+                          setCustomCategoryMode(true);
+                          setCategory('');
+                        } else {
+                          setCategory(e.target.value);
+                        }
+                      }}
+                      className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg bg-white focus:outline-none"
+                    >
+                      {selectableWoodCategories.map(cat => (
+                        <option key={cat} value={cat}>{cat}</option>
+                      ))}
+                      <option value="__CUSTOM__">+ Add New Custom Wood Type...</option>
+                    </select>
+                  )}
                 </div>
               </div>
 
@@ -1123,6 +1269,15 @@ export default function Inventory({
           }}
         />
       )}
+
+      {/* Shared Wood Types Manager Modal (Add / Keep / Remove across Inventory & Products) */}
+      <WoodCategoryManagerModal
+        isOpen={showWoodManager}
+        onClose={() => setShowWoodManager(false)}
+        isAshapura={isAshapura}
+        inventory={inventory}
+        onSelectCategory={(catName) => setCategoryFilter(catName)}
+      />
     </div>
   );
 }

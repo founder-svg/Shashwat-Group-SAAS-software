@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { X, Printer, Download, HardDrive, ShieldCheck, FileCheck, Pencil, Eye, FileSpreadsheet } from 'lucide-react';
 import { clientMicroPdf } from '../utils/microPdfGenerator';
 import WhatsAppModal from './WhatsAppModal';
@@ -8,11 +9,12 @@ import { excelExporter } from '../utils/excelExport';
 export default function PrintBillModal({ isOpen, onClose, invoice, firm, onEdit }) {
   const [showWhatsApp, setShowWhatsApp] = useState(false);
 
-  // Close on Escape key press & mark printable modal active for print stylesheet
+  // Close on Escape key press & mark printable modal active ONLY when open
   useEffect(() => {
+    if (!isOpen || !invoice) return;
     document.body.classList.add('modal-printable-active');
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape' && isOpen) {
+      if (e.key === 'Escape') {
         onClose();
       }
     };
@@ -21,7 +23,7 @@ export default function PrintBillModal({ isOpen, onClose, invoice, firm, onEdit 
       document.body.classList.remove('modal-printable-active');
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isOpen, onClose]);
+  }, [isOpen, invoice, onClose]);
 
   if (!isOpen || !invoice) return null;
 
@@ -53,7 +55,7 @@ export default function PrintBillModal({ isOpen, onClose, invoice, firm, onEdit 
     try {
       const match = invoice.notes.match(/<!--ITEMS:(.*?)-->/);
       if (match) items = JSON.parse(match[1]);
-    } catch (e) {}
+    } catch (e) { }
   }
 
   // If still empty, check localStorage cache for this invoice's items
@@ -67,7 +69,7 @@ export default function PrintBillModal({ isOpen, onClose, invoice, firm, onEdit 
           items = found.items;
         }
       }
-    } catch (e) {}
+    } catch (e) { }
   }
 
   // ULTIMATE SAFETY FALLBACK: If items is still empty but invoice has total/subtotal, construct row so bill is NEVER blank
@@ -100,8 +102,8 @@ export default function PrintBillModal({ isOpen, onClose, invoice, firm, onEdit 
   const minRows = 8;
   const emptyRowsCount = Math.max(0, minRows - items.length);
 
-  return (
-    <div 
+  return createPortal(
+    <div
       className="printable-modal-overlay fixed inset-0 z-50 overflow-y-auto bg-slate-950/80 backdrop-blur-sm flex justify-center items-start p-2 sm:p-6"
       onClick={(e) => {
         // Close if clicked directly on the dark backdrop
@@ -111,7 +113,7 @@ export default function PrintBillModal({ isOpen, onClose, invoice, firm, onEdit 
       }}
     >
       <div className="printable-modal-card bg-white rounded-2xl shadow-2xl border border-slate-300 w-full max-w-4xl overflow-hidden my-2 sm:my-6 relative animate-in fade-in zoom-in-95 duration-150">
-        
+
         {/* STICKY TOP CONTROL BAR (Permanently visible while scrolling, hidden in print) */}
         <div className="sticky top-0 z-40 bg-slate-900 text-white px-4 sm:px-6 py-3 border-b border-slate-800 shadow-lg flex flex-wrap items-center justify-between gap-2.5 no-print">
           <div className="flex items-center space-x-2">
@@ -148,7 +150,7 @@ export default function PrintBillModal({ isOpen, onClose, invoice, firm, onEdit 
               title="Send bill directly to customer on WhatsApp in PDF format"
             >
               <svg className="w-3.5 h-3.5 fill-white" viewBox="0 0 24 24">
-                <path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.582 2.128 2.182-.573c.978.58 1.911.928 3.145.929 3.178 0 5.767-2.587 5.768-5.766.001-3.187-2.575-5.77-5.764-5.771zm3.392 8.244c-.144.405-.837.774-1.17.824-.299.045-.677.063-1.092-.069-.252-.08-.575-.187-.988-.365-1.739-.751-2.874-2.502-2.961-2.617-.087-.116-.708-.94-.708-1.793s.448-1.273.607-1.446c.159-.173.346-.217.462-.217l.332.006c.106.005.249-.04.39.298.144.347.491 1.2.534 1.287.043.087.072.188.014.304-.058.116-.087.188-.173.289l-.26.304c-.087.086-.177.18-.076.354.101.174.449.741.964 1.201.662.591 1.221.774 1.394.86s.275.072.376-.044c.101-.116.433-.506.549-.68.116-.173.231-.145.39-.087s1.011.477 1.184.564.289.13.332.202c.043.073.043.419-.101.824z"/>
+                <path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.582 2.128 2.182-.573c.978.58 1.911.928 3.145.929 3.178 0 5.767-2.587 5.768-5.766.001-3.187-2.575-5.77-5.764-5.771zm3.392 8.244c-.144.405-.837.774-1.17.824-.299.045-.677.063-1.092-.069-.252-.08-.575-.187-.988-.365-1.739-.751-2.874-2.502-2.961-2.617-.087-.116-.708-.94-.708-1.793s.448-1.273.607-1.446c.159-.173.346-.217.462-.217l.332.006c.106.005.249-.04.39.298.144.347.491 1.2.534 1.287.043.087.072.188.014.304-.058.116-.087.188-.173.289l-.26.304c-.087.086-.177.18-.076.354.101.174.449.741.964 1.201.662.591 1.221.774 1.394.86s.275.072.376-.044c.101-.116.433-.506.549-.68.116-.173.231-.145.39-.087s1.011.477 1.184.564.289.13.332.202c.043.073.043.419-.101.824z" />
               </svg>
               <span>WhatsApp PDF</span>
             </button>
@@ -192,8 +194,8 @@ export default function PrintBillModal({ isOpen, onClose, invoice, firm, onEdit 
             )}
 
             {/* HIGHLY VISIBLE RED CLOSE (X) BUTTON */}
-            <button 
-              onClick={onClose} 
+            <button
+              onClick={onClose}
               type="button"
               className="flex items-center gap-1.5 px-3 py-1.5 bg-red-600 hover:bg-red-500 active:scale-95 text-white font-bold text-xs rounded-xl shadow-md transition ml-1 cursor-pointer ring-2 ring-red-400/40"
               title="Close Preview (or press Esc)"
@@ -233,11 +235,11 @@ export default function PrintBillModal({ isOpen, onClose, invoice, firm, onEdit 
           <div className="border-2 border-slate-900 rounded-t-lg overflow-hidden">
             <div className="bg-white py-3 px-4 flex items-center justify-between border-b-2 border-slate-900 gap-3">
               <div className="logo-glow-round w-14 h-14 rounded-full shrink-0 flex items-center justify-center p-1 border-2 border-[#BD5338] bg-white overflow-hidden shadow-md shadow-[#BD5338]/25 ring-2 ring-[#BD5338]/20">
-                <img 
-                  src={isAshapura ? SHASHWAT_ASHAPURA_WOODS_LOGO : SHASHWAT_WOODS_LOGO} 
-                  alt={companyTitle} 
+                <img
+                  src={isAshapura ? SHASHWAT_ASHAPURA_WOODS_LOGO : SHASHWAT_WOODS_LOGO}
+                  alt={companyTitle}
                   onError={(e) => { e.currentTarget.src = SHASHWAT_GROUP_LOGO; }}
-                  className="max-h-full max-w-full object-contain" 
+                  className="max-h-full max-w-full object-contain"
                 />
               </div>
               <div className="text-center flex-1">
@@ -289,7 +291,7 @@ export default function PrintBillModal({ isOpen, onClose, invoice, firm, onEdit 
                     const len = it.length !== undefined && it.length !== '' ? it.length : '';
                     const wid = it.width !== undefined && it.width !== '' ? it.width : '';
                     const rowVeh = it.vehicle_no || it.vehicleNo || invoice.vehicle_no || invoice.vehicleNo || '-';
-                    
+
                     // Calculation: length X width X peace / 144 = total sq.ft
                     const calculatedSqFt = (len && wid && pcs)
                       ? ((Number(len) * Number(wid) * Number(pcs)) / 144)
@@ -472,6 +474,7 @@ export default function PrintBillModal({ isOpen, onClose, invoice, firm, onEdit 
           firm={firm}
         />
       )}
-    </div>
+    </div>,
+    document.body
   );
 }

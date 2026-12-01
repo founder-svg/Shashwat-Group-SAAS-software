@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import {
   X, Printer, Download, FileSpreadsheet, Share2, Send,
   Plus, Trash2, Edit3, Check, HardDrive, ShieldCheck,
@@ -95,6 +96,15 @@ export default function OrderConfirmationModal({
     }
   }, [isOpen, initialData]);
 
+  // Mark body for print stylesheet ONLY when modal is actively open
+  useEffect(() => {
+    if (!isOpen) return;
+    document.body.classList.add('modal-printable-active');
+    return () => {
+      document.body.classList.remove('modal-printable-active');
+    };
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
   // Compute calculated financial totals
@@ -177,15 +187,7 @@ export default function OrderConfirmationModal({
     }
   };
 
-  // Mark body for print stylesheet when modal is active
-  useEffect(() => {
-    document.body.classList.add('modal-printable-active');
-    return () => {
-      document.body.classList.remove('modal-printable-active');
-    };
-  }, []);
-
-  return (
+  return createPortal(
     <div className="printable-modal-overlay fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-900/80 backdrop-blur-xs overflow-y-auto">
       <div className="printable-modal-card relative w-full max-w-4xl bg-white rounded-3xl shadow-2xl border-2 border-[#E5D2CB] flex flex-col max-h-[96vh] overflow-hidden my-auto animate-in fade-in duration-200">
 
@@ -676,6 +678,7 @@ export default function OrderConfirmationModal({
 
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

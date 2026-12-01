@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { 
   X, 
   Printer, 
@@ -21,17 +22,19 @@ import { excelExporter } from '../utils/excelExport';
 export default function StockSheetModal({ 
   isOpen, 
   onClose, 
+  autoPrint = false,
   item = null, 
   inventory = [], 
   transactions = [], 
   firm,
   onOpenWhatsAppModal 
 }) {
-  // Close on Escape key press & mark modal active for print stylesheet
+  // Close on Escape key press & mark modal active ONLY when open
   useEffect(() => {
+    if (!isOpen) return;
     document.body.classList.add('modal-printable-active');
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape' && isOpen) {
+      if (e.key === 'Escape') {
         onClose();
       }
     };
@@ -41,6 +44,14 @@ export default function StockSheetModal({
       window.removeEventListener('keydown', handleKeyDown);
     };
   }, [isOpen, onClose]);
+
+  useEffect(() => {
+    if (!isOpen || !autoPrint) return;
+    const timer = setTimeout(() => {
+      window.print();
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [isOpen, autoPrint]);
 
   if (!isOpen) return null;
 
@@ -117,7 +128,7 @@ export default function StockSheetModal({
     clientMicroPdf.downloadStockPdf({ item, transactions, inventory, firm });
   };
 
-  return (
+  return createPortal(
     <div 
       className="printable-modal-overlay fixed inset-0 z-50 overflow-y-auto bg-slate-950/80 backdrop-blur-sm flex justify-center items-start p-2 sm:p-6"
       onClick={(e) => {
@@ -480,6 +491,7 @@ export default function StockSheetModal({
         </div>
 
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

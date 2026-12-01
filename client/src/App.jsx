@@ -537,7 +537,7 @@ export default function App() {
         setActiveTab={setActiveTab}
       />
 
-      <div className="flex-1 flex overflow-hidden">
+      <div className="flex-1 flex overflow-hidden app-shell-body">
         {/* Left Sidebar Navigation & Wixfox Branding */}
         <Sidebar 
           activeTab={activeTab === 'billing' ? 'dashboard' : activeTab} 

@@ -26,7 +26,7 @@ export default function Sidebar({ activeTab, setActiveTab, firm }) {
   ];
 
   return (
-    <aside className="w-64 bg-[#23120B] text-slate-300 flex flex-col justify-between shrink-0 shadow-2xl min-h-[calc(100vh-61px)] border-r border-[#3E2115]">
+    <aside className="no-print w-64 bg-[#23120B] text-slate-300 flex flex-col justify-between shrink-0 shadow-2xl min-h-[calc(100vh-61px)] border-r border-[#3E2115]">
       <div>
         {/* Top Left: Active Division / Firm Branding */}
         <div className="p-4 border-b border-[#3E2115] bg-[#1A0C07]/80">

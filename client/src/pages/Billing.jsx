@@ -80,8 +80,24 @@ export default function Billing({
 
   return (
     <div className="space-y-5">
+      {/* Print-Only Auspicious Header for Invoice Ledger */}
+      <div className="hidden print:block text-center mb-5 pb-3 border-b-2 border-slate-900">
+        <p className="text-sm font-black text-red-600 tracking-widest font-serif mb-1">
+          ॥ श्री गणेशाय नमः ॥
+        </p>
+        <h1 className="text-2xl font-black text-slate-900 uppercase tracking-wide">
+          {firm?.name || 'SHASHWAT WOODS'}
+        </h1>
+        <p className="text-xs font-bold text-slate-700 uppercase tracking-wider mt-0.5">
+          Commercial Sales &amp; Invoice Ledger
+        </p>
+        <p className="text-[11px] font-mono text-slate-600 mt-1">
+          Total Invoices: {filteredInvoices.length} &bull; Printed: {new Date().toLocaleDateString('en-IN')}
+        </p>
+      </div>
+
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 no-print">
         <div>
           <div className="flex items-center space-x-2">
             <h2 className="text-xl font-bold text-slate-900 tracking-tight">Invoice Bill &amp; Invoicing</h2>
@@ -107,6 +123,16 @@ export default function Billing({
           >
             <FileSpreadsheet className="w-4 h-4 text-[#F7D6CB]" />
             <span>+ Order Confirmation (OC)</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="flex items-center space-x-1.5 px-3.5 py-2.5 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
+            title="Print Invoice Sales Ledger"
+          >
+            <Printer className="w-4 h-4 text-[#BD5338]" />
+            <span>Print Ledger</span>
           </button>
 
           <button
@@ -173,7 +199,7 @@ export default function Billing({
                 <th className="py-3 px-4 text-right">Balance Due (₹)</th>
                 <th className="py-3 px-4 text-center">Status</th>
                 <th className="py-3 px-4 text-center">File Size</th>
-                <th className="py-3 px-4 text-right">Actions</th>
+                <th className="py-3 px-4 text-right no-print">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -233,7 +259,8 @@ export default function Billing({
                         {inv.file_size_kb || 5.4} KB
                       </span>
                     </td>
-                    <td className="py-3.5 px-4 text-right space-x-1 whitespace-nowrap">
+                    <td className="py-3.5 px-4 text-right no-print">
+                      <div className="inline-flex flex-wrap items-center justify-end gap-1 min-w-[240px]">
                       {/* USER REQUEST: Dedicated Preview Button as 1st Action */}
                       <button
                         onClick={() => onPrint(inv)}
@@ -343,6 +370,7 @@ export default function Billing({
                         <Trash2 className="w-3.5 h-3.5" />
                         <span>Delete</span>
                       </button>
+                      </div>
                     </td>
                   </tr>
                 ))

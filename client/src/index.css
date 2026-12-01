@@ -23,6 +23,15 @@
   animation: logoGlowPulse 3s ease-in-out infinite;
 }
 
+/* Hide scrollbars cleanly on horizontal pill bars (e.g. LiquidNavbar) */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 /* Universal Print Styles for CRM & ERP Documents */
 @media print {
   @page {
@@ -34,7 +43,7 @@
   html, body {
     width: 100% !important;
     height: auto !important;
-    min-height: 100% !important;
+    min-height: 0 !important;
     margin: 0 !important;
     padding: 0 !important;
     background: #ffffff !important;
@@ -48,34 +57,25 @@
   .no-print,
   .print\:hidden,
   [data-no-print],
-  nav,
   aside,
-  header.no-print,
-  button:not(.print-include),
-  input:not(.print-include),
-  select:not(.print-include),
-  textarea:not(.print-include) {
+  header.no-print {
     display: none !important;
   }
 
-  /* 3. When a printable modal is OPEN (Order Confirmation, Bill, Stock Sheet, Product/Pending Order Preview) */
-  body.modal-printable-active #root > div > *:not(.printable-modal-overlay),
-  body.modal-printable-active #root > div > div.flex-1,
-  body.modal-printable-active nav,
-  body.modal-printable-active aside,
-  body.modal-printable-active main {
+  /* 3. When a printable modal is OPEN (rendered directly into document.body via React Portal) */
+  body.modal-printable-active > #root {
     display: none !important;
   }
 
-  body.modal-printable-active .printable-modal-overlay {
+  body.modal-printable-active > .printable-modal-overlay {
     position: static !important;
-    background: transparent !important;
+    background: #ffffff !important;
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
     padding: 0 !important;
     margin: 0 !important;
     height: auto !important;
-    min-height: auto !important;
+    min-height: 0 !important;
     max-height: none !important;
     width: 100% !important;
     overflow: visible !important;
@@ -85,12 +85,12 @@
     z-index: auto !important;
   }
 
-  body.modal-printable-active .printable-modal-card {
+  body.modal-printable-active > .printable-modal-overlay .printable-modal-card {
     position: static !important;
     width: 100% !important;
     max-width: 100% !important;
     height: auto !important;
-    min-height: auto !important;
+    min-height: 0 !important;
     max-height: none !important;
     overflow: visible !important;
     border: none !important;
@@ -102,16 +102,30 @@
     animation: none !important;
   }
 
-  /* 4. When NO modal is active (printing page directly, e.g. Audit Trail Sheet) */
-  body:not(.modal-printable-active) .flex-1.flex.overflow-hidden,
+  /* 4. When NO modal is active (printing module page directly: Products, Inventory, History, Pending Orders, Billing, Vehicles) */
+  body:not(.modal-printable-active) #root,
+  body:not(.modal-printable-active) #root > div,
+  body:not(.modal-printable-active) .app-shell-body,
   body:not(.modal-printable-active) main {
+    display: block !important;
+    position: static !important;
     overflow: visible !important;
     height: auto !important;
+    min-height: 0 !important;
     max-height: none !important;
     max-width: 100% !important;
+    width: 100% !important;
     padding: 0 !important;
     margin: 0 !important;
-    display: block !important;
+    background: #ffffff !important;
+  }
+
+  /* Make horizontal-scroll tables show cleanly in print */
+  .overflow-x-auto,
+  .overflow-y-auto,
+  .overflow-hidden {
+    overflow: visible !important;
+    max-height: none !important;
   }
 
   /* 5. Printable Area styling (crisp, vector, full width) */
@@ -128,7 +142,7 @@
     width: 100% !important;
     max-width: 100% !important;
     height: auto !important;
-    min-height: auto !important;
+    min-height: 0 !important;
     max-height: none !important;
     overflow: visible !important;
     margin: 0 !important;

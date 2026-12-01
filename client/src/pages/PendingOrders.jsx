@@ -32,7 +32,8 @@ import {
   Scale,
   RefreshCw,
   Send,
-  ArrowLeftRight
+  ArrowLeftRight,
+  Printer
 } from 'lucide-react';
 import { pendingOrdersService, getTodayYMD } from '../services/pendingOrdersService';
 import { driveService } from '../services/driveService';
@@ -511,11 +512,26 @@ export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfi
 
   return (
     <div className="space-y-6">
-      
+      {/* Print-Only Auspicious Header for Pending Orders */}
+      <div className="hidden print:block text-center mb-5 pb-3 border-b-2 border-slate-900">
+        <p className="text-sm font-black text-red-600 tracking-widest font-serif mb-1">
+          ॥ श्री गणेशाय नमः ॥
+        </p>
+        <h1 className="text-2xl font-black text-slate-900 uppercase tracking-wide">
+          {firmName}
+        </h1>
+        <p className="text-xs font-bold text-slate-700 uppercase tracking-wider mt-0.5">
+          Pending Orders, Stock In/Out &amp; Procurement Register
+        </p>
+        <p className="text-[11px] font-mono text-slate-600 mt-1">
+          Printed: {new Date().toLocaleDateString('en-IN')}
+        </p>
+      </div>
+
       {/* ===================================================================== */}
       {/* 1. MODULE BANNER (SHASHWAT TERRACOTTA & TEAK WOOD THEME)               */}
       {/* ===================================================================== */}
-      <div className="bg-gradient-to-r from-[#2E0F07] via-[#5C2314] to-[#BD5338] rounded-2xl p-6 text-white shadow-lg flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border border-[#BD5338]/30">
+      <div className="bg-gradient-to-r from-[#2E0F07] via-[#5C2314] to-[#BD5338] rounded-2xl p-6 text-white shadow-lg flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border border-[#BD5338]/30 no-print">
         <div>
           <div className="flex items-center space-x-2">
             <span className="p-2 rounded-xl bg-white/10 text-[#F7D6CB] border border-[#DE886D]/40">
@@ -591,6 +607,16 @@ export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfi
 
           <button
             type="button"
+            onClick={() => window.print()}
+            className="flex items-center space-x-1.5 px-3 py-2 bg-white hover:bg-slate-100 text-slate-900 rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
+            title="Print Pending Orders & Stock Sheet"
+          >
+            <Printer className="w-4 h-4 text-[#BD5338]" />
+            <span>Print Sheet</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => excelExporter.exportPendingOrdersOverviewToExcel({ challans, avgEntries, vendorOrders, firm })}
             className="flex items-center space-x-1.5 px-3 py-2 bg-emerald-700 hover:bg-emerald-600 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
             title="Download multi-sheet Excel workbook of entire module"
@@ -604,7 +630,7 @@ export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfi
       {/* ===================================================================== */}
       {/* 2. LIQUID GLASS SUB-NAVBAR (No Part 1 / Part 2)                       */}
       {/* ===================================================================== */}
-      <div className="overflow-x-auto py-1">
+      <div className="overflow-x-auto overflow-y-hidden no-scrollbar py-2 px-1 max-w-full no-print">
         <LiquidNavbar
           tone="light"
           sound={false}
@@ -983,7 +1009,7 @@ export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfi
                     <th className="py-3 px-3.5 text-right">Pcs</th>
                     <th className="py-3 px-3.5 text-right">CFT Volume</th>
                     <th className="py-3 px-3.5 text-center">Drive</th>
-                    <th className="py-3 px-3.5 text-center">Actions</th>
+                    <th className="py-3 px-3.5 text-center no-print">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -1052,7 +1078,7 @@ export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfi
                             </span>
                           </td>
 
-                          <td className="py-3 px-3.5 text-center whitespace-nowrap">
+                          <td className="py-3 px-3.5 text-center whitespace-nowrap no-print">
                             <div className="flex items-center justify-center gap-1.5">
                               {/* Preview Eye */}
                               <button
@@ -1404,7 +1430,7 @@ export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfi
                     <th className="py-3 px-3.5 text-right">Computed AVG</th>
                     <th className="py-3 px-3.5">Unit</th>
                     <th className="py-3 px-3.5 text-center">Drive</th>
-                    <th className="py-3 px-3.5 text-center">Actions</th>
+                    <th className="py-3 px-3.5 text-center no-print">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -1587,7 +1613,7 @@ export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfi
                     <th className="py-3 px-3.5 text-right">Balance Due</th>
                     <th className="py-3 px-3.5 text-center">Status</th>
                     <th className="py-3 px-3.5 text-center">Drive</th>
-                    <th className="py-3 px-3.5 text-center">Actions</th>
+                    <th className="py-3 px-3.5 text-center no-print">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -1658,7 +1684,7 @@ export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfi
                           </span>
                         </td>
 
-                        <td className="py-3 px-3.5 text-center whitespace-nowrap">
+                        <td className="py-3 px-3.5 text-center whitespace-nowrap no-print">
                           <div className="flex items-center justify-center gap-1.5">
                             {/* Preview Eye */}
                             <button

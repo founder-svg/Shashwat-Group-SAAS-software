@@ -20,7 +20,9 @@ import {
   Grid3X3,
   Sparkles,
   HardDrive,
-  Eye
+  Eye,
+  Printer,
+  Settings2
 } from 'lucide-react';
 import { 
   calculateCft, 
@@ -39,6 +41,8 @@ import ProductPreviewModal from '../components/ProductPreviewModal';
 import SizePcsCftTallyTable from '../components/SizePcsCftTallyTable';
 import { computeGrandTotals } from '../data/tallyDemoData';
 import { excelExporter } from '../utils/excelExport';
+import { woodCategoryService } from '../services/woodCategoryService';
+import WoodCategoryManagerModal from '../components/WoodCategoryManagerModal';
 
 export default function ProductManagement({ firm, inventory = [], onAddItem, onUpdateItem, onDeleteItem, onOpenOrderConfirmation }) {
   // Determine if active firm is Shashwat Ashapura Woods (deals in Woods + Plywoods) or Shashwat Woods (strictly Woods)
@@ -51,6 +55,20 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
   const [editingItem, setEditingItem] = useState(null);
   const [whatsAppProduct, setWhatsAppProduct] = useState(null);
   const [previewProduct, setPreviewProduct] = useState(null);
+  const [showWoodManager, setShowWoodManager] = useState(false);
+  const [customCategoryMode, setCustomCategoryMode] = useState(false);
+  const [editCustomCategoryMode, setEditCustomCategoryMode] = useState(false);
+  const [, setWoodCatsVersion] = useState(0);
+
+  useEffect(() => {
+    woodCategoryService.syncFromInventory(inventory);
+  }, [inventory]);
+
+  useEffect(() => {
+    const onUpdate = () => setWoodCatsVersion(v => v + 1);
+    window.addEventListener('shashwat-wood-categories-updated', onUpdate);
+    return () => window.removeEventListener('shashwat-wood-categories-updated', onUpdate);
+  }, []);
 
   // --------------------------------------------------------------------------
   // ADD FORM STATE
@@ -286,7 +304,7 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
     if (filterTab === 'MR') return item.category?.toLowerCase().includes('mr') || item.category?.toLowerCase().includes('commercial');
     if (filterTab === 'DOOR') return item.category?.toLowerCase().includes('door') || item.category?.toLowerCase().includes('blockboard');
 
-    return true;
+    return (item.category || '').toLowerCase() === filterTab.toLowerCase();
   });
 
   // --------------------------------------------------------------------------
@@ -344,6 +362,9 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
       if (grand.grandCft > 0) finalCft = grand.grandCft;
     }
 
+    // Ensure wood type/category is saved to shared Wood Types registry (synced with Inventory)
+    woodCategoryService.ensureCategoryExists(finalCategory, productNature === 'plywood' ? 'plywood' : 'wood');
+
     onAddItem({
       sku: finalSku,
       name: name.trim(),
@@ -368,6 +389,8 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
       tally_sections: finalTallySections,
       tally_date: '21/11/2026'
     });
+
+    setCustomCategoryMode(false);
 
     // Reset Form
     setShowAddModal(false);
@@ -423,6 +446,7 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
     }
 
     if (onUpdateItem) {
+      woodCategoryService.ensureCategoryExists(editCategory, editProductNature === 'plywood' ? 'plywood' : 'wood');
       onUpdateItem(editingItem.id, {
         sku: editSku.trim() || editingItem.sku,
         name: editName.trim(),
@@ -447,6 +471,7 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
       });
     }
 
+    setEditCustomCategoryMode(false);
     setEditingItem(null);
   };
 
@@ -459,37 +484,32 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
   };
 
   // --------------------------------------------------------------------------
-  // CATEGORIES LIST
+  // DYNAMIC CATEGORIES LIST (Synced with WoodCategoryService & Inventory)
   // --------------------------------------------------------------------------
-  const woodCategories = [
-    'Teak Wood (Sagwan)',
-    'Pine Wood (Imported)',
-    'Sal Wood',
-    'Sheesham (Rosewood)',
-    'Babool (Acacia)',
-    'Hardwood Sawn Planks',
-    'Softwood Timber Battens',
-    'Round Timber Logs',
-    'Wooden Beams & Scantlings',
-    'General Timber'
-  ];
-
-  const plywoodCategories = [
-    'Marine Plywood (BWP - 710)',
-    'Boiling Water Resistant (BWR - 303)',
-    'Commercial Plywood (MR - 303)',
-    'Calibrated Plywood',
-    'Flush Doors (Pine/Hardwood Core)',
-    'Blockboards (Pine/Hardwood)',
-    'Shuttering Film-Faced Plywood',
-    'MDF / HDF Engineered Boards',
-    'Architectural Laminates & Veneers'
-  ];
+  const woodCategories = woodCategoryService.getSelectOptions({ isAshapura, nature: 'wood' }).map(c => c.name);
+  const plywoodCategories = woodCategoryService.getSelectOptions({ isAshapura: true, nature: 'plywood' }).map(c => c.name);
+  const keptFilterCategories = woodCategoryService.getFilterTabs({ isAshapura });
 
   return (
     <div className="space-y-5">
+      {/* Print-Only Auspicious Header for Catalog Sheet */}
+      <div className="hidden print:block text-center mb-5 pb-3 border-b-2 border-slate-900">
+        <p className="text-sm font-black text-red-600 tracking-widest font-serif mb-1">
+          ॥ श्री गणेशाय नमः ॥
+        </p>
+        <h1 className="text-2xl font-black text-slate-900 uppercase tracking-wide">
+          {firmName}
+        </h1>
+        <p className="text-xs font-bold text-slate-700 uppercase tracking-wider mt-0.5">
+          Wood &amp; Product Catalog Register ({filterTab === 'ALL' ? 'All Varieties' : filterTab})
+        </p>
+        <p className="text-[11px] font-mono text-slate-600 mt-1">
+          Total Items: {filteredProducts.length} &bull; Printed: {new Date().toLocaleDateString('en-IN')}
+        </p>
+      </div>
+
       {/* Module Banner with Active Firm Details */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 no-print">
         <div>
           <div className="flex items-center space-x-2">
             <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
@@ -546,6 +566,16 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
           >
             <FileSpreadsheet className="w-4 h-4 text-[#F7D6CB]" />
             <span>+ Order Confirmation (OC)</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="flex items-center space-x-1.5 px-3.5 py-2.5 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
+            title="Print Product Catalog Sheet"
+          >
+            <Printer className="w-4 h-4 text-[#BD5338]" />
+            <span>Print Catalog</span>
           </button>
 
           <button
@@ -624,8 +654,8 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
       </div>
 
       {/* Search & Dynamic Filter Tabs */}
-      <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-xs flex flex-col md:flex-row items-center justify-between gap-3">
-        <div className="relative w-full md:w-80">
+      <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-xs flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 no-print">
+        <div className="relative w-full lg:w-72 shrink-0">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
           <input
             type="text"
@@ -636,33 +666,47 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
           />
         </div>
 
-        {/* Dynamic Liquid Glass Filter Tabs based on Firm */}
-        <div className="overflow-x-auto py-1">
-          {(() => {
-            const tabs = isAshapura ? [
-              { id: 'ALL', label: 'All Items', fx: 'glow' },
-              { id: 'PLYWOOD', label: '🪵 Plywoods & Sheets', fx: 'drop' },
-              { id: 'WOOD', label: '🌲 Wood & Timber', fx: 'pop' },
-              { id: 'BWP', label: 'Marine BWP (710)', fx: 'plane' },
-              { id: 'DOOR', label: 'Doors & Boards', fx: 'wave' },
-            ] : [
-              { id: 'ALL', label: 'All Timber', fx: 'glow' },
-              { id: 'TEAK', label: 'Teak Wood', fx: 'drop' },
-              { id: 'PINE', label: 'Pine Wood', fx: 'pop' },
-            ];
-            const activeIdx = Math.max(0, tabs.findIndex(t => t.id === filterTab));
-            return (
-              <LiquidNavbar
-                tone="light"
-                sound={false}
-                active={activeIdx}
-                onChange={(idx) => {
-                  if (tabs[idx]) setFilterTab(tabs[idx].id);
-                }}
-                items={tabs}
-              />
-            );
-          })()}
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 min-w-0 flex-1 justify-end">
+          {/* Dynamic Liquid Glass Filter Tabs synced with WoodCategoryService (No Ugly Scrollbars) */}
+          <div className="overflow-x-auto overflow-y-hidden no-scrollbar py-2 px-1 max-w-full">
+            {(() => {
+              const baseTabs = isAshapura ? [
+                { id: 'ALL', label: 'All Items', fx: 'glow' },
+                { id: 'PLYWOOD', label: '🪵 Plywoods & Sheets', fx: 'drop' },
+                { id: 'WOOD', label: '🌲 Wood & Timber', fx: 'pop' },
+              ] : [
+                { id: 'ALL', label: 'All Timber', fx: 'glow' },
+              ];
+              const dynamicTabs = keptFilterCategories.map((cat, idx) => ({
+                id: cat.name,
+                label: cat.name,
+                fx: idx % 2 === 0 ? 'drop' : 'pop'
+              }));
+              const tabs = [...baseTabs, ...dynamicTabs];
+              const activeIdx = Math.max(0, tabs.findIndex(t => t.id.toLowerCase() === filterTab.toLowerCase()));
+              return (
+                <LiquidNavbar
+                  tone="light"
+                  sound={false}
+                  active={activeIdx}
+                  onChange={(idx) => {
+                    if (tabs[idx]) setFilterTab(tabs[idx].id);
+                  }}
+                  items={tabs}
+                />
+              );
+            })()}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setShowWoodManager(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#FAF6F3] hover:bg-[#F5ECE4] border border-[#E5D2CB] text-[#8A341E] text-xs font-bold transition shadow-2xs shrink-0 cursor-pointer"
+            title="Add, Keep or Remove Wood Types across Products & Inventory"
+          >
+            <Settings2 className="w-3.5 h-3.5 text-[#BD5338]" />
+            <span>Wood Types</span>
+          </button>
         </div>
       </div>
 
@@ -681,7 +725,7 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
                 <th className="py-3 px-4 text-right">Cost Price (₹)</th>
                 <th className="py-3 px-4 text-right">Selling Price (₹)</th>
                 <th className="py-3 px-4 text-center">Unit</th>
-                <th className="py-3 px-4 text-center">Actions</th>
+                <th className="py-3 px-4 text-center no-print">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -790,7 +834,7 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
                       </td>
 
                       {/* Prominent Action Pills: Preview & WhatsApp in Col 1, Edit & Delete (placed below Edit) in Col 2 */}
-                      <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                      <td className="py-2.5 px-3 text-center whitespace-nowrap no-print">
                         <div className="flex items-center justify-center gap-1.5">
                           {/* Column 1: Preview (Top) & WhatsApp (Bottom) */}
                           <div className="flex flex-col gap-1 w-[88px]">
@@ -979,18 +1023,48 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Category</label>
-                  <select
-                    value={category}
-                    onChange={(e) => setCategory(e.target.value)}
-                    className="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-amber-500"
-                  >
-                    {productNature === 'plywood' ? (
-                      plywoodCategories.map(cat => <option key={cat} value={cat}>{cat}</option>)
-                    ) : (
-                      woodCategories.map(cat => <option key={cat} value={cat}>{cat}</option>)
-                    )}
-                  </select>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-xs font-semibold text-slate-700">Wood Type / Category</label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!customCategoryMode) setCategory('');
+                        else setCategory(productNature === 'plywood' ? (plywoodCategories[0] || 'Marine Plywood (BWP - 710)') : (woodCategories[0] || 'Teak Wood (Sagwan)'));
+                        setCustomCategoryMode(!customCategoryMode);
+                      }}
+                      className="text-[10px] font-bold text-[#BD5338] hover:underline cursor-pointer"
+                    >
+                      {customCategoryMode ? 'Choose Saved List' : '+ New Wood Type'}
+                    </button>
+                  </div>
+                  {customCategoryMode ? (
+                    <input
+                      type="text"
+                      required
+                      placeholder="Enter new wood type (e.g. Burma Teak, Deodar)..."
+                      value={category}
+                      onChange={(e) => setCategory(e.target.value)}
+                      className="w-full text-xs px-3 py-2 border border-[#BD5338] rounded-xl bg-amber-50/40 focus:outline-none focus:ring-2 focus:ring-[#BD5338]"
+                    />
+                  ) : (
+                    <select
+                      value={category}
+                      onChange={(e) => {
+                        if (e.target.value === '__CUSTOM__') {
+                          setCustomCategoryMode(true);
+                          setCategory('');
+                        } else {
+                          setCategory(e.target.value);
+                        }
+                      }}
+                      className="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+                    >
+                      {(productNature === 'plywood' ? plywoodCategories : woodCategories).map(cat => (
+                        <option key={cat} value={cat}>{cat}</option>
+                      ))}
+                      <option value="__CUSTOM__">+ Add New Custom Wood Type...</option>
+                    </select>
+                  )}
                 </div>
               </div>
 
@@ -1414,13 +1488,46 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Category</label>
-                  <input
-                    type="text"
-                    value={editCategory}
-                    onChange={(e) => setEditCategory(e.target.value)}
-                    className="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl"
-                  />
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-xs font-semibold text-slate-700">Wood Type / Category</label>
+                    <button
+                      type="button"
+                      onClick={() => setEditCustomCategoryMode(!editCustomCategoryMode)}
+                      className="text-[10px] font-bold text-[#BD5338] hover:underline cursor-pointer"
+                    >
+                      {editCustomCategoryMode ? 'Choose Saved List' : '+ Custom Type'}
+                    </button>
+                  </div>
+                  {editCustomCategoryMode ? (
+                    <input
+                      type="text"
+                      value={editCategory}
+                      onChange={(e) => setEditCategory(e.target.value)}
+                      placeholder="Enter wood type name..."
+                      className="w-full text-xs px-3 py-2 border border-[#BD5338] rounded-xl"
+                    />
+                  ) : (
+                    <select
+                      value={editCategory}
+                      onChange={(e) => {
+                        if (e.target.value === '__CUSTOM__') {
+                          setEditCustomCategoryMode(true);
+                          setEditCategory('');
+                        } else {
+                          setEditCategory(e.target.value);
+                        }
+                      }}
+                      className="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl bg-white"
+                    >
+                      {!((editProductNature === 'plywood' ? plywoodCategories : woodCategories).includes(editCategory)) && editCategory && (
+                        <option value={editCategory}>{editCategory}</option>
+                      )}
+                      {(editProductNature === 'plywood' ? plywoodCategories : woodCategories).map(cat => (
+                        <option key={cat} value={cat}>{cat}</option>
+                      ))}
+                      <option value="__CUSTOM__">+ Add New Custom Wood Type...</option>
+                    </select>
+                  )}
                 </div>
               </div>
 
@@ -1681,6 +1788,15 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
           }}
         />
       )}
+
+      {/* Shared Wood Types Manager Modal (Add / Keep / Remove across Products & Inventory) */}
+      <WoodCategoryManagerModal
+        isOpen={showWoodManager}
+        onClose={() => setShowWoodManager(false)}
+        isAshapura={isAshapura}
+        inventory={inventory}
+        onSelectCategory={(catName) => setFilterTab(catName)}
+      />
     </div>
   );
 }

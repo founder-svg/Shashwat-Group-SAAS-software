@@ -14,7 +14,8 @@ import {
   Trash2,
   X,
   HardDrive,
-  FileSpreadsheet
+  FileSpreadsheet,
+  Printer
 } from 'lucide-react';
 import { moduleWhatsApp } from '../utils/moduleWhatsAppSharer';
 import WhatsAppModal from '../components/WhatsAppModal';
@@ -147,8 +148,24 @@ export default function VehicleManagement({
 
   return (
     <div className="space-y-5">
+      {/* Print-Only Auspicious Header for Fleet Sheet */}
+      <div className="hidden print:block text-center mb-5 pb-3 border-b-2 border-slate-900">
+        <p className="text-sm font-black text-red-600 tracking-widest font-serif mb-1">
+          ॥ श्री गणेशाय नमः ॥
+        </p>
+        <h1 className="text-2xl font-black text-slate-900 uppercase tracking-wide">
+          {firm?.name || 'SHASHWAT WOODS'}
+        </h1>
+        <p className="text-xs font-bold text-slate-700 uppercase tracking-wider mt-0.5">
+          Transport Fleet &amp; Vehicle Dispatch Register
+        </p>
+        <p className="text-[11px] font-mono text-slate-600 mt-1">
+          Total Vehicles: {filteredVehicles.length} &bull; Printed: {new Date().toLocaleDateString('en-IN')}
+        </p>
+      </div>
+
       {/* Module Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 no-print">
         <div>
           <div className="flex items-center space-x-2">
             <h2 className="text-xl font-black text-slate-900 tracking-tight flex items-center gap-1.5">
@@ -192,6 +209,16 @@ export default function VehicleManagement({
 
           <button
             type="button"
+            onClick={() => window.print()}
+            className="flex items-center space-x-1.5 px-3.5 py-2.5 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
+            title="Print Fleet Vehicle Register"
+          >
+            <Printer className="w-4 h-4 text-[#BD5338]" />
+            <span>Print Fleet</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => excelExporter.exportVehiclesToExcel(filteredVehicles, firm)}
             className="flex items-center space-x-1.5 px-3.5 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold transition shadow-sm cursor-pointer"
             title="Download Full Fleet Register as Excel (.xlsx)"
@@ -231,7 +258,7 @@ export default function VehicleManagement({
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-xs flex flex-col sm:flex-row justify-between items-center gap-3">
+      <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-xs flex flex-col sm:flex-row justify-between items-center gap-3 no-print">
         <div className="relative w-full sm:w-72">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
           <input
@@ -273,79 +300,81 @@ export default function VehicleManagement({
             return (
               <div
                 key={v.id}
-                className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs hover:shadow-md transition space-y-3.5 relative group"
+                className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs hover:shadow-md transition space-y-3 relative group flex flex-col justify-between"
               >
-                {/* Card Top */}
-                <div className="flex items-start justify-between">
-                  <div className="flex items-center space-x-3">
-                    <div className={`p-2.5 rounded-xl ${isAvail ? 'bg-emerald-50 text-emerald-700' : isOnDeliv ? 'bg-blue-50 text-blue-700' : 'bg-amber-50 text-amber-700'
+                {/* Row 1: Vehicle Identity (Left) + Status Pill (Right, zero overlap) */}
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-start space-x-2.5 min-w-0">
+                    <div className={`p-2.5 rounded-xl shrink-0 ${isAvail ? 'bg-emerald-50 text-emerald-700' : isOnDeliv ? 'bg-blue-50 text-blue-700' : 'bg-amber-50 text-amber-700'
                       }`}>
                       <Truck className="w-5 h-5" />
                     </div>
-                    <div>
-                      <h3 className="text-sm font-black text-slate-900 font-mono tracking-tight flex items-center gap-2">
-                        <span>{v.vehicle_number}</span>
-                        <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-slate-100 text-slate-700 border border-slate-200">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <h3 className="text-sm font-black text-slate-900 font-mono tracking-tight whitespace-nowrap">
+                          {v.vehicle_number}
+                        </h3>
+                        <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-slate-100 text-slate-700 border border-slate-200 whitespace-nowrap">
                           💾 {(v.drive_id || 'drive_a').replace('_', ' ').toUpperCase()}
                         </span>
-                      </h3>
-                      <p className="text-[11px] font-semibold text-slate-500">{v.vehicle_type}</p>
+                      </div>
+                      <p className="text-[11px] font-semibold text-slate-500 mt-0.5 truncate">{v.vehicle_type}</p>
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-end gap-1.5">
-                    <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold ${isAvail
-                      ? 'bg-emerald-100 text-emerald-800'
-                      : isOnDeliv
-                        ? 'bg-blue-100 text-blue-800'
-                        : 'bg-amber-100 text-amber-800'
-                      }`}>
-                      {isAvail && <CheckCircle2 className="w-3 h-3 text-emerald-600" />}
-                      {isOnDeliv && <Clock className="w-3 h-3 text-blue-600" />}
-                      {!isAvail && !isOnDeliv && <Wrench className="w-3 h-3 text-amber-600" />}
-                      {isAvail ? 'Available' : isOnDeliv ? 'On Delivery' : 'Maintenance'}
-                    </span>
+                  <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold shrink-0 whitespace-nowrap ${isAvail
+                    ? 'bg-emerald-100 text-emerald-800'
+                    : isOnDeliv
+                      ? 'bg-blue-100 text-blue-800'
+                      : 'bg-amber-100 text-amber-800'
+                    }`}>
+                    {isAvail && <CheckCircle2 className="w-3 h-3 text-emerald-600" />}
+                    {isOnDeliv && <Clock className="w-3 h-3 text-blue-600" />}
+                    {!isAvail && !isOnDeliv && <Wrench className="w-3 h-3 text-amber-600" />}
+                    {isAvail ? 'Available' : isOnDeliv ? 'On Delivery' : 'Maintenance'}
+                  </span>
+                </div>
 
-                    {/* WhatsApp Pass, Edit & Delete Action Buttons */}
-                    <div className="inline-flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => setWhatsAppVehicle(v)}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition cursor-pointer"
-                        title="Send Vehicle Pass & Trip Details to Driver on WhatsApp"
-                      >
-                        <svg className="w-3 h-3 fill-current shrink-0" viewBox="0 0 24 24">
-                          <path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.582 2.128 2.182-.573c.978.58 1.911.928 3.145.929 3.178 0 5.767-2.587 5.768-5.766.001-3.187-2.575-5.77-5.764-5.771zm3.392 8.244c-.144.405-.837.774-1.17.824-.299.045-.677.063-1.092-.069-.252-.08-.575-.187-.988-.365-1.739-.751-2.874-2.502-2.961-2.617-.087-.116-.708-.94-.708-1.793s.448-1.273.607-1.446c.159-.173.346-.217.462-.217l.332.006c.106.005.249-.04.39.298.144.347.491 1.2.534 1.287.043.087.072.188.014.304-.058.116-.087.188-.173.289l-.26.304c-.087.086-.177.18-.076.354.101.174.449.741.964 1.201.662.591 1.221.774 1.394.86s.275.072.376-.044c.101-.116.433-.506.549-.68.116-.173.231-.145.39-.087s1.011.477 1.184.564.289.13.332.202c.043.073.043.419-.101.824z" />
-                        </svg>
-                        <span>Pass</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => excelExporter.exportSingleVehiclePassToExcel(v, firm)}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 transition cursor-pointer"
-                        title="Download Vehicle Gate Pass as Excel (.xlsx)"
-                      >
-                        <FileSpreadsheet className="w-3 h-3 text-emerald-700" />
-                        <span>Excel</span>
-                      </button>
-                      <button
-                        onClick={() => openEditModal(v)}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 transition cursor-pointer"
-                        title="Edit Vehicle"
-                      >
-                        <Pencil className="w-3 h-3" />
-                        <span>Edit</span>
-                      </button>
-                      <button
-                        onClick={() => handleDeleteClick(v)}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-bold text-red-600 bg-red-50 hover:bg-red-100 border border-red-200 transition cursor-pointer"
-                        title="Delete Vehicle"
-                      >
-                        <Trash2 className="w-3 h-3" />
-                        <span>Delete</span>
-                      </button>
-                    </div>
-                  </div>
+                {/* Row 2: Dedicated Clean Action Toolbar (WhatsApp Pass, Excel, Edit, Delete) */}
+                <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100 no-print">
+                  <button
+                    type="button"
+                    onClick={() => setWhatsAppVehicle(v)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition cursor-pointer"
+                    title="Send Vehicle Pass & Trip Details to Driver on WhatsApp"
+                  >
+                    <svg className="w-3 h-3 fill-current shrink-0" viewBox="0 0 24 24">
+                      <path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.582 2.128 2.182-.573c.978.58 1.911.928 3.145.929 3.178 0 5.767-2.587 5.768-5.766.001-3.187-2.575-5.77-5.764-5.771zm3.392 8.244c-.144.405-.837.774-1.17.824-.299.045-.677.063-1.092-.069-.252-.08-.575-.187-.988-.365-1.739-.751-2.874-2.502-2.961-2.617-.087-.116-.708-.94-.708-1.793s.448-1.273.607-1.446c.159-.173.346-.217.462-.217l.332.006c.106.005.249-.04.39.298.144.347.491 1.2.534 1.287.043.087.072.188.014.304-.058.116-.087.188-.173.289l-.26.304c-.087.086-.177.18-.076.354.101.174.449.741.964 1.201.662.591 1.221.774 1.394.86s.275.072.376-.044c.101-.116.433-.506.549-.68.116-.173.231-.145.39-.087s1.011.477 1.184.564.289.13.332.202c.043.073.043.419-.101.824z" />
+                    </svg>
+                    <span>Pass</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => excelExporter.exportSingleVehiclePassToExcel(v, firm)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 transition cursor-pointer"
+                    title="Download Vehicle Gate Pass as Excel (.xlsx)"
+                  >
+                    <FileSpreadsheet className="w-3 h-3 text-emerald-700" />
+                    <span>Excel</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openEditModal(v)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 transition cursor-pointer"
+                    title="Edit Vehicle"
+                  >
+                    <Pencil className="w-3 h-3" />
+                    <span>Edit</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteClick(v)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold text-red-600 bg-red-50 hover:bg-red-100 border border-red-200 transition cursor-pointer ml-auto"
+                    title="Delete Vehicle"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                    <span>Delete</span>
+                  </button>
                 </div>
 
                 {/* Driver & Details */}
@@ -377,7 +406,7 @@ export default function VehicleManagement({
                 </div>
 
                 {/* Status Toggle Quick Buttons */}
-                <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px]">
+                <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] no-print">
                   <span className="text-slate-400 font-medium">Change Status:</span>
                   <div className="flex space-x-1">
                     <button

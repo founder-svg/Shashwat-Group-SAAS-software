@@ -901,9 +901,9 @@ export default function CloudDrive({
       {/* 5. FILES & DOCUMENTS TABLE                                            */}
       {/* ===================================================================== */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto max-h-[54vh] min-h-[250px] overflow-y-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase tracking-wider text-[10px]">
+            <thead className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase tracking-wider text-[10px] shadow-2xs">
               <tr>
                 <th className="py-3 px-4">Document / File Name</th>
                 <th className="py-3 px-4">Storage Drive</th>

@@ -667,7 +667,7 @@ export default function App() {
   const currentBgImage = isAshapura ? PLYWOOD_BG_URL : WOOD_BG_URL;
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col font-sans text-slate-800">
+    <div className="min-h-screen lg:h-screen lg:overflow-hidden bg-slate-50 flex flex-col font-sans text-slate-800">
       {/* Top Navbar */}
       <Navbar
         firm={selectedFirm}
@@ -686,7 +686,7 @@ export default function App() {
         setActiveTab={setActiveTab}
       />
 
-      <div className="flex-1 flex overflow-hidden app-shell-body">
+      <div className="flex-1 flex min-h-0 overflow-hidden app-shell-body">
         {/* Left Sidebar Navigation & Wixfox Branding */}
         <Sidebar 
           activeTab={activeTab === 'billing' ? 'dashboard' : activeTab} 
@@ -694,7 +694,7 @@ export default function App() {
           firm={selectedFirm}
         />
 
-        <main className="flex-1 p-4 lg:p-7 max-w-7xl mx-auto w-full overflow-y-auto">
+        <main className="flex-1 p-4 lg:p-6 max-w-7xl mx-auto w-full min-h-0 overflow-y-auto">
           {loading ? (
             <div className="h-64 flex items-center justify-center text-slate-400 text-sm font-semibold">
               Loading {selectedFirm?.name} operations data...

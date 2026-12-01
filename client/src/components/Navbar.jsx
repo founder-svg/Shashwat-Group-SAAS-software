@@ -176,7 +176,7 @@ export default function Navbar({
   }, [searchQuery, inventory, vehicles, driveFiles]);
 
   return (
-    <header className="no-print bg-white border-b border-[#E5D2CB] sticky top-0 z-30 px-4 sm:px-6 py-2.5 shadow-xs text-slate-800">
+    <header className="no-print bg-white border-b border-[#E5D2CB] sticky top-0 z-30 shrink-0 px-4 sm:px-6 py-2.5 shadow-xs text-slate-800">
       <div className="flex flex-col md:flex-row items-center justify-between gap-3">
         {/* Top Left: Active Firm Division Identity & Quick Division Switcher */}
         <div className="flex items-center space-x-3 self-start md:self-auto">

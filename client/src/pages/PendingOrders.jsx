@@ -995,9 +995,9 @@ export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfi
 
           {/* Stock In / Out Table */}
           <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto max-h-[54vh] min-h-[240px] overflow-y-auto">
               <table className="w-full text-left text-xs text-slate-700">
-                <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider text-[11px]">
+                <thead className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider text-[11px] shadow-2xs">
                   <tr>
                     <th className="py-3 px-3.5">Ref &amp; Date</th>
                     <th className="py-3 px-3.5">Movement Type</th>
@@ -1419,9 +1419,9 @@ export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfi
               </div>
             </div>
 
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto max-h-[54vh] min-h-[240px] overflow-y-auto">
               <table className="w-full text-left text-xs text-slate-700">
-                <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider text-[11px]">
+                <thead className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider text-[11px] shadow-2xs">
                   <tr>
                     <th className="py-3 px-3.5">Ref &amp; Date</th>
                     <th className="py-3 px-3.5">Material / Consignment</th>
@@ -1600,9 +1600,9 @@ export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfi
 
           {/* Vendor Orders Table */}
           <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto max-h-[54vh] min-h-[240px] overflow-y-auto">
               <table className="w-full text-left text-xs text-slate-700">
-                <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider text-[11px]">
+                <thead className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider text-[11px] shadow-2xs">
                   <tr>
                     <th className="py-3 px-3.5">PO Number &amp; Date</th>
                     <th className="py-3 px-3.5">Vendor Name &amp; Contact</th>

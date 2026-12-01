@@ -286,8 +286,9 @@ export default function VehicleManagement({
         </div>
       </div>
 
-      {/* Vehicle Grid & Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      {/* Vehicle Grid & Cards (Scrollable Entries Window) */}
+      <div className="max-h-[60vh] min-h-[260px] overflow-y-auto pr-1">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {filteredVehicles.length === 0 ? (
           <div className="col-span-full py-12 text-center text-slate-400 bg-white rounded-xl border border-slate-200 text-xs">
             No vehicles registered yet. Click &quot;Add New Vehicle&quot; to register your transport fleet.
@@ -436,6 +437,7 @@ export default function VehicleManagement({
             );
           })
         )}
+        </div>
       </div>
 
       {/* Add New Vehicle Modal */}

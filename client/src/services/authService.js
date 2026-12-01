@@ -11,6 +11,62 @@ const REGISTERED_USERS_KEY = 'shashwat_registered_users';
 const ACTIVE_SESSION_USER_KEY = 'shashwat_user';
 const ACTIVE_SESSION_FIRM_KEY = 'shashwat_firm';
 const PENDING_OTP_SESSION_KEY = 'shashwat_pending_otp';
+const PENDING_OTP_CHALLENGES_KEY = 'shashwat_pending_otp_challenges';
+
+// Deterministic non-reversible digest so OTP values are never stored in plaintext in localStorage
+function hashOtpChallenge(email, code) {
+  const input = `${String(email || '').trim().toLowerCase()}::${String(code || '').replace(/\D/g, '')}::shashwat_otp_v2`;
+  let h1 = 0x811c9dc5;
+  let h2 = 0x9e3779b9;
+  for (let i = 0; i < input.length; i++) {
+    const c = input.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 0x01000193);
+    h2 = Math.imul(h2 ^ (c + i), 0x85ebca6b);
+  }
+  return `${(h1 >>> 0).toString(16)}_${(h2 >>> 0).toString(16)}`;
+}
+
+function readStoredOtpChallenges() {
+  const now = Date.now();
+  const merged = [];
+  const seen = new Set();
+
+  for (const storage of [
+    typeof sessionStorage !== 'undefined' ? sessionStorage : null,
+    typeof localStorage !== 'undefined' ? localStorage : null
+  ]) {
+    if (!storage) continue;
+    try {
+      const raw = storage.getItem(PENDING_OTP_CHALLENGES_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          parsed.forEach((entry) => {
+            if (entry && entry.email && entry.codeHash && entry.expiresAt > now && !seen.has(entry.codeHash)) {
+              seen.add(entry.codeHash);
+              merged.push(entry);
+            }
+          });
+        }
+      }
+    } catch (e) {}
+  }
+  return merged.slice(0, 5);
+}
+
+function writeStoredOtpChallenges(list) {
+  const clean = (list || []).filter((e) => e && e.expiresAt > Date.now()).slice(0, 5);
+  for (const storage of [
+    typeof sessionStorage !== 'undefined' ? sessionStorage : null,
+    typeof localStorage !== 'undefined' ? localStorage : null
+  ]) {
+    if (!storage) continue;
+    try {
+      if (clean.length === 0) storage.removeItem(PENDING_OTP_CHALLENGES_KEY);
+      else storage.setItem(PENDING_OTP_CHALLENGES_KEY, JSON.stringify(clean));
+    } catch (e) {}
+  }
+}
 
 // Default pre-seeded Boss & Worker personnel accounts
 const DEFAULT_AUTHORIZED_USERS = [
@@ -359,16 +415,25 @@ export const authService = {
 
     // Generate cryptographically random 6-digit OTP
     const code = Math.floor(100000 + Math.random() * 900000).toString();
+    const challengeHash = hashOtpChallenge(cleanApplicantEmail, code);
+    const expiresAt = Date.now() + 15 * 60 * 1000;
 
-    // Save isolated in sessionStorage ONLY (never rendered or leaked in DOM)
-    const sessionOtp = {
-      email: cleanApplicantEmail,
-      approverEmails: targetEmails,
-      code,
-      purpose,
-      expiresAt: Date.now() + 10 * 60 * 1000
-    };
-    sessionStorage.setItem(PENDING_OTP_SESSION_KEY, JSON.stringify(sessionOtp));
+    // Keep hashed challenges across sessionStorage + localStorage (survives page refresh & slow email delivery)
+    const updatedChallenges = [
+      {
+        email: cleanApplicantEmail,
+        codeHash: challengeHash,
+        purpose,
+        expiresAt
+      },
+      ...readStoredOtpChallenges()
+    ];
+    writeStoredOtpChallenges(updatedChallenges);
+    // Keep lightweight metadata in sessionStorage (zero raw OTP in localStorage)
+    sessionStorage.setItem(
+      PENDING_OTP_SESSION_KEY,
+      JSON.stringify({ email: cleanApplicantEmail, codeHash: challengeHash, purpose, expiresAt })
+    );
 
     const applicantFullName = `${firstName} ${lastName}`.trim() || cleanApplicantEmail;
     const actionLabel = purpose === 'reset' ? 'Password Reset Approval' : 'New Account Sign-Up Approval';
@@ -397,6 +462,8 @@ export const authService = {
     );
 
     if (deliveredCount === 0) {
+      // Roll back only the failed challenge
+      writeStoredOtpChallenges(readStoredOtpChallenges().filter((c) => c.codeHash !== challengeHash));
       try {
         sessionStorage.removeItem(PENDING_OTP_SESSION_KEY);
       } catch (e) {}
@@ -423,33 +490,33 @@ export const authService = {
       applicantEmail: cleanApplicantEmail,
       targetEmails,
       provider: deliveryResults[0]?.provider || 'email_gateway',
+      sentAt: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
       apiDelivered: deliveredCount > 0,
       deliveryResults,
       whatsappNotifyUrl
     };
   },
 
-  // Strict OTP verification against the generated 6-digit session code
+  // Strict OTP verification supporting page reloads & last 5 recent valid OTPs (15 min expiry)
   verifyOtp(applicantEmail, inputCode) {
     if (!inputCode || !applicantEmail) return false;
-    const cleanInput = inputCode.trim();
+    const cleanInput = String(inputCode).replace(/\D/g, '');
+    if (cleanInput.length !== 6) return false;
     const cleanEmail = applicantEmail.trim().toLowerCase();
+    const expectedHash = hashOtpChallenge(cleanEmail, cleanInput);
 
     try {
-      const stored = sessionStorage.getItem(PENDING_OTP_SESSION_KEY);
-      if (stored) {
-        const sessionOtp = JSON.parse(stored);
-        if (
-          sessionOtp.email === cleanEmail &&
-          sessionOtp.code === cleanInput &&
-          Date.now() < sessionOtp.expiresAt
-        ) {
-          sessionStorage.removeItem(PENDING_OTP_SESSION_KEY);
-          return true;
-        }
+      const challenges = readStoredOtpChallenges();
+      const matched = challenges.find(
+        (c) => c.email === cleanEmail && c.codeHash === expectedHash && Date.now() < c.expiresAt
+      );
+      if (matched) {
+        writeStoredOtpChallenges(challenges.filter((c) => c.email !== cleanEmail));
+        sessionStorage.removeItem(PENDING_OTP_SESSION_KEY);
+        return true;
       }
     } catch (e) {
-      console.warn('Error verifying session OTP:', e);
+      console.warn('Error verifying OTP challenge:', e);
     }
 
     return false;

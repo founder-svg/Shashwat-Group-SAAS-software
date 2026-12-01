@@ -698,7 +698,7 @@ export default function AuthScreen({ firm, onBackToFirms, onLoginSuccess, initia
                   ))}
                 </div>
                 <p className="text-[10px] text-slate-500 mt-1.5 leading-snug">
-                  Applicant: <strong>{firstName} {lastName}</strong> ({email}). Ask Manan Sir / HQ Desk for the 6-digit code (valid 10 min).
+                  Applicant: <strong>{firstName} {lastName}</strong> ({email}). Ask Manan Sir / HQ Desk for the 6-digit code from sender <strong>Shashwat Group CRM Security</strong> (valid 15 min).
                 </p>
               </div>
 
@@ -736,13 +736,13 @@ export default function AuthScreen({ firm, onBackToFirms, onLoginSuccess, initia
                   )}
                 </div>
                 <p className="text-[10px] text-slate-400">
-                  Delivered securely via Shashwat CRM Google Apps Script Relay to info@shashwatashapurawoods.com.
+                  Sent via {dispatchDetails?.provider === 'google_apps_script' ? 'Google Apps Script' : 'Mail Relay'} at {dispatchDetails?.sentAt || 'just now'} to info@shashwatashapurawoods.com (check Inbox / Updates / Spam).
                 </p>
               </div>
 
               <div className="flex items-center justify-between text-xs px-2 text-slate-500">
                 <span>
-                  {timer > 0 ? `Resend available in ${timer}s` : 'Code expired?'}
+                  {timer > 0 ? `Resend available in ${timer}s` : 'Still waiting? (OTP valid 15 min)'}
                 </span>
                 <button
                   type="button"

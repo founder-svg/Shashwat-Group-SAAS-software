@@ -8,9 +8,10 @@ import { supabase, isConfigured } from '../config/supabaseClient';
 const EMAIL_GATEWAY_CONFIG_KEY = 'shashwat_email_gateway_config';
 const CLOUD_CONFIG_RECORD_ID = 'system_email_gas_config';
 const DEFAULT_OFFICIAL_APPROVER = 'info@shashwatashapurawoods.com';
-const DEFAULT_GAS_OTP_URL = 'https://script.google.com/macros/s/AKfycbzXVDiinwyZjMuxwo_zMhcifYKFdv378nlBlbCI7dupk-C8yB2X8ui1_p5mxRY8XRGGUQ/exec';
+const DEFAULT_GAS_OTP_URL = 'https://script.google.com/macros/s/AKfycbzyp0ghd2W0w6g-ZXrnSlgChLUM_yAd4vcz5lBsdIDGFR4oJPugOznm6fJ3Er6er92GOA/exec';
 const LEGACY_GAS_URLS = new Set([
-  'https://script.google.com/macros/s/AKfycby5KueyjHtRkGTajJ38gXAE9n8sA44ooqRFgnUoxIeMU27GngtJeXL2D3SxpZ4kndrT/exec'
+  'https://script.google.com/macros/s/AKfycby5KueyjHtRkGTajJ38gXAE9n8sA44ooqRFgnUoxIeMU27GngtJeXL2D3SxpZ4kndrT/exec',
+  'https://script.google.com/macros/s/AKfycbzXVDiinwyZjMuxwo_zMhcifYKFdv378nlBlbCI7dupk-C8yB2X8ui1_p5mxRY8XRGGUQ/exec'
 ]);
 
 const KNOWN_FORMSUBMIT_ALIASES = {

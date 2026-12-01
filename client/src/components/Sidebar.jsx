@@ -12,7 +12,7 @@ import {
   Clock
 } from 'lucide-react';
 import { SHASHWAT_WOODS_LOGO, SHASHWAT_ASHAPURA_WOODS_LOGO } from '../constants/firmLogos';
-import wixfoxLogo from '../assets/wixfox-logo.svg';
+import wixfoxLogo from '../assets/wixfox-logo.png';
 
 export default function Sidebar({ activeTab, setActiveTab, firm }) {
   // Modules per client specification: Invoice & Billing replaced with Pending Orders.
@@ -113,7 +113,7 @@ export default function Sidebar({ activeTab, setActiveTab, firm }) {
 
           <div className="flex items-center space-x-2.5">
             {/* Official Wixfox Logo from www.wixfox.com */}
-            <div className="relative w-10 h-10 rounded-full bg-gradient-to-br from-[#FF6B00] to-[#1A6FD4] p-0.5 shadow-md shadow-orange-500/40 shrink-0 ring-2 ring-[#FF6B00]/40 flex items-center justify-center overflow-hidden">
+            <div className="logo-glow-round relative w-11 h-11 rounded-full bg-white border-2 border-[#FF6B00] p-0.5 shadow-md shadow-orange-500/40 shrink-0 ring-2 ring-[#1A6FD4]/35 flex items-center justify-center overflow-hidden">
               <img
                 src={wixfoxLogo}
                 alt="Wixfox Technologies"

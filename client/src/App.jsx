@@ -594,8 +594,12 @@ export default function App() {
       localStorage.setItem('shashwat_invoices_cache', '[]');
       localStorage.setItem('shashwat_vehicles_cache', '[]');
       localStorage.setItem('shashwat_drive_cache', '[]');
+      localStorage.setItem('shashwat_pending_challans_cache', '[]');
+      localStorage.setItem('shashwat_pending_vendor_orders_cache', '[]');
+      localStorage.setItem('shashwat_pending_avg_entries_cache', '[]');
+      localStorage.setItem('shashwat_work_activity_log', '[]');
 
-      // 2. If Supabase cloud database is connected, delete remote rows
+      // 2. If Supabase cloud database is connected, delete remote rows (preserving system config)
       if (isConfigured && supabase) {
         try {
           await supabase.from('invoice_items').delete().neq('id', '00000000-0000-0000-0000-000000000000');
@@ -604,6 +608,8 @@ export default function App() {
           await supabase.from('inventory_items').delete().neq('id', '00000000-0000-0000-0000-000000000000');
           await supabase.from('vehicles').delete().neq('id', '00000000-0000-0000-0000-000000000000');
           await supabase.from('drive_files').delete().neq('id', '00000000-0000-0000-0000-000000000000');
+          await supabase.from('pending_orders_sync').delete().neq('record_type', 'system_config');
+          await supabase.from('work_activity_logs').delete().neq('id', '00000000-0000-0000-0000-000000000000');
         } catch (dbErr) {
           console.warn('Database clear notice:', dbErr);
         }
@@ -615,6 +621,10 @@ export default function App() {
       setVehicles([]);
       setDriveFiles([]);
       setTransactions([]);
+      setChallans([]);
+      setVendorOrders([]);
+      setAvgEntries([]);
+      setWorkLogs([]);
 
       alert('CRM Factory Reset complete!\n\nAll space has been cleared and data removed completely. Your software is now 100% fresh and ready for clean data entry.');
     } catch (err) {
@@ -631,6 +641,10 @@ export default function App() {
     localStorage.removeItem('shashwat_invoices_cache');
     localStorage.removeItem('shashwat_vehicles_cache');
     localStorage.removeItem('shashwat_drive_cache');
+    localStorage.removeItem('shashwat_pending_challans_cache');
+    localStorage.removeItem('shashwat_pending_vendor_orders_cache');
+    localStorage.removeItem('shashwat_pending_avg_entries_cache');
+    localStorage.removeItem('shashwat_work_activity_log');
     loadAllData();
     alert('Shashwat Group Demo Data loaded successfully!\n\nProducts (Timber & Plywoods), registered fleet vehicles, stock inward/outward records, and commercial bills are now active.');
   };
@@ -818,9 +832,12 @@ export default function App() {
                 <StockTransactions 
                   firm={selectedFirm}
                   transactions={transactions}
+                  invoices={invoices}
                   vehicles={vehicles}
                   inventory={inventory}
                   onDeleteTransaction={handleDeleteTransaction}
+                  onPrintInvoice={openPrintModal}
+                  onDeleteInvoice={handleDeleteInvoice}
                   onOpenOrderConfirmation={handleOpenOrderConfirmation}
                 />
               )}

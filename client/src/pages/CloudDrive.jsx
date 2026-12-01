@@ -42,6 +42,7 @@ import { clientMicroPdf } from '../utils/microPdfGenerator';
 import { excelExporter } from '../utils/excelExport';
 import { disasterRecovery } from '../utils/disasterRecovery';
 import { pendingOrdersService } from '../services/pendingOrdersService';
+import { workActivityService } from '../services/workActivityService';
 
 export default function CloudDrive({ 
   firm, 
@@ -295,9 +296,18 @@ export default function CloudDrive({
       return;
     }
 
+    await workActivityService.logActivity({
+      module: 'Cloud Drives',
+      action: 'UPLOADED_FILE',
+      itemTitle: res.data?.file_name || uploadFileName,
+      details: `Drive: ${(uploadDriveId || 'drive_a').toUpperCase()} • ${uploadCategory}`,
+      firmId: firm?.id
+    });
+
     setIsUploadModalOpen(false);
     setUploadFileName('');
     refreshFiles();
+    if (onReloadData) onReloadData();
   };
 
   // Edit file action
@@ -310,9 +320,16 @@ export default function CloudDrive({
       folder_category: editCategory,
       drive_id: editDriveId
     });
+    await workActivityService.logActivity({
+      module: 'Cloud Drives',
+      action: 'UPDATED_FILE',
+      itemTitle: editName || editingFile.file_name,
+      firmId: firm?.id
+    });
 
     setEditingFile(null);
     refreshFiles();
+    if (onReloadData) onReloadData();
   };
 
   // Delete / Soft delete action
@@ -320,12 +337,26 @@ export default function CloudDrive({
     if (file.is_deleted) {
       if (confirm(`Permanently delete "${file.file_name}" from Drive E (Recycle Bin)? This cannot be undone.`)) {
         await driveService.deleteFile(file.id, true);
+        await workActivityService.logActivity({
+          module: 'Cloud Drives',
+          action: 'PERMANENT_DELETE_FILE',
+          itemTitle: file.file_name,
+          firmId: firm?.id
+        });
         refreshFiles();
+        if (onReloadData) onReloadData();
       }
     } else {
       if (confirm(`Move "${file.file_name}" to Drive E (Recycle Bin)?`)) {
         await driveService.deleteFile(file.id, false);
+        await workActivityService.logActivity({
+          module: 'Cloud Drives',
+          action: 'MOVED_TO_RECYCLE_BIN',
+          itemTitle: file.file_name,
+          firmId: firm?.id
+        });
         refreshFiles();
+        if (onReloadData) onReloadData();
       }
     }
   };
@@ -333,14 +364,28 @@ export default function CloudDrive({
   // Restore action
   const handleRestoreAction = async (file) => {
     await driveService.restoreFile(file.id);
+    await workActivityService.logActivity({
+      module: 'Cloud Drives',
+      action: 'RESTORED_FILE',
+      itemTitle: file.file_name,
+      firmId: firm?.id
+    });
     refreshFiles();
+    if (onReloadData) onReloadData();
   };
 
   // Empty Recycle Bin
   const handleEmptyRecycleBin = async () => {
     if (confirm('Permanently wipe all files in Drive E (Recycle Bin)?')) {
       await driveService.emptyRecycleBin();
+      await workActivityService.logActivity({
+        module: 'Cloud Drives',
+        action: 'EMPTIED_RECYCLE_BIN',
+        itemTitle: 'Drive E Recycle Bin',
+        firmId: firm?.id
+      });
       refreshFiles();
+      if (onReloadData) onReloadData();
     }
   };
 

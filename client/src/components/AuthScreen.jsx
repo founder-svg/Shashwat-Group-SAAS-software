@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { authService } from '../services/authService';
 import { SHASHWAT_WOODS_LOGO, SHASHWAT_ASHAPURA_WOODS_LOGO, SHASHWAT_GROUP_LOGO } from '../constants/firmLogos';
+import wixfoxLogo from '../assets/wixfox-logo.png';
 import { EMPLOYEE_ROLES, OFFICIAL_APPROVER_EMAILS } from '../constants/firms';
 import { isConfigured } from '../config/supabaseClient';
 import { getEmailGatewayConfig, syncEmailGatewayFromCloud } from '../services/emailGatewayService';
@@ -964,6 +965,21 @@ export default function AuthScreen({ firm, onBackToFirms, onLoginSuccess, initia
           <p className="text-[11px] text-slate-500 font-medium">
             Shashwat Group &bull; ISO Certified Timber &amp; Plywood Production &bull; 2026-27
           </p>
+
+          <a
+            href="https://www.wixfox.com"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white border border-[#E5D2CB] hover:border-[#FF6B00] text-[11px] text-slate-600 shadow-2xs transition group"
+          >
+            <div className="logo-glow-round w-6 h-6 rounded-full bg-white p-0.5 flex items-center justify-center shrink-0 overflow-hidden ring-1 ring-[#FF6B00]/40">
+              <img src={wixfoxLogo} alt="Wixfox Technologies" className="w-full h-full object-contain rounded-full" />
+            </div>
+            <span>
+              Powered by <strong className="text-slate-900 group-hover:text-[#BD5338]">Wixfox Technologies</strong>
+            </span>
+            <ExternalLink className="w-3 h-3 text-slate-400 group-hover:text-[#BD5338]" />
+          </a>
         </div>
       </div>
 

@@ -98,13 +98,16 @@ export default function Navbar({
 
   // Compute "Needs Immediate Attention" records (Fleet transit & Stock threshold)
   const attentionItems = useMemo(() => {
-    // 1. Active fleet vehicles on route
+    // 1. Active fleet vehicles on route / delivery
     const transitVehicles = vehicles
-      .filter((v) => (v.status || '').toLowerCase().includes('route') || (v.status || '').toLowerCase().includes('transit') || (v.status || '').toLowerCase().includes('busy'))
+      .filter((v) => {
+        const s = (v.status || '').toLowerCase();
+        return s === 'on_delivery' || s.includes('route') || s.includes('transit') || s.includes('busy');
+      })
       .map((v) => ({
         type: 'vehicle_transit',
         title: `Active Delivery: ${v.vehicle_number || v.plate}`,
-        subtitle: `${v.driver_name || 'Driver'} • Route: ${v.destination || 'Gandhinagar - Ahmedabad'} • Mo: ${v.driver_phone || '+91 98250 11234'}`,
+        subtitle: `${v.driver_name || 'Driver'} • Route: ${v.current_destination || v.destination || 'Gandhinagar - Ahmedabad'} • Mo: ${v.driver_phone || '+91 98250 11234'}`,
         badge: 'Vehicle In Transit',
         badgeColor: 'bg-blue-50 text-blue-700 border-blue-200',
         actionLabel: 'Fleet Tracker',
@@ -118,22 +121,27 @@ export default function Navbar({
     // 2. Low stock inventory warnings
     const lowStock = inventory
       .filter((item) => {
-        const qty = Number(item.quantity || item.stock || 0);
-        return qty > 0 && qty < 25;
+        const qty = Number(item.current_stock ?? item.quantity ?? item.stock ?? 0);
+        const minLvl = Number(item.min_reorder_level || 25);
+        return qty > 0 && qty <= minLvl;
       })
-      .map((item) => ({
-        type: 'stock_low',
-        title: `Low Stock Notice: ${item.name || item.product_name}`,
-        subtitle: `Only ${item.quantity || item.stock} ${item.unit || 'units'} left in warehouse • Rate ₹${item.unit_price || item.rate}`,
-        badge: 'Reorder Warning',
-        badgeColor: 'bg-amber-50 text-amber-800 border-amber-300',
-        actionLabel: 'Add Stock',
-        data: item,
-        onClick: () => {
-          setIsSearchOpen(false);
-          if (setActiveTab) setActiveTab('inventory');
-        }
-      }));
+      .map((item) => {
+        const qty = Number(item.current_stock ?? item.quantity ?? item.stock ?? 0);
+        const rate = Number(item.selling_price ?? item.unit_price ?? item.rate ?? 0);
+        return {
+          type: 'stock_low',
+          title: `Low Stock Notice: ${item.name || item.product_name}`,
+          subtitle: `Only ${qty} ${item.unit || 'units'} left in warehouse • Rate ₹${rate}`,
+          badge: 'Reorder Warning',
+          badgeColor: 'bg-amber-50 text-amber-800 border-amber-300',
+          actionLabel: 'Add Stock',
+          data: item,
+          onClick: () => {
+            setIsSearchOpen(false);
+            if (setActiveTab) setActiveTab('inventory');
+          }
+        };
+      });
 
     return [...transitVehicles, ...lowStock];
   }, [vehicles, inventory, setActiveTab]);
@@ -588,12 +596,12 @@ export default function Navbar({
                             {item.category || (isAshapura ? 'Plywood' : 'Timber')}
                           </span>
                           <span className="font-mono text-xs font-bold text-slate-900">
-                            ₹{Number(item.unit_price || item.rate || 0).toLocaleString('en-IN')}/{item.unit || 'pc'}
+                            ₹{Number(item.selling_price ?? item.unit_price ?? item.rate ?? 0).toLocaleString('en-IN')}/{item.unit || 'pc'}
                           </span>
                         </div>
                         <p className="text-xs font-bold text-slate-900 truncate">{item.name || item.product_name}</p>
                         <p className="text-[11px] text-slate-500 mt-0.5">
-                          Available: <span className="font-bold text-slate-800">{item.quantity || item.stock} {item.unit || 'units'}</span>
+                          Available: <span className="font-bold text-slate-800">{item.current_stock ?? item.quantity ?? item.stock ?? 0} {item.unit || 'units'}</span>
                         </p>
                       </div>
                     ))}
@@ -622,14 +630,14 @@ export default function Navbar({
                         <div className="flex items-center justify-between text-xs mb-1">
                           <span className="font-mono font-bold text-slate-900">{v.vehicle_number || v.plate}</span>
                           <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${
-                            (v.status || '').toLowerCase().includes('route')
+                            (v.status || '').toLowerCase() === 'on_delivery' || (v.status || '').toLowerCase().includes('route')
                               ? 'bg-blue-100 text-blue-700'
                               : 'bg-emerald-100 text-emerald-700'
                           }`}>
-                            {v.status || 'Available'}
+                            {v.status === 'on_delivery' ? 'On Delivery' : (v.status || 'Available')}
                           </span>
                         </div>
-                        <p className="text-xs font-bold text-slate-800 truncate">{v.type || v.model || 'Commercial Truck'}</p>
+                        <p className="text-xs font-bold text-slate-800 truncate">{v.vehicle_type || v.type || v.model || 'Commercial Truck'}</p>
                         <p className="text-[11px] text-slate-500 mt-0.5">
                           Driver: {v.driver_name || 'Driver'} • Mo: {v.driver_phone || '+91 98250 11234'}
                         </p>

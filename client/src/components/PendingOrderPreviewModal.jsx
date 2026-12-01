@@ -25,6 +25,7 @@ import {
   FileSpreadsheet
 } from 'lucide-react';
 import { clientMicroPdf } from '../utils/microPdfGenerator';
+import { moduleWhatsApp } from '../utils/moduleWhatsAppSharer';
 import { driveService } from '../services/driveService';
 import SizePcsCftTallyTable from './SizePcsCftTallyTable';
 import { excelExporter } from '../utils/excelExport';
@@ -131,43 +132,9 @@ export default function PendingOrderPreviewModal({
   };
 
   const handleWhatsApp = () => {
-    let msg = '';
-    if (isChallan) {
-      const isIn = data.movement_type === 'STOCK_INPUT';
-      msg = `🚚 *${firmName} - DELIVERY CHALLAN (${isIn ? 'STOCK INWARD' : 'STOCK OUTWARD'})* 📄\n\n` +
-        `*Challan No:* ${data.challan_number}\n` +
-        `*Date:* ${data.challan_date}\n` +
-        `*Party / Consignee:* ${data.party_name}\n` +
-        `*Vehicle No:* ${data.vehicle_no || 'GJ-12-AZ-4821'} (Driver: ${data.driver_name || '-'})\n` +
-        `*Item / Material:* ${data.item_name}\n` +
-        `*Dimensions:* ${data.length || '-'}ft × ${data.width || '-'}in × ${data.thickness || '-'}in\n` +
-        `*Pieces:* ${Number(data.peace || 1).toLocaleString('en-IN')} Pcs\n` +
-        `*Volume (CFT):* ${data.cft || '-'} CFT (${data.sqft || '-'} sqft)\n` +
-        `*Specifics:* ${data.specifics || '-'}\n` +
-        `*Cloud Storage:* Stored in ${activeDrive.name}\n\n` +
-        `_Generated via Shashwat Group Enterprise CRM._`;
-    } else {
-      msg = `🏢 *${firmName} - VENDOR PURCHASE ORDER* 📋\n\n` +
-        `*PO Number:* ${data.po_number}\n` +
-        `*Order Date:* ${data.order_date}\n` +
-        `*Expected Delivery:* ${data.expected_delivery_date || 'Urgent'}\n` +
-        `*Vendor:* ${data.vendor_name}\n` +
-        `*Contact:* ${data.contact_person} (${data.vendor_phone})\n` +
-        `*Item Ordered:* ${data.item_name}\n` +
-        `*Quantity:* ${Number(data.peace || 1).toLocaleString('en-IN')} Pcs &bull; ${data.cft || '-'} CFT\n` +
-        `*Total Amount:* ₹${Number(data.total_amount || 0).toLocaleString('en-IN')}\n` +
-        `*Advance Paid:* ₹${Number(data.advance_paid || 0).toLocaleString('en-IN')}\n` +
-        `*Balance Due:* ₹${Number(data.balance_due || 0).toLocaleString('en-IN')}\n` +
-        `*Status:* ${data.status} &bull; Priority: ${data.priority || 'NORMAL'}\n\n` +
-        `_Official procurement order generated via Shashwat Group Enterprise CRM._`;
-    }
-
-    const waPhone = isChallan ? (data.party_phone || '') : (data.vendor_phone || '');
-    const cleanPhone = waPhone.replace(/\D/g, '');
-    const url = cleanPhone 
-      ? `https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodeURIComponent(msg)}`
-      : `https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`;
-    window.open(url, '_blank');
+    const res = moduleWhatsApp.sharePendingOrder({ type: isChallan ? 'challan' : 'vendor', data, firm });
+    setDriveSavedStatus(`📎 PDF downloaded (${res.fileName}) & WhatsApp opened — attach PDF in chat.`);
+    setTimeout(() => setDriveSavedStatus(null), 5000);
   };
 
   return createPortal(

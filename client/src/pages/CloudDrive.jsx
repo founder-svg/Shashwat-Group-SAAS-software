@@ -1547,11 +1547,9 @@ export default function CloudDrive({
         <WhatsAppModal
           isOpen={true}
           onClose={() => setWhatsAppDriveFile(null)}
-          title={`Share Document: ${whatsAppDriveFile.file_name}`}
-          defaultPhone=""
-          prefilledMessage={`*Shashwat Group - Official Document Delivery*\n\n📄 Document: ${whatsAppDriveFile.file_name}\n📂 Category: ${whatsAppDriveFile.folder_category || 'Operations'}\n💾 Cloud Drive: ${(whatsAppDriveFile.drive_id || 'drive_a').toUpperCase()}\n🏢 Division: ${firm?.name || 'Shashwat Group'}\n\nPlease find the document record attached.`}
-          actionType="document"
-          documentData={whatsAppDriveFile}
+          type="drive"
+          data={whatsAppDriveFile}
+          firm={firm}
         />
       )}
     </div>

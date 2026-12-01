@@ -1201,9 +1201,8 @@ class ClientMicroPdfGenerator {
     return this.buildPdfBlob(streamCommands.join('\n'));
   }
 
-  downloadAvgPdf({ entry, firm }) {
-    const { blob, sizeKB } = this.generateAvgPdfBlob({ entry, firm });
-    const fileName = `Average_Analysis_${entry.batch_ref || 'AVG'}.pdf`;
+  triggerBlobDownload(blob, fileName) {
+    if (typeof document === 'undefined' || typeof URL === 'undefined') return;
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
@@ -1212,6 +1211,263 @@ class ClientMicroPdfGenerator {
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
+  }
+
+  // --------------------------------------------------------------------------
+  // ORDER CONFIRMATION (OC) PDF
+  // --------------------------------------------------------------------------
+  generateOrderConfirmationPdfBlob({ ocData = {}, firm }) {
+    const isAshapura = firm?.id === 'shashwat_ashapura_woods' || (ocData.firmName || firm?.name || '').toLowerCase().includes('ashapura');
+    const firmName = ocData.firmName || (isAshapura ? 'SHASHWAT ASHAPURA WOODS' : 'SHASHWAT WOODS');
+    const division = isAshapura ? 'PLYWOOD & ARCHITECTURAL VENEERS DIVISION' : 'TIMBER & SAWN WOODS DIVISION';
+    const bannerColor = isAshapura ? '0.22 0.12 0.04' : '0.74 0.33 0.22';
+    const darkColor = '0.08 0.12 0.18';
+    const ocNo = ocData.ocNumber || 'OC/26-27/0130';
+    const ocDate = ocData.ocDate || new Date().toISOString().split('T')[0];
+
+    const streamCommands = [];
+    streamCommands.push(`0.85 0.12 0.12 rg`);
+    streamCommands.push(`BT /F2 10.5 Tf 225 818 Td (|| Shree Ganeshay Namah ||) Tj ET`);
+
+    // Header Banner
+    streamCommands.push(`${bannerColor} rg`);
+    streamCommands.push(`40 760 515 50 re f`);
+    streamCommands.push(`1 1 1 rg`);
+    streamCommands.push(`BT /F2 15 Tf 50 792 Td (${this.escapePdfText(firmName)}) Tj ET`);
+    streamCommands.push(`BT /F2 8 Tf 50 779 Td (${this.escapePdfText(division)}) Tj ET`);
+    streamCommands.push(`BT /F1 7.5 Tf 50 766 Td (PLOT NO-163-164, GANDHIDHAM KUTCH GUJARAT | Mo: +91-9137921191, +91-9998255525) Tj ET`);
+    streamCommands.push(`BT /F2 10 Tf 395 788 Td (ORDER CONFIRMATION) Tj ET`);
+    streamCommands.push(`BT /F1 8 Tf 395 772 Td (OC NO: ${this.escapePdfText(ocNo)} | Date: ${this.escapePdfText(ocDate)}) Tj ET`);
+
+    // Party & OC Details Box
+    streamCommands.push(`0.96 0.97 0.98 rg`);
+    streamCommands.push(`40 675 515 76 re f`);
+    streamCommands.push(`0.2 0.2 0.2 RG 1 w`);
+    streamCommands.push(`40 675 515 76 re S`);
+
+    streamCommands.push(`0 0 0 rg`);
+    streamCommands.push(`BT /F2 10 Tf 52 735 Td (CUSTOMER: ${this.escapePdfText(ocData.customerName || 'Shashwat Woods')}) Tj ET`);
+    streamCommands.push(`BT /F1 8.5 Tf 52 719 Td (Phone: ${this.escapePdfText(ocData.customerPhone || '-')} | State: ${this.escapePdfText(ocData.state || 'Gujarat')}) Tj ET`);
+    streamCommands.push(`BT /F1 8.5 Tf 52 703 Td (${this.escapePdfText(ocData.againstQuote || '')}) Tj ET`);
+    streamCommands.push(`BT /F1 8.5 Tf 52 687 Td (Delivery (Working Days): ${this.escapePdfText(ocData.deliveryDays || '7 days')}) Tj ET`);
+
+    // Items Table Header
+    streamCommands.push(`0.91 0.93 0.96 rg`);
+    streamCommands.push(`40 645 515 22 re f`);
+    streamCommands.push(`0.2 0.2 0.2 RG 1 w`);
+    streamCommands.push(`40 645 515 22 re S`);
+
+    streamCommands.push(`0 0 0 rg`);
+    streamCommands.push(`BT /F2 8 Tf 46 652 Td (#) Tj ET`);
+    streamCommands.push(`BT /F2 8 Tf 66 652 Td (Species / Item) Tj ET`);
+    streamCommands.push(`BT /F2 8 Tf 210 652 Td (W x T x L) Tj ET`);
+    streamCommands.push(`BT /F2 8 Tf 315 652 Td (Pcs) Tj ET`);
+    streamCommands.push(`BT /F2 8 Tf 365 652 Td (CFT) Tj ET`);
+    streamCommands.push(`BT /F2 8 Tf 425 652 Td (Rate) Tj ET`);
+    streamCommands.push(`BT /F2 8 Tf 485 652 Td (Amount) Tj ET`);
+
+    let y = 626;
+    const rows = Array.isArray(ocData.items) ? ocData.items.slice(0, 14) : [];
+    rows.forEach((it, idx) => {
+      streamCommands.push(`0 0 0 rg`);
+      streamCommands.push(`BT /F1 8 Tf 46 ${y} Td (${idx + 1}) Tj ET`);
+      streamCommands.push(`BT /F2 8 Tf 66 ${y} Td (${this.escapePdfText(String(it.species || 'Timber').slice(0, 26))}) Tj ET`);
+      streamCommands.push(`BT /F1 8 Tf 210 ${y} Td (${this.escapePdfText(`${it.width || '-'} x ${it.thickness || '-'} x ${it.length || '-'}`)}) Tj ET`);
+      streamCommands.push(`BT /F1 8 Tf 315 ${y} Td (${Number(it.pcs || 0).toLocaleString('en-IN')}) Tj ET`);
+      streamCommands.push(`BT /F1 8 Tf 365 ${y} Td (${Number(it.cft || 0).toFixed(2)}) Tj ET`);
+      streamCommands.push(`BT /F1 8 Tf 425 ${y} Td (Rs.${Number(it.rate || 0).toLocaleString('en-IN')}) Tj ET`);
+      streamCommands.push(`BT /F2 8 Tf 485 ${y} Td (Rs.${Number(it.amount || 0).toLocaleString('en-IN')}) Tj ET`);
+      streamCommands.push(`0.88 0.88 0.88 RG 0.5 w`);
+      streamCommands.push(`40 ${y - 6} 515 0 re S`);
+      y -= 18;
+    });
+
+    // Financials Box
+    const finTop = Math.min(y - 10, 420);
+    streamCommands.push(`0.96 0.97 0.98 rg`);
+    streamCommands.push(`40 ${finTop - 110} 515 105 re f`);
+    streamCommands.push(`0.2 0.2 0.2 RG 1 w`);
+    streamCommands.push(`40 ${finTop - 110} 515 105 re S`);
+
+    streamCommands.push(`0 0 0 rg`);
+    streamCommands.push(`BT /F2 9 Tf 52 ${finTop - 22} Td (Total Pcs: ${Number(ocData.totalPcs || 0).toLocaleString('en-IN')} | Total CFT: ${Number(ocData.totalCft || 0).toFixed(2)}) Tj ET`);
+    streamCommands.push(`BT /F1 8.5 Tf 52 ${finTop - 38} Td (Material Value: Rs.${Number(ocData.materialAmount || 0).toLocaleString('en-IN')} | Loading: Rs.${Number(ocData.loadingAmount || 0).toLocaleString('en-IN')}) Tj ET`);
+    streamCommands.push(`BT /F1 8.5 Tf 52 ${finTop - 54} Td (CGST (9%): Rs.${Number(ocData.cgst || 0).toLocaleString('en-IN')} | SGST (9%): Rs.${Number(ocData.sgst || 0).toLocaleString('en-IN')} | TCS (${ocData.tcsRate || 2}%): Rs.${Number(ocData.tcs || 0).toLocaleString('en-IN')}) Tj ET`);
+    streamCommands.push(`BT /F2 11.5 Tf 52 ${finTop - 76} Td (GRAND TOTAL PAYABLE: Rs.${Number(ocData.grandTotal || 0).toLocaleString('en-IN')}) Tj ET`);
+    streamCommands.push(`BT /F1 7.5 Tf 52 ${finTop - 94} Td (Payment Terms: ${this.escapePdfText((ocData.paymentTerms || '').slice(0, 75))}) Tj ET`);
+    streamCommands.push(`BT /F1 7.5 Tf 52 ${finTop - 104} Td (Bank: ${this.escapePdfText((ocData.bankDetails || '').slice(0, 80))}) Tj ET`);
+
+    // Bottom Bar
+    streamCommands.push(`${darkColor} rg`);
+    streamCommands.push(`0 0 595 18 re f`);
+    streamCommands.push(`1 1 1 rg`);
+    streamCommands.push(`BT /F1 8 Tf 155 6 Td (${this.escapePdfText(firmName)} - Official Order Confirmation (${this.escapePdfText(ocNo)})) Tj ET`);
+
+    return this.buildPdfBlob(streamCommands.join('\n'));
+  }
+
+  downloadOrderConfirmationPdf({ ocData, firm }) {
+    const { blob, sizeKB } = this.generateOrderConfirmationPdfBlob({ ocData, firm });
+    const safeNo = (ocData?.ocNumber || 'OC_Draft').replace(/[^\w.-]+/g, '-');
+    const fileName = `Order_Confirmation_${safeNo}.pdf`;
+    this.triggerBlobDownload(blob, fileName);
+    return { fileName, sizeKB, blob };
+  }
+
+  // --------------------------------------------------------------------------
+  // PRODUCT CATALOG & FLEET & CLOUD DRIVE ARCHIVE PDFs
+  // --------------------------------------------------------------------------
+  generateProductCatalogPdfBlob({ products = [], firm }) {
+    const isAshapura = firm?.id === 'shashwat_ashapura_woods' || firm?.name?.toLowerCase().includes('ashapura');
+    const firmName = isAshapura ? 'SHASHWAT ASHAPURA WOODS' : 'SHASHWAT WOODS';
+    const bannerColor = isAshapura ? '0.22 0.12 0.04' : '0.04 0.18 0.14';
+    const today = new Date().toISOString().split('T')[0];
+
+    const streamCommands = [];
+    streamCommands.push(`0.85 0.12 0.12 rg`);
+    streamCommands.push(`BT /F2 10.5 Tf 225 818 Td (|| Shree Ganeshay Namah ||) Tj ET`);
+    streamCommands.push(`${bannerColor} rg`);
+    streamCommands.push(`40 760 515 50 re f`);
+    streamCommands.push(`1 1 1 rg`);
+    streamCommands.push(`BT /F2 15 Tf 50 792 Td (${this.escapePdfText(firmName)}) Tj ET`);
+    streamCommands.push(`BT /F2 9 Tf 370 790 Td (PRODUCT CATALOG & RATE CARD) Tj ET`);
+    streamCommands.push(`BT /F1 8 Tf 370 774 Td (Date: ${today} | Items: ${products.length}) Tj ET`);
+
+    streamCommands.push(`0.91 0.93 0.96 rg`);
+    streamCommands.push(`40 722 515 22 re f`);
+    streamCommands.push(`0 0 0 rg`);
+    streamCommands.push(`BT /F2 8 Tf 46 729 Td (SKU) Tj ET`);
+    streamCommands.push(`BT /F2 8 Tf 135 729 Td (Product Name) Tj ET`);
+    streamCommands.push(`BT /F2 8 Tf 325 729 Td (Category) Tj ET`);
+    streamCommands.push(`BT /F2 8 Tf 425 729 Td (Price) Tj ET`);
+    streamCommands.push(`BT /F2 8 Tf 490 729 Td (Stock) Tj ET`);
+
+    let y = 702;
+    (products || []).slice(0, 28).forEach((p) => {
+      streamCommands.push(`0.15 0.15 0.15 rg`);
+      streamCommands.push(`BT /F2 8 Tf 46 ${y} Td (${this.escapePdfText(String(p.sku || '-').slice(0, 14))}) Tj ET`);
+      streamCommands.push(`BT /F1 8 Tf 135 ${y} Td (${this.escapePdfText(String(p.name || 'Timber').slice(0, 32))}) Tj ET`);
+      streamCommands.push(`BT /F1 8 Tf 325 ${y} Td (${this.escapePdfText(String(p.category || 'Timber').slice(0, 16))}) Tj ET`);
+      streamCommands.push(`BT /F2 8 Tf 425 ${y} Td (Rs.${Number(p.selling_price || 0).toFixed(0)}) Tj ET`);
+      streamCommands.push(`BT /F1 8 Tf 490 ${y} Td (${Number(p.current_stock || 0)} ${this.escapePdfText(p.unit || 'pcs')}) Tj ET`);
+      y -= 18;
+    });
+
+    streamCommands.push(`0.08 0.12 0.18 rg`);
+    streamCommands.push(`0 0 595 18 re f`);
+    streamCommands.push(`1 1 1 rg`);
+    streamCommands.push(`BT /F1 8 Tf 175 6 Td (${this.escapePdfText(firmName)} - Commercial Product Rate Sheet) Tj ET`);
+    return this.buildPdfBlob(streamCommands.join('\n'));
+  }
+
+  downloadProductCatalogPdf({ products = [], firm }) {
+    const { blob, sizeKB } = this.generateProductCatalogPdfBlob({ products, firm });
+    const today = new Date().toISOString().split('T')[0];
+    const fileName = `Product_Catalog_${today}.pdf`;
+    this.triggerBlobDownload(blob, fileName);
+    return { fileName, sizeKB, blob };
+  }
+
+  generateFleetPdfBlob({ vehicles = [], firm }) {
+    const isAshapura = firm?.id === 'shashwat_ashapura_woods' || firm?.name?.toLowerCase().includes('ashapura');
+    const firmName = isAshapura ? 'SHASHWAT ASHAPURA WOODS' : 'SHASHWAT WOODS';
+    const bannerColor = isAshapura ? '0.22 0.12 0.04' : '0.04 0.18 0.14';
+    const today = new Date().toISOString().split('T')[0];
+
+    const streamCommands = [];
+    streamCommands.push(`0.85 0.12 0.12 rg`);
+    streamCommands.push(`BT /F2 10.5 Tf 225 818 Td (|| Shree Ganeshay Namah ||) Tj ET`);
+    streamCommands.push(`${bannerColor} rg`);
+    streamCommands.push(`40 760 515 50 re f`);
+    streamCommands.push(`1 1 1 rg`);
+    streamCommands.push(`BT /F2 15 Tf 50 792 Td (${this.escapePdfText(firmName)}) Tj ET`);
+    streamCommands.push(`BT /F2 9 Tf 370 790 Td (FLEET LOGISTICS STATUS REPORT) Tj ET`);
+    streamCommands.push(`BT /F1 8 Tf 370 774 Td (Date: ${today} | Total Vehicles: ${vehicles.length}) Tj ET`);
+
+    streamCommands.push(`0.91 0.93 0.96 rg`);
+    streamCommands.push(`40 722 515 22 re f`);
+    streamCommands.push(`0 0 0 rg`);
+    streamCommands.push(`BT /F2 8 Tf 46 729 Td (Vehicle No) Tj ET`);
+    streamCommands.push(`BT /F2 8 Tf 145 729 Td (Driver & Phone) Tj ET`);
+    streamCommands.push(`BT /F2 8 Tf 315 729 Td (Destination) Tj ET`);
+    streamCommands.push(`BT /F2 8 Tf 470 729 Td (Status) Tj ET`);
+
+    let y = 702;
+    (vehicles || []).slice(0, 26).forEach((v) => {
+      const regNo = v.registration_number || v.vehicle_no || 'TRUCK';
+      const driver = `${v.driver_name || 'Driver'} (${v.driver_phone || '-'})`;
+      streamCommands.push(`0.15 0.15 0.15 rg`);
+      streamCommands.push(`BT /F2 8 Tf 46 ${y} Td (${this.escapePdfText(String(regNo).slice(0, 16))}) Tj ET`);
+      streamCommands.push(`BT /F1 8 Tf 145 ${y} Td (${this.escapePdfText(driver.slice(0, 28))}) Tj ET`);
+      streamCommands.push(`BT /F1 8 Tf 315 ${y} Td (${this.escapePdfText(String(v.current_destination || 'Warehouse').slice(0, 25))}) Tj ET`);
+      streamCommands.push(`BT /F2 8 Tf 470 ${y} Td (${this.escapePdfText(String(v.status || 'available').toUpperCase())}) Tj ET`);
+      y -= 18;
+    });
+
+    streamCommands.push(`0.08 0.12 0.18 rg`);
+    streamCommands.push(`0 0 595 18 re f`);
+    streamCommands.push(`1 1 1 rg`);
+    streamCommands.push(`BT /F1 8 Tf 175 6 Td (${this.escapePdfText(firmName)} - Commercial Fleet Tracking Sheet) Tj ET`);
+    return this.buildPdfBlob(streamCommands.join('\n'));
+  }
+
+  downloadFleetPdf({ vehicles = [], firm }) {
+    const { blob, sizeKB } = this.generateFleetPdfBlob({ vehicles, firm });
+    const today = new Date().toISOString().split('T')[0];
+    const fileName = `Fleet_Status_Report_${today}.pdf`;
+    this.triggerBlobDownload(blob, fileName);
+    return { fileName, sizeKB, blob };
+  }
+
+  generateDriveFilePdfBlob({ file = {}, firm }) {
+    const isAshapura = firm?.id === 'shashwat_ashapura_woods' || firm?.name?.toLowerCase().includes('ashapura');
+    const firmName = isAshapura ? 'SHASHWAT ASHAPURA WOODS' : 'SHASHWAT WOODS';
+    const bannerColor = isAshapura ? '0.22 0.12 0.04' : '0.04 0.18 0.14';
+    const today = file.uploaded_at || file.upload_date || new Date().toISOString().split('T')[0];
+    const docName = file.file_name || file.name || file.title || 'Archive_Document.pdf';
+
+    const streamCommands = [];
+    streamCommands.push(`0.85 0.12 0.12 rg`);
+    streamCommands.push(`BT /F2 10.5 Tf 225 818 Td (|| Shree Ganeshay Namah ||) Tj ET`);
+    streamCommands.push(`${bannerColor} rg`);
+    streamCommands.push(`40 760 515 50 re f`);
+    streamCommands.push(`1 1 1 rg`);
+    streamCommands.push(`BT /F2 15 Tf 50 792 Td (${this.escapePdfText(firmName)}) Tj ET`);
+    streamCommands.push(`BT /F2 8.5 Tf 375 790 Td (CLOUD DRIVE ARCHIVE SLIP) Tj ET`);
+    streamCommands.push(`BT /F1 7.5 Tf 375 774 Td (Date: ${this.escapePdfText(String(today))}) Tj ET`);
+
+    streamCommands.push(`0.96 0.97 0.98 rg`);
+    streamCommands.push(`40 600 515 145 re f`);
+    streamCommands.push(`0.2 0.2 0.2 RG 1 w`);
+    streamCommands.push(`40 600 515 145 re S`);
+
+    streamCommands.push(`0 0 0 rg`);
+    streamCommands.push(`BT /F2 12 Tf 55 722 Td (DOCUMENT: ${this.escapePdfText(docName)}) Tj ET`);
+    streamCommands.push(`BT /F1 9.5 Tf 55 698 Td (Folder / Category: ${this.escapePdfText(file.folder_category || file.category || 'Operations')}) Tj ET`);
+    streamCommands.push(`BT /F1 9.5 Tf 55 678 Td (Cloud Drive Vault: ${this.escapePdfText((file.drive_id || 'drive_a').toUpperCase().replace('_', ' '))}) Tj ET`);
+    streamCommands.push(`BT /F1 9.5 Tf 55 658 Td (File Size: ${Number(file.file_size_kb || 15).toFixed(1)} KB) Tj ET`);
+    streamCommands.push(`BT /F1 9.5 Tf 55 638 Td (Uploaded By: ${this.escapePdfText(file.uploaded_by || file.created_by_name || 'Team Member')}) Tj ET`);
+    streamCommands.push(`BT /F1 8.5 Tf 55 616 Td (Reference Notes: ${this.escapePdfText((file.notes || 'Verified Cloud Backup Record').slice(0, 72))}) Tj ET`);
+
+    streamCommands.push(`0.08 0.12 0.18 rg`);
+    streamCommands.push(`0 0 595 18 re f`);
+    streamCommands.push(`1 1 1 rg`);
+    streamCommands.push(`BT /F1 8 Tf 175 6 Td (${this.escapePdfText(firmName)} - Multi-Drive Disaster Recovery Vault) Tj ET`);
+    return this.buildPdfBlob(streamCommands.join('\n'));
+  }
+
+  downloadDriveFilePdf({ file = {}, firm }) {
+    const { blob, sizeKB } = this.generateDriveFilePdfBlob({ file, firm });
+    const rawName = (file.file_name || file.name || 'Archive_Document').replace(/\.pdf$/i, '').replace(/[^\w.-]+/g, '_');
+    const fileName = `Drive_Slip_${rawName}.pdf`;
+    this.triggerBlobDownload(blob, fileName);
+    return { fileName, sizeKB, blob };
+  }
+
+  downloadAvgPdf({ entry, firm }) {
+    const { blob, sizeKB } = this.generateAvgPdfBlob({ entry, firm });
+    const fileName = `Average_Analysis_${entry.batch_ref || 'AVG'}.pdf`;
+    this.triggerBlobDownload(blob, fileName);
     return { fileName, sizeKB, blob };
   }
 }

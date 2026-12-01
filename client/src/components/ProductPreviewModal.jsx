@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { isPlywoodItem } from '../utils/woodCalculator';
 import { clientMicroPdf } from '../utils/microPdfGenerator';
+import { moduleWhatsApp } from '../utils/moduleWhatsAppSharer';
 import { driveService } from '../services/driveService';
 import SizePcsCftTallyTable from './SizePcsCftTallyTable';
 import { excelExporter } from '../utils/excelExport';
@@ -177,23 +178,7 @@ export default function ProductPreviewModal({
       onOpenWhatsApp(product);
       return;
     }
-    const specsMsg = `🌲 *${firmName} - SIZE, PCS & CFT MEASUREMENT TALLY* 🪵\n\n` +
-      `*Item:* ${product.name}\n` +
-      `*SKU:* ${product.sku || 'N/A'}\n` +
-      `*Category:* ${product.category || 'General'}\n` +
-      `*Length:* ${lengthVal} ft\n` +
-      `*Width:* ${widthVal} in\n` +
-      `*Thickness:* ${thicknessVal} in\n` +
-      `*Total Pieces:* ${peaceVal} Pcs\n` +
-      `*Sq.Ft:* ${calculatedSqFt} Sq.Ft\n` +
-      (cftVal ? `*CFT Volume:* ${cftVal} CFT\n` : '') +
-      `*Specifics:* ${specifics}\n` +
-      `*Document Reference:* size_pcs_cft_total_cft_21-11-2026.pdf\n` +
-      `*Stored In:* ${activeDrive.name} (15 GB Cloud Storage)\n\n` +
-      `_Official measurement tally generated via Shashwat Group Enterprise CRM._`;
-
-    const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(specsMsg)}`;
-    window.open(waUrl, '_blank');
+    moduleWhatsApp.shareSizePcsCftReport({ product, firm });
   };
 
   return createPortal(

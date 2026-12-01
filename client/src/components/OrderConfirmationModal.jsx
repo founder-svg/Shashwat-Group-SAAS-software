@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { orderConfirmationEngine } from '../utils/orderConfirmationEngine';
 import { excelExporter } from '../utils/excelExport';
+import { moduleWhatsApp } from '../utils/moduleWhatsAppSharer';
 import { SHASHWAT_GROUP_LOGO, SHASHWAT_WOODS_LOGO, SHASHWAT_ASHAPURA_WOODS_LOGO } from '../constants/firmLogos';
 import DriveSelector from './DriveSelector';
 
@@ -167,14 +168,11 @@ export default function OrderConfirmationModal({
     excelExporter.exportOrderConfirmationToExcel(fullOcData, firm);
   };
 
-  // WhatsApp Share Action
+  // WhatsApp PDF Share Action (Always generates & attaches/downloads .pdf file)
   const handleShareWhatsApp = () => {
-    const text = orderConfirmationEngine.formatWhatsAppText(fullOcData);
-    const cleanPhone = (customerPhone || '').replace(/[^\d+]/g, '');
-    const url = cleanPhone
-      ? `https://api.whatsapp.com/send?phone=${cleanPhone.replace('+', '')}&text=${text}`
-      : `https://api.whatsapp.com/send?text=${text}`;
-    window.open(url, '_blank');
+    const res = moduleWhatsApp.shareOrderConfirmation(fullOcData, firm, customerPhone);
+    setSaveSuccessMsg(`PDF ready (${res.fileName}) & WhatsApp opened — attach the downloaded PDF file in chat.`);
+    setTimeout(() => setSaveSuccessMsg(''), 5000);
   };
 
   // Save to Cloud Drive Action
@@ -291,9 +289,8 @@ export default function OrderConfirmationModal({
               Save Target Drive:
             </span>
             <DriveSelector
-              selectedDrive={selectedDrive}
+              value={selectedDrive}
               onChange={setSelectedDrive}
-              variant="compact"
             />
           </div>
           <span className="text-[10px] font-mono text-slate-500">

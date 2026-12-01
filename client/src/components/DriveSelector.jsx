@@ -1,16 +1,19 @@
-import React, { useMemo } from 'react';
-import { HardDrive, CheckCircle2, ShieldAlert, Zap } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { HardDrive, CheckCircle2, ShieldAlert, Zap, RotateCcw } from 'lucide-react';
 import { MULTI_DRIVES, driveService } from '../services/driveService';
 
 export default function DriveSelector({
   value = 'drive_a',
+  selectedDrive = null,
   onChange,
   label = 'Cloud Storage Target Drive',
   helpText = 'Sequential failover chain: Drive A -> Drive B -> Drive C -> Drive D.'
 }) {
+  const [chainTick, setChainTick] = useState(0);
+  const currentValue = selectedDrive || value || 'drive_a';
   const activeDrives = MULTI_DRIVES.filter(d => !d.is_recycle_bin);
-  const hierarchy = useMemo(() => driveService.getChainHierarchy(), [value]);
-  const states = useMemo(() => driveService.getChainStates(), [value]);
+  const hierarchy = useMemo(() => driveService.getChainHierarchy(), [currentValue, chainTick]);
+  const states = useMemo(() => driveService.getChainStates(), [currentValue, chainTick]);
 
   const driveThemes = {
     drive_a: {
@@ -39,7 +42,13 @@ export default function DriveSelector({
     }
   };
 
-  const isSelectedDriveFull = !!(states[value]?.is_full || states[value]?.simulated_full);
+  const isSelectedDriveFull = !!(states[currentValue]?.is_full || states[currentValue]?.simulated_full);
+
+  const handleResetChain = () => {
+    driveService.resetDriveChain();
+    setChainTick((t) => t + 1);
+    if (onChange) onChange('drive_a');
+  };
 
   return (
     <div className="space-y-1.5">
@@ -51,16 +60,28 @@ export default function DriveSelector({
         </label>
 
         <div className="flex items-center gap-1.5">
-          <span className="text-[10px] font-mono font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200 flex items-center gap-1">
-            <Zap className="w-3 h-3 text-amber-500" />
-            <span>ACTIVE PRIMARY: {(hierarchy.primaryDriveId || 'DRIVE A').replace('_', ' ').toUpperCase()}</span>
-          </span>
+          {hierarchy.allDrivesFull || !hierarchy.primaryDriveId ? (
+            <button
+              type="button"
+              onClick={handleResetChain}
+              className="text-[10px] font-mono font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 px-2 py-0.5 rounded border border-rose-300 flex items-center gap-1 cursor-pointer"
+              title="Reset Drive A-D full status back to Drive A active"
+            >
+              <RotateCcw className="w-3 h-3" />
+              <span>ALL DRIVES FULL • RESET TO DRIVE A</span>
+            </button>
+          ) : (
+            <span className="text-[10px] font-mono font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200 flex items-center gap-1">
+              <Zap className="w-3 h-3 text-amber-500" />
+              <span>ACTIVE PRIMARY: {hierarchy.primaryDriveId.replace('_', ' ').toUpperCase()}</span>
+            </span>
+          )}
         </div>
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
         {activeDrives.map((d) => {
-          const isSelected = value === d.id;
+          const isSelected = currentValue === d.id;
           const isFull = !!(states[d.id]?.is_full || states[d.id]?.simulated_full);
           const isPrimary = hierarchy.primaryDriveId === d.id;
           const isSecondary = hierarchy.secondaryDriveId === d.id;
@@ -118,16 +139,33 @@ export default function DriveSelector({
         })}
       </div>
 
-      {isSelectedDriveFull && (
-        <div className="flex items-center gap-1.5 p-2 rounded-lg bg-amber-50 border border-amber-300 text-amber-900 text-[11px] font-semibold animate-in fade-in">
-          <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0" />
-          <span>
-            {value.replace('_', ' ').toUpperCase()} is marked FULL. The chain will automatically failover and store this record on <strong>{hierarchy.primaryDriveId?.replace('_', ' ').toUpperCase()}</strong>.
-          </span>
+      {(isSelectedDriveFull || hierarchy.allDrivesFull) && (
+        <div className="flex items-center justify-between gap-2 p-2 rounded-lg bg-amber-50 border border-amber-300 text-amber-900 text-[11px] font-semibold animate-in fade-in">
+          <div className="flex items-center gap-1.5">
+            <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0" />
+            {hierarchy.allDrivesFull || !hierarchy.primaryDriveId ? (
+              <span>
+                All Cloud Drives (A–D) are currently marked FULL. Reset the drive chain to re-enable cloud saving.
+              </span>
+            ) : (
+              <span>
+                {currentValue.replace('_', ' ').toUpperCase()} is marked FULL. The chain will automatically failover and store this record on <strong>{hierarchy.primaryDriveId.replace('_', ' ').toUpperCase()}</strong>.
+              </span>
+            )}
+          </div>
+          {(hierarchy.allDrivesFull || !hierarchy.primaryDriveId) && (
+            <button
+              type="button"
+              onClick={handleResetChain}
+              className="px-2 py-1 rounded bg-amber-600 hover:bg-amber-700 text-white text-[10px] font-bold shrink-0 cursor-pointer"
+            >
+              Reset Drives
+            </button>
+          )}
         </div>
       )}
 
-      {helpText && !isSelectedDriveFull && (
+      {helpText && !isSelectedDriveFull && !hierarchy.allDrivesFull && (
         <p className="text-[10px] text-slate-500 italic">
           {helpText}
         </p>

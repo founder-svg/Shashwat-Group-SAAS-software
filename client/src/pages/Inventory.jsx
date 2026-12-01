@@ -292,13 +292,9 @@ export default function Inventory({
     }
   };
 
-  // WhatsApp Share for specific row
-  const handleRowWhatsApp = (item, totalIn, totalOut) => {
-    const companyTitle = firm?.name || (isAshapura ? 'SHASHWAT ASHAPURA WOODS' : 'SHASHWAT WOODS');
-    const today = new Date().toISOString().split('T')[0];
-    const msg = `📊 *STOCK MOVEMENT LEDGER REPORT*\n🏢 *${companyTitle}*\n━━━━━━━━━━━━━━━━━━━━\n📦 *Item:* ${item.name} (${item.sku})\n📂 *Category:* ${item.category || 'General'}\n📅 *Date:* ${today}\n\n📥 *Stock In (Total Inward):* +${totalIn} ${item.unit || 'pcs'}\n📤 *Stock Out (Dispatches):* -${totalOut} ${item.unit || 'pcs'}\n⚖️ *Available Balance:* ${item.current_stock} ${item.unit || 'pcs'}\n💰 *Selling Price:* ₹${Number(item.selling_price || 0).toFixed(2)}\n\n_Official Stock Sheet from ${companyTitle}._`;
-    const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`;
-    window.open(waUrl, '_blank');
+  // WhatsApp Share for specific row (PDF via WhatsAppModal)
+  const handleRowWhatsApp = (item) => {
+    setWhatsAppTarget({ type: 'inventory', data: { item, transactions } });
   };
 
   return (

@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { clientMicroPdf } from '../utils/microPdfGenerator';
 import { excelExporter } from '../utils/excelExport';
+import { moduleWhatsApp } from '../utils/moduleWhatsAppSharer';
 
 export default function StockSheetModal({ 
   isOpen, 
@@ -106,21 +107,14 @@ export default function StockSheetModal({
   const grandTotalOut = allItemStats.reduce((sum, entry) => sum + entry.stats.totalOut, 0);
   const grandCurrentStock = allItemStats.reduce((sum, entry) => sum + entry.stats.currentStock, 0);
 
-  // WhatsApp Dispatch
+  // WhatsApp Dispatch (Always sends official vector PDF)
   const handleWhatsAppSend = () => {
     if (onOpenWhatsAppModal) {
       onOpenWhatsAppModal(item ? { type: 'inventory', data: { item, transactions } } : { type: 'inventory_master', data: { inventory, transactions } });
       onClose();
       return;
     }
-    let msg = '';
-    if (item && singleStats) {
-      msg = `📊 *STOCK MOVEMENT LEDGER SHEET*\n🏢 *${companyTitle}*\n━━━━━━━━━━━━━━━━━━━━\n📦 *Item:* ${item.name} (${item.sku})\n📂 *Category:* ${item.category || 'General'}\n📅 *Date:* ${currentDate}\n\n📥 *Total Stock In:* +${singleStats.totalIn} ${item.unit || 'pcs'}\n📤 *Total Stock Out:* -${singleStats.totalOut} ${item.unit || 'pcs'}\n⚖️ *Available Balance:* ${singleStats.currentStock} ${item.unit || 'pcs'}\n\n_Official Warehouse Stock Report from ${companyTitle}._`;
-    } else {
-      msg = `📊 *WAREHOUSE INVENTORY BALANCE SHEET*\n🏢 *${companyTitle}*\n━━━━━━━━━━━━━━━━━━━━\n📅 *Date:* ${currentDate}\n📦 *Total Products:* ${inventory.length}\n📥 *Grand Stock In:* +${grandTotalIn}\n📤 *Grand Stock Out:* -${grandTotalOut}\n⚖️ *Net In-Stock:* ${grandCurrentStock}\n\n_Official Warehouse Inventory Master Report from ${companyTitle}._`;
-    }
-    const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`;
-    window.open(waUrl, '_blank');
+    moduleWhatsApp.shareStockSheet({ item, transactions, inventory, firm });
   };
 
   const handleDownloadPdf = () => {

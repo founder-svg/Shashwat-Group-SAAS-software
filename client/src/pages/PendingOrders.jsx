@@ -42,6 +42,7 @@ import SizePcsCftTallyTable from '../components/SizePcsCftTallyTable';
 import PendingOrderPreviewModal from '../components/PendingOrderPreviewModal';
 import LiquidNavbar from '../components/ui/liquid-glass-navbar';
 import { clientMicroPdf } from '../utils/microPdfGenerator';
+import { moduleWhatsApp } from '../utils/moduleWhatsAppSharer';
 import { computeGrandTotals } from '../data/tallyDemoData';
 import { excelExporter } from '../utils/excelExport';
 
@@ -349,18 +350,7 @@ export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfi
   };
 
   const handleShareAvgWhatsApp = (entry) => {
-    const msg = `📐 *${firmName} - AVERAGE (AVG) ANALYSIS REPORT* 📊\n\n` +
-      `*Formula:* AVG = weighted / cft\n` +
-      `*Analysis Ref:* ${entry.batch_ref}\n` +
-      `*Date:* ${entry.date}\n` +
-      `*Consignment / Material:* ${entry.item_name}\n` +
-      `*Weighted Input:* ${Number(entry.weighted_value).toLocaleString('en-IN')}\n` +
-      `*Total Volume (CFT):* ${entry.cft} CFT\n` +
-      `*Calculated Result (AVG):* *${Number(entry.avg).toFixed(2)} ${entry.unit || ''}*\n` +
-      `*Storage Drive:* Stored in ${entry.drive_id?.toUpperCase()}\n\n` +
-      `_Official calculation certified via Shashwat Group Enterprise CRM._`;
-    const url = `https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`;
-    window.open(url, '_blank');
+    moduleWhatsApp.shareAvgReport({ entry, firm });
   };
 
   // Quick fill AVG from Stock In / Out or Vendor Order
@@ -1103,6 +1093,16 @@ export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfi
                                 <Download className="w-4 h-4" />
                               </button>
 
+                              {/* Share PDF via WhatsApp */}
+                              <button
+                                type="button"
+                                onClick={() => moduleWhatsApp.sharePendingOrder({ type: 'challan', data: c, firm })}
+                                className="p-1.5 text-emerald-700 hover:bg-emerald-50 rounded transition cursor-pointer"
+                                title="Share Challan PDF on WhatsApp"
+                              >
+                                <Send className="w-3.5 h-3.5" />
+                              </button>
+
                               {/* Download Excel */}
                               <button
                                 type="button"
@@ -1707,6 +1707,16 @@ export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfi
                               title="Download PDF"
                             >
                               <Download className="w-4 h-4" />
+                            </button>
+
+                            {/* Share PDF via WhatsApp */}
+                            <button
+                              type="button"
+                              onClick={() => moduleWhatsApp.sharePendingOrder({ type: 'vendor', data: o, firm })}
+                              className="p-1.5 text-emerald-700 hover:bg-emerald-50 rounded transition cursor-pointer"
+                              title="Share Purchase Order PDF on WhatsApp"
+                            >
+                              <Send className="w-3.5 h-3.5" />
                             </button>
 
                             {/* Download Excel */}

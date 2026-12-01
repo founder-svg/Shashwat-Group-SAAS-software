@@ -336,12 +336,11 @@ export default function Dashboard({
         <WhatsAppModal
           isOpen={true}
           onClose={() => setShowDashboardWhatsApp(false)}
-          title="Send Operations Executive PDF to WhatsApp"
-          defaultPhone=""
-          prefilledMessage={`*Shashwat Group - Daily Operations Summary*\n\n🏢 Division: ${firm?.name || 'Shashwat Group'}\n📥 Stock In: +${totalStockInQty} units\n📤 Stock Out: -${totalStockOutQty} units\n🌲 Catalog Items: ${cleanInventory.length}\n🚚 Fleet Active: ${cleanVehicles.length} vehicles\n💾 Cloud Storage: 4 Drives Active (60 GB Total)\n\nDetailed operational vector sheet attached.`}
-          actionType="dashboard"
-          dashboardData={{
+          type="dashboard"
+          firm={firm}
+          data={{
             firm,
+            invoices,
             totalStockInQty,
             totalStockOutQty,
             inventory: cleanInventory,

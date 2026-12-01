@@ -21,8 +21,14 @@ export default function WhatsAppModal({
   isOpen, 
   onClose, 
   invoice = null, 
-  type = 'invoice', // 'invoice' | 'inventory' | 'inventory_master' | 'vehicle' | 'product' | 'dashboard' | 'transaction' | 'drive'
+  type = 'invoice', // 'invoice' | 'order_confirmation' | 'challan' | 'vendor_order' | 'avg' | 'inventory' | 'inventory_master' | 'vehicle' | 'product' | 'dashboard' | 'transaction' | 'drive'
+  actionType = null,
   data = null,
+  dashboardData = null,
+  documentData = null,
+  defaultPhone = '',
+  prefilledMessage = '',
+  title: customTitle = '',
   firm = null 
 }) {
   // --------------------------------------------------------------------------
@@ -43,18 +49,20 @@ export default function WhatsAppModal({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
-  // Determine active document payload
-  const activePayload = invoice || data;
+  // Determine active document payload & normalized type
+  const activePayload = invoice || data || dashboardData || documentData;
+  const resolvedType = actionType === 'document' ? 'drive' : (actionType || type || 'invoice');
 
   // Sync phone when modal opens
   useEffect(() => {
-    if (isOpen && activePayload) {
-      const p = (activePayload.customer_phone || activePayload.customerPhone || activePayload.whatsapp_no || activePayload.whatsappNo || activePayload.driver_phone || activePayload.phone || '').replace(/[^\d+]/g, '');
+    if (isOpen && (activePayload || defaultPhone)) {
+      const rawPhone = activePayload?.customer_phone || activePayload?.customerPhone || activePayload?.whatsapp_no || activePayload?.whatsappNo || activePayload?.driver_phone || activePayload?.vendor_phone || activePayload?.party_phone || activePayload?.phone || defaultPhone || '';
+      const p = String(rawPhone).replace(/[^\d+]/g, '');
       setPhone(p);
       setShareStatus('');
       setCopied(false);
     }
-  }, [isOpen, invoice, data]);
+  }, [isOpen, invoice, data, dashboardData, documentData, defaultPhone]);
 
   const isAshapura = firm?.id === 'shashwat_ashapura_woods' || 
     (invoice && (invoice.firm_id === 'ashapura' || invoice.firm_name?.includes('ASHAPURA') || invoice.company_name?.includes('ASHAPURA')));
@@ -62,115 +70,143 @@ export default function WhatsAppModal({
   const today = new Date().toISOString().split('T')[0];
 
   // Configure metadata based on modal type
-  let title = 'Send Invoice Bill to WhatsApp';
-  let subtitle = 'Dispatches vector PDF bill (under 8 KB) directly to WhatsApp';
+  let title = customTitle || 'Send Invoice Bill PDF to WhatsApp';
+  let subtitle = 'Dispatches official vector PDF directly to WhatsApp';
   let fileName = 'Document.pdf';
-  let whatsappMessage = '';
+  let whatsappMessage = prefilledMessage || '';
   let generateBlobFn = () => activePayload ? clientMicroPdf.generateInvoicePdfBlob(activePayload) : { blob: new Blob(), sizeKB: 0 };
   let downloadFn = () => activePayload ? clientMicroPdf.downloadInvoicePdf(activePayload) : null;
   let downloadExcelFn = () => {
     if (!activePayload) return;
-    if (type === 'invoice' || invoice) {
+    if (resolvedType === 'invoice' || invoice) {
       excelExporter.exportSingleInvoiceToExcel(invoice || activePayload, firm);
-    } else if (type === 'inventory') {
+    } else if (resolvedType === 'order_confirmation') {
+      excelExporter.exportOrderConfirmationToExcel(activePayload, firm);
+    } else if (resolvedType === 'challan') {
+      excelExporter.exportSingleChallanToExcel({ challan: activePayload, firm });
+    } else if (resolvedType === 'vendor_order') {
+      excelExporter.exportSingleVendorOrderToExcel({ order: activePayload, firm });
+    } else if (resolvedType === 'inventory') {
       excelExporter.exportStockSheetToExcel({ item: activePayload.item, transactions: activePayload.transactions, firm });
-    } else if (type === 'inventory_master') {
+    } else if (resolvedType === 'inventory_master') {
       excelExporter.exportInventoryToExcel(activePayload.inventory, firm);
-    } else if (type === 'vehicle') {
+    } else if (resolvedType === 'vehicle') {
       excelExporter.exportSingleVehiclePassToExcel(activePayload, firm);
-    } else if (type === 'product') {
+    } else if (resolvedType === 'product') {
       excelExporter.exportSingleProductSpecToExcel(activePayload, firm);
-    } else if (type === 'dashboard') {
-      excelExporter.exportDashboardToExcel({ firm, invoices: activePayload.invoices, inventory: activePayload.inventory, vehicles: activePayload.vehicles });
-    } else if (type === 'transaction') {
+    } else if (resolvedType === 'dashboard') {
+      excelExporter.exportDashboardToExcel({ firm, invoices: activePayload.invoices || [], inventory: activePayload.inventory, vehicles: activePayload.vehicles });
+    } else if (resolvedType === 'transaction') {
       excelExporter.exportSingleTransactionVoucherToExcel(activePayload, firm);
     }
   };
 
   if (activePayload) {
-    if (type === 'invoice' || invoice) {
+    if (resolvedType === 'invoice' || invoice) {
       const inv = invoice || activePayload;
       const invNo = inv.invoice_number || inv.invoiceNumber || 'INV-2026';
-      title = 'Send Invoice Bill to WhatsApp';
+      title = customTitle || 'Send Invoice Bill PDF to WhatsApp';
       subtitle = 'Dispatches vector PDF bill (under 8 KB) directly to WhatsApp';
       fileName = `Invoice_${invNo}.pdf`;
-      whatsappMessage = formatWhatsAppMessage(inv, companyName);
+      whatsappMessage = prefilledMessage || formatWhatsAppMessage(inv, companyName);
       generateBlobFn = () => clientMicroPdf.generateInvoicePdfBlob(inv);
       downloadFn = () => clientMicroPdf.downloadInvoicePdf(inv);
-    } else if (type === 'inventory') {
+    } else if (resolvedType === 'order_confirmation') {
+      const oc = activePayload;
+      const safeNo = (oc.ocNumber || 'OC-Draft').replace(/[^\w.-]+/g, '-');
+      title = customTitle || `Send Order Confirmation PDF (${oc.ocNumber || 'OC'})`;
+      subtitle = 'Dispatches official Order Confirmation PDF directly to WhatsApp';
+      fileName = `Order_Confirmation_${safeNo}.pdf`;
+      whatsappMessage = prefilledMessage || `📎 *Order Confirmation PDF:* ${fileName}\n🏢 *${companyName}*\n📋 *OC No:* ${oc.ocNumber}\n👤 *Customer:* ${oc.customerName || '-'}\n💰 *Grand Total:* ₹${Number(oc.grandTotal || 0).toLocaleString('en-IN')}\n\n_(Please attach the downloaded ${fileName} file in this WhatsApp chat)_`;
+      generateBlobFn = () => clientMicroPdf.generateOrderConfirmationPdfBlob({ ocData: oc, firm });
+      downloadFn = () => clientMicroPdf.downloadOrderConfirmationPdf({ ocData: oc, firm });
+    } else if (resolvedType === 'challan') {
+      const c = activePayload;
+      const no = c.challan_number || 'DOC';
+      title = customTitle || `Send Delivery Challan PDF (${no})`;
+      subtitle = 'Dispatches Delivery Challan PDF directly to WhatsApp';
+      fileName = `Challan_${no}.pdf`;
+      whatsappMessage = prefilledMessage || `📎 *Delivery Challan PDF:* ${fileName}\n🏢 *${companyName}*\n📄 *Challan:* ${no}\n👤 *Party:* ${c.party_name || '-'}\n\n_(Please attach the downloaded ${fileName} file in this WhatsApp chat)_`;
+      generateBlobFn = () => clientMicroPdf.generateChallanPdfBlob({ challan: c, firm });
+      downloadFn = () => clientMicroPdf.downloadChallanPdf({ challan: c, firm });
+    } else if (resolvedType === 'vendor_order') {
+      const o = activePayload;
+      const poNo = o.po_number || o.order_number || 'PO';
+      title = customTitle || `Send Purchase Order PDF (${poNo})`;
+      subtitle = 'Dispatches Vendor Purchase Order PDF directly to WhatsApp';
+      fileName = `Vendor_Order_${poNo}.pdf`;
+      whatsappMessage = prefilledMessage || `📎 *Vendor Purchase Order PDF:* ${fileName}\n🏢 *${companyName}*\n📋 *PO No:* ${poNo}\n🏭 *Vendor:* ${o.vendor_name || '-'}\n\n_(Please attach the downloaded ${fileName} file in this WhatsApp chat)_`;
+      generateBlobFn = () => clientMicroPdf.generateVendorOrderPdfBlob({ order: o, firm });
+      downloadFn = () => clientMicroPdf.downloadVendorOrderPdf({ order: o, firm });
+    } else if (resolvedType === 'avg') {
+      const entry = activePayload;
+      const ref = entry.batch_ref || 'AVG';
+      title = customTitle || `Send AVG Analysis PDF (${ref})`;
+      subtitle = 'Dispatches AVG Analysis Certificate PDF directly to WhatsApp';
+      fileName = `Average_Analysis_${ref}.pdf`;
+      whatsappMessage = prefilledMessage || `📎 *AVG Analysis Report PDF:* ${fileName}\n🏢 *${companyName}*\n📐 *Ref:* ${ref}\n🪵 *Material:* ${entry.item_name || '-'}\n\n_(Please attach the downloaded ${fileName} file in this WhatsApp chat)_`;
+      generateBlobFn = () => clientMicroPdf.generateAvgPdfBlob({ entry, firm });
+      downloadFn = () => clientMicroPdf.downloadAvgPdf({ entry, firm });
+    } else if (resolvedType === 'inventory') {
       const { item, transactions = [] } = activePayload;
       const sku = item?.sku || 'SKU';
-      title = `Send Stock Ledger to WhatsApp (${sku})`;
+      title = customTitle || `Send Stock Ledger PDF (${sku})`;
       subtitle = 'Dispatches vector Stock Movement Ledger PDF directly to WhatsApp';
       fileName = `Stock_Ledger_${sku}.pdf`;
       generateBlobFn = () => clientMicroPdf.generateStockPdfBlob({ item, transactions, firm });
       downloadFn = () => clientMicroPdf.downloadStockPdf({ item, transactions, firm });
-      
-      const itemTrans = (transactions || []).filter(t => 
-        (t.item_id && t.item_id === item?.id) || 
-        (t.item_name && t.item_name.toLowerCase() === (item?.name || '').toLowerCase()) ||
-        (t.sku && t.sku === item?.sku)
-      );
-      const totalIn = itemTrans.filter(t => t.transaction_type === 'STOCK_IN').reduce((sum, t) => sum + Number(t.quantity || 0), 0);
-      const totalOut = itemTrans.filter(t => t.transaction_type === 'STOCK_OUT').reduce((sum, t) => sum + Number(t.quantity || 0), 0);
-
-      whatsappMessage = `📊 *STOCK MOVEMENT LEDGER REPORT*\n🏢 *${companyName}*\n━━━━━━━━━━━━━━━━━━━━\n📦 *Item:* ${item?.name} (${sku})\n📂 *Category:* ${item?.category || 'General Timber'}\n📅 *Date:* ${today}\n\n📥 *Total Stock In:* +${totalIn} ${item?.unit || 'pcs'}\n📤 *Total Stock Out:* -${totalOut} ${item?.unit || 'pcs'}\n⚖️ *Available Balance:* ${item?.current_stock} ${item?.unit || 'pcs'}\n💰 *Selling Rate:* ₹${Number(item?.selling_price || 0).toFixed(2)}\n\n📎 *Official Vector PDF attached & downloaded.*`;
-    } else if (type === 'inventory_master') {
+      whatsappMessage = prefilledMessage || `📎 *Stock Ledger PDF:* ${fileName}\n🏢 *${companyName}*\n📦 *Item:* ${item?.name || ''} (${sku})\n📅 *Date:* ${today}\n\n_(Please attach the downloaded ${fileName} file in this WhatsApp chat)_`;
+    } else if (resolvedType === 'inventory_master') {
       const { inventory = [], transactions = [] } = activePayload;
-      title = 'Send Warehouse Master Stock Sheet to WhatsApp';
+      title = customTitle || 'Send Master Stock Sheet PDF';
       subtitle = 'Dispatches Warehouse Inventory Master PDF directly to WhatsApp';
       fileName = 'Warehouse_Master_Stock_Sheet.pdf';
       generateBlobFn = () => clientMicroPdf.generateStockPdfBlob({ item: null, transactions, inventory, firm });
       downloadFn = () => clientMicroPdf.downloadStockPdf({ item: null, transactions, inventory, firm });
-      
-      whatsappMessage = `📊 *WAREHOUSE MASTER INVENTORY REGISTER*\n🏢 *${companyName}*\n━━━━━━━━━━━━━━━━━━━━\n📅 *Date:* ${today}\n📦 *Total Listed Materials:* ${inventory.length}\n⚖️ *Net In-Stock Balance:* ${inventory.reduce((sum, it) => sum + Number(it.current_stock || 0), 0)} items\n\n📎 *Official Vector PDF attached & downloaded.*`;
-    } else if (type === 'vehicle') {
+      whatsappMessage = prefilledMessage || `📎 *Warehouse Master Stock Sheet PDF:* ${fileName}\n🏢 *${companyName}*\n📦 *Total Products:* ${inventory.length}\n\n_(Please attach the downloaded ${fileName} file in this WhatsApp chat)_`;
+    } else if (resolvedType === 'vehicle') {
       const v = activePayload;
       const regNo = v.registration_number || v.vehicle_no || 'TRUCK-01';
-      title = `Send Vehicle Pass to WhatsApp (${regNo})`;
+      title = customTitle || `Send Vehicle Pass PDF (${regNo})`;
       subtitle = 'Dispatches official Transport Gate Pass PDF directly to WhatsApp';
       fileName = `Vehicle_Pass_${regNo}.pdf`;
       generateBlobFn = () => clientMicroPdf.generateVehiclePassPdfBlob({ vehicle: v, firm });
       downloadFn = () => clientMicroPdf.downloadVehiclePassPdf({ vehicle: v, firm });
-
-      whatsappMessage = `🚛 *VEHICLE DISPATCH GATE PASS*\n🏢 *${companyName}*\n━━━━━━━━━━━━━━━━━━━━\n🚚 *Vehicle No:* ${regNo}\n👤 *Driver:* ${v.driver_name || 'Designated Driver'} (${v.driver_phone || 'N/A'})\n📍 *Destination:* ${v.current_destination || 'Central Warehouse Base'}\n📋 *Status:* ${(v.status || 'AVAILABLE').toUpperCase()}\n📅 *Date:* ${today}\n\n📎 *Official Vector Gate Pass PDF attached & downloaded.*`;
-    } else if (type === 'product') {
+      whatsappMessage = prefilledMessage || `📎 *Vehicle Gate Pass PDF:* ${fileName}\n🏢 *${companyName}*\n🚚 *Vehicle No:* ${regNo}\n👤 *Driver:* ${v.driver_name || 'Designated Driver'}\n\n_(Please attach the downloaded ${fileName} file in this WhatsApp chat)_`;
+    } else if (resolvedType === 'product') {
       const p = activePayload;
-      title = `Send Product Spec to WhatsApp (${p.sku})`;
+      title = customTitle || `Send Product Spec PDF (${p.sku})`;
       subtitle = 'Dispatches Product Spec Sheet PDF directly to WhatsApp';
       fileName = `Product_Spec_${p.sku}.pdf`;
       generateBlobFn = () => clientMicroPdf.generateProductPdfBlob({ product: p, firm });
       downloadFn = () => clientMicroPdf.downloadProductPdf({ product: p, firm });
-
-      whatsappMessage = `🌲 *PRODUCT SPECIFICATION SHEET*\n🏢 *${companyName}*\n━━━━━━━━━━━━━━━━━━━━\n📦 *Product:* ${p.name}\n🔖 *SKU Code:* ${p.sku}\n📂 *Category:* ${p.category || 'Timber'}\n💵 *Price:* ₹${Number(p.selling_price || 0).toFixed(2)}\n⚖️ *Available:* ${p.current_stock || 0} ${p.unit || 'pcs'}\n📅 *Date:* ${today}\n\n📎 *Official Vector PDF attached & downloaded.*`;
-    } else if (type === 'dashboard') {
+      whatsappMessage = prefilledMessage || `📎 *Product Spec Sheet PDF:* ${fileName}\n🏢 *${companyName}*\n📦 *Product:* ${p.name} (${p.sku})\n\n_(Please attach the downloaded ${fileName} file in this WhatsApp chat)_`;
+    } else if (resolvedType === 'dashboard') {
       const { invoices = [], inventory = [], vehicles = [] } = activePayload;
-      title = 'Send Daily Operations Report to WhatsApp';
+      title = customTitle || 'Send Daily Operations Report PDF';
       subtitle = 'Dispatches Executive KPI Summary PDF directly to WhatsApp';
-      fileName = `Executive_Report_${today}.pdf`;
+      fileName = `Daily_Operations_Report_${today}.pdf`;
       generateBlobFn = () => clientMicroPdf.generateDashboardPdfBlob({ firm, invoices, inventory, vehicles });
       downloadFn = () => clientMicroPdf.downloadDashboardPdf({ firm, invoices, inventory, vehicles });
-
-      const totalBilled = invoices.reduce((acc, i) => acc + (Number(i.total_amount) || 0), 0);
-      const totalPending = invoices.reduce((acc, i) => acc + (Number(i.balance_due) || 0), 0);
-      whatsappMessage = `📊 *EXECUTIVE DAILY OPERATIONS REPORT*\n🏢 *${companyName}*\n━━━━━━━━━━━━━━━━━━━━\n📅 *Date:* ${today}\n💰 *Total Billed:* ₹${totalBilled.toLocaleString('en-IN', { minimumFractionDigits: 2 })}\n⏳ *Outstanding Balance:* ₹${totalPending.toLocaleString('en-IN', { minimumFractionDigits: 2 })}\n📦 *Catalog Items:* ${inventory.length}\n🚛 *Fleet Active:* ${vehicles.filter(v => v.status === 'on_delivery').length}\n\n📎 *Official Vector PDF attached & downloaded.*`;
-    } else if (type === 'transaction') {
+      whatsappMessage = prefilledMessage || `📎 *Executive Daily Operations Report PDF:* ${fileName}\n🏢 *${companyName}*\n📅 *Date:* ${today}\n\n_(Please attach the downloaded ${fileName} file in this WhatsApp chat)_`;
+    } else if (resolvedType === 'transaction') {
       const t = activePayload;
       const ref = t.reference_number || 'VOUCHER';
-      title = `Send Movement Voucher to WhatsApp (${ref})`;
+      title = customTitle || `Send Movement Voucher PDF (${ref})`;
       subtitle = 'Dispatches Material Movement Voucher PDF directly to WhatsApp';
       fileName = `Stock_Voucher_${ref}.pdf`;
       generateBlobFn = () => clientMicroPdf.generateTransactionPdfBlob({ transaction: t, firm });
       downloadFn = () => clientMicroPdf.downloadTransactionPdf({ transaction: t, firm });
-
-      const isIn = t.transaction_type === 'STOCK_IN';
-      whatsappMessage = `🧾 *STOCK MOVEMENT VOUCHER: ${ref}*\n🏢 *${companyName}*\n━━━━━━━━━━━━━━━━━━━━\n🔄 *Movement:* ${isIn ? 'STOCK INWARD (RECEIPT)' : 'STOCK OUTWARD (DISPATCH)'}\n📦 *Material:* ${t.item_name || 'Timber'}\n📊 *Quantity:* ${t.quantity || 0} units\n🏢 *Party:* ${t.party_name || 'Warehouse Operations'}\n📅 *Date:* ${today}\n\n📎 *Official Vector PDF attached & downloaded.*`;
-    } else if (type === 'drive') {
+      whatsappMessage = prefilledMessage || `📎 *Stock Movement Voucher PDF:* ${fileName}\n🏢 *${companyName}*\n🧾 *Voucher:* ${ref}\n\n_(Please attach the downloaded ${fileName} file in this WhatsApp chat)_`;
+    } else if (resolvedType === 'drive') {
       const f = activePayload;
-      title = 'Send Document Archive Slip to WhatsApp';
-      subtitle = 'Dispatches Cloud Document Archive Slip directly to WhatsApp';
-      fileName = `Document_${f.name || 'Archive'}.pdf`;
-      whatsappMessage = `📁 *OFFICIAL DOCUMENT ARCHIVE NOTICE*\n🏢 *${companyName}*\n━━━━━━━━━━━━━━━━━━━━\n📄 *Document:* ${f.name}\n📂 *Folder:* ${f.category || 'General'}\n📅 *Archived Date:* ${f.upload_date || today}\n\n📎 *Official Document Record - ${companyName}.*`;
+      const rawName = (f.file_name || f.name || 'Archive_Document').replace(/\.pdf$/i, '').replace(/[^\w.-]+/g, '_');
+      title = customTitle || 'Send Document Archive Slip PDF';
+      subtitle = 'Dispatches Cloud Document Archive Slip PDF directly to WhatsApp';
+      fileName = `Drive_Slip_${rawName}.pdf`;
+      generateBlobFn = () => clientMicroPdf.generateDriveFilePdfBlob({ file: f, firm });
+      downloadFn = () => clientMicroPdf.downloadDriveFilePdf({ file: f, firm });
+      whatsappMessage = prefilledMessage || `📎 *Document Archive Slip PDF:* ${fileName}\n🏢 *${companyName}*\n📄 *Document:* ${f.file_name || f.name}\n\n_(Please attach the downloaded ${fileName} file in this WhatsApp chat)_`;
     }
   }
 

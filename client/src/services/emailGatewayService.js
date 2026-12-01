@@ -71,12 +71,14 @@ export function getEmailGatewayConfig() {
   const emailjsPublicKey = (stored.emailjsPublicKey || envEjsKey || '').trim();
   const formsubmitToken = (stored.formsubmitToken || envFsToken || '').trim();
   const useFormSubmitAlias = stored.useFormSubmitAlias !== undefined ? Boolean(stored.useFormSubmitAlias) : false;
+  const preferredProvider = stored.preferredProvider || '';
 
   const hasGas = isValidGasUrl(gasUrl);
   const hasEmailJs = Boolean(emailjsServiceId && emailjsTemplateId && emailjsPublicKey);
 
   let activeProvider = 'unconfigured';
-  if (hasGas) activeProvider = 'google_apps_script';
+  if (hasEmailJs && preferredProvider === 'emailjs') activeProvider = 'emailjs';
+  else if (hasGas) activeProvider = 'google_apps_script';
   else if (hasEmailJs) activeProvider = 'emailjs';
   else if (formsubmitToken || useFormSubmitAlias) activeProvider = 'formsubmit';
 
@@ -87,6 +89,7 @@ export function getEmailGatewayConfig() {
     emailjsPublicKey,
     formsubmitToken,
     useFormSubmitAlias,
+    preferredProvider,
     hasGas,
     hasEmailJs,
     activeProvider
@@ -144,7 +147,8 @@ export function saveEmailGatewayConfig(config) {
     emailjsTemplateId: (config.emailjsTemplateId || '').trim(),
     emailjsPublicKey: (config.emailjsPublicKey || '').trim(),
     formsubmitToken: (config.formsubmitToken || '').trim(),
-    useFormSubmitAlias: Boolean(config.useFormSubmitAlias)
+    useFormSubmitAlias: Boolean(config.useFormSubmitAlias),
+    preferredProvider: config.preferredProvider !== undefined ? config.preferredProvider : (current.preferredProvider || '')
   };
   if (typeof localStorage !== 'undefined') {
     localStorage.setItem(EMAIL_GATEWAY_CONFIG_KEY, JSON.stringify(next));
@@ -374,17 +378,17 @@ export const emailGatewayService = {
     role
   }) {
     const cfg = getEmailGatewayConfig();
-    const subject = `॥ श्री गणेशाय नमः ॥ Shashwat CRM ${actionLabel} OTP: ${code} (For ${applicantFullName})`;
+    const subject = `Shashwat CRM ${actionLabel} Code: ${code} (${applicantFullName})`;
     const textBody =
-      `Jay Ganesh!\n\nA staff member is requesting ${actionLabel} on Shashwat Group SaaS CRM.\n\n` +
+      `Namaste,\n\nA team member requested ${actionLabel} in Shashwat Group CRM.\n\n` +
       `Applicant Details:\n` +
-      `- Name: ${applicantFullName}\n` +
-      `- Email: ${applicantEmail}\n` +
-      `- Phone: ${phone || 'N/A'}\n` +
-      `- Role: ${role}\n` +
-      `- Division: ${firmName}\n\n` +
-      `>>> 6-DIGIT APPROVAL OTP: ${code} <<<\n\n` +
-      `Please share this OTP with ${applicantFullName} if you approve access.\n(Valid for 10 minutes)`;
+      `Name: ${applicantFullName}\n` +
+      `Email: ${applicantEmail}\n` +
+      `Phone: ${phone || 'N/A'}\n` +
+      `Role: ${role}\n` +
+      `Division: ${firmName}\n\n` +
+      `6-Digit Approval OTP: ${code}\n\n` +
+      `Share this code only with ${applicantFullName} if you approve access (valid 15 minutes).`;
 
     const htmlBody = buildOtpHtmlBody({
       actionLabel,
@@ -411,6 +415,9 @@ export const emailGatewayService = {
     };
 
     try {
+      if (cfg.hasEmailJs && cfg.preferredProvider === 'emailjs') {
+        return await sendViaEmailJs(cfg, emailPayload);
+      }
       if (cfg.hasGas) {
         return await postToGas(cfg.gasUrl, {
           action: 'otp',

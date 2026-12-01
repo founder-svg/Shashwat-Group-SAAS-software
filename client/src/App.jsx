@@ -280,6 +280,29 @@ export default function App() {
     localStorage.removeItem('shashwat_user');
   };
 
+  const handleDeleteUserAccount = async (targetEmail) => {
+    try {
+      const res = await authService.deleteUserAccount(targetEmail);
+      await workActivityService.logActivity({
+        module: 'Auth',
+        action: 'DELETED_USER_ACCOUNT',
+        itemTitle: res.deletedEmail,
+        details: 'Account access revoked while preserving shared Shashwat Group records',
+        firmId: selectedFirm?.id
+      });
+      if (res.deletedSelf) {
+        setUser(null);
+        alert(`Your CRM account (${res.deletedEmail}) has been deleted. All company records remain safe.`);
+      } else {
+        loadAllData();
+      }
+      return res;
+    } catch (err) {
+      alert(err.message || 'Could not delete user account.');
+      return null;
+    }
+  };
+
   // Actions for Items (Product & Inventory)
   const handleAddItem = async (item) => {
     const res = await inventoryService.addItem(item);
@@ -680,6 +703,7 @@ export default function App() {
         onOpenWhatsAppReport={() => setGlobalWhatsAppReport(true)}
         onOpenOrderConfirmation={handleOpenOrderConfirmation}
         onOpenCloudSync={() => setIsCloudSyncOpen(true)}
+        onDeleteOwnAccount={handleDeleteUserAccount}
         inventory={inventory}
         vehicles={vehicles}
         driveFiles={driveFiles}
@@ -719,6 +743,7 @@ export default function App() {
                   onOpenStockMovement={openStockModal}
                   onOpenOrderConfirmation={handleOpenOrderConfirmation}
                   onOpenCloudSync={() => setIsCloudSyncOpen(true)}
+                  onDeleteUserAccount={handleDeleteUserAccount}
                   onRefreshData={loadAllData}
                   setActiveTab={setActiveTab}
                 />

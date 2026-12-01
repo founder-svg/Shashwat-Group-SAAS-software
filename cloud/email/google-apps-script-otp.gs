@@ -59,7 +59,7 @@ function doPost(e) {
       subject: subject,
       body: textBody,
       htmlBody: htmlBody,
-      name: 'Shashwat Group CRM Security'
+      name: 'Shashwat Group'
     });
 
     return ContentService

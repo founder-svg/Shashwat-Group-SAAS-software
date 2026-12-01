@@ -383,7 +383,7 @@ export const emailGatewayService = {
     role
   }) {
     const cfg = getEmailGatewayConfig();
-    const subject = `Shashwat CRM ${actionLabel} Code: ${code} (${applicantFullName})`;
+    const subject = `Shashwat Group - ${actionLabel} Code: ${code} (${applicantFullName})`;
     const textBody =
       `Namaste,\n\nA team member requested ${actionLabel} in Shashwat Group CRM.\n\n` +
       `Applicant Details:\n` +

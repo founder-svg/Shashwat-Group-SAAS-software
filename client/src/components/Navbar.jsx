@@ -25,7 +25,8 @@ import {
   HardDrive,
   Cloud,
   CloudOff,
-  Crown
+  Crown,
+  UserMinus
 } from 'lucide-react';
 import { isConfigured } from '../config/supabaseClient';
 import { authService } from '../services/authService';
@@ -42,6 +43,7 @@ export default function Navbar({
   onOpenWhatsAppReport,
   onOpenOrderConfirmation,
   onOpenCloudSync,
+  onDeleteOwnAccount,
   inventory = [],
   vehicles = [],
   driveFiles = [],
@@ -378,6 +380,24 @@ export default function Navbar({
               <RotateCcw className="w-3 h-3 text-amber-600" />
               <span className="hidden lg:inline">Reset</span>
             </button>
+
+            {/* Delete My Account (when leaving company, protected for Primary HQ) */}
+            {onDeleteOwnAccount && user?.email && String(user.email).toLowerCase() !== 'info@shashwatashapurawoods.com' && (
+              <button
+                onClick={() => {
+                  const ok = window.confirm(
+                    `Delete your account (${user.email})?\n\nYour login access to Shashwat Group CRM will be permanently removed while all company data remains safe.`
+                  );
+                  if (ok) onDeleteOwnAccount(user.email);
+                }}
+                type="button"
+                className="px-2 py-1 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-[11px] font-bold transition flex items-center gap-1 shadow-xs cursor-pointer"
+                title="Delete My Account (if leaving Shashwat Group)"
+              >
+                <UserMinus className="w-3 h-3 text-rose-600" />
+                <span className="hidden xl:inline">Delete Account</span>
+              </button>
+            )}
 
             {/* Logout Button */}
             <button

@@ -12,6 +12,36 @@ const ACTIVE_SESSION_USER_KEY = 'shashwat_user';
 const ACTIVE_SESSION_FIRM_KEY = 'shashwat_firm';
 const PENDING_OTP_SESSION_KEY = 'shashwat_pending_otp';
 const PENDING_OTP_CHALLENGES_KEY = 'shashwat_pending_otp_challenges';
+const REVOKED_USERS_KEY = 'shashwat_revoked_users';
+
+function getRevokedEmails() {
+  try {
+    const raw = localStorage.getItem(REVOKED_USERS_KEY);
+    const list = raw ? JSON.parse(raw) : [];
+    return Array.isArray(list) ? list.map(e => String(e).toLowerCase()) : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function addRevokedEmail(email) {
+  const clean = String(email || '').trim().toLowerCase();
+  if (!clean) return;
+  const set = new Set(getRevokedEmails());
+  set.add(clean);
+  try {
+    localStorage.setItem(REVOKED_USERS_KEY, JSON.stringify(Array.from(set)));
+  } catch (e) {}
+}
+
+function removeRevokedEmail(email) {
+  const clean = String(email || '').trim().toLowerCase();
+  if (!clean) return;
+  const filtered = getRevokedEmails().filter(e => e !== clean);
+  try {
+    localStorage.setItem(REVOKED_USERS_KEY, JSON.stringify(filtered));
+  } catch (e) {}
+}
 
 // Deterministic non-reversible digest so OTP values are never stored in plaintext in localStorage
 function hashOtpChallenge(email, code) {
@@ -163,32 +193,35 @@ export const authService = {
     return determineAccountType(user.email, user.role) === 'boss' || user.accountType === 'boss';
   },
 
-  // Retrieve all registered accounts from localStorage (auto-seed defaults)
+  // Retrieve all registered accounts from localStorage (auto-seed non-revoked defaults)
   getRegisteredUsers() {
+    const revoked = new Set(getRevokedEmails());
     try {
       const stored = localStorage.getItem(REGISTERED_USERS_KEY);
       if (stored) {
-        const users = JSON.parse(stored);
-        if (Array.isArray(users) && users.length > 0) {
+        const users = JSON.parse(stored).filter(u => u && !revoked.has(String(u.email || '').toLowerCase()));
+        if (Array.isArray(users)) {
           let updated = false;
           DEFAULT_AUTHORIZED_USERS.forEach((defUser) => {
-            if (!users.some((u) => u.email.toLowerCase() === defUser.email.toLowerCase())) {
+            const defEmail = defUser.email.toLowerCase();
+            if (!revoked.has(defEmail) && !users.some((u) => u.email.toLowerCase() === defEmail)) {
               users.push(defUser);
               updated = true;
             }
           });
-          if (updated) {
+          if (updated || users.length > 0) {
             localStorage.setItem(REGISTERED_USERS_KEY, JSON.stringify(users));
+            return users;
           }
-          return users;
         }
       }
     } catch (e) {
       console.warn('Error reading registered users:', e);
     }
 
-    localStorage.setItem(REGISTERED_USERS_KEY, JSON.stringify(DEFAULT_AUTHORIZED_USERS));
-    return DEFAULT_AUTHORIZED_USERS;
+    const seeded = DEFAULT_AUTHORIZED_USERS.filter(u => !revoked.has(u.email.toLowerCase()));
+    localStorage.setItem(REGISTERED_USERS_KEY, JSON.stringify(seeded));
+    return seeded;
   },
 
   // Sync users from shared Supabase database across all devices
@@ -218,7 +251,10 @@ export const authService = {
         };
         map.set(mapped.email.toLowerCase(), mapped);
       });
-      const merged = Array.from(map.values());
+      const revoked = new Set(getRevokedEmails());
+      const merged = Array.from(map.values()).filter(
+        (u) => u && !revoked.has(String(u.email || '').toLowerCase())
+      );
       localStorage.setItem(REGISTERED_USERS_KEY, JSON.stringify(merged));
       return merged;
     } catch (e) {
@@ -318,6 +354,7 @@ export const authService = {
     }
 
     const cleanEmail = email.trim().toLowerCase();
+    removeRevokedEmail(cleanEmail);
     const users = await this.syncUsersFromCloud();
     const accountType = determineAccountType(cleanEmail, role);
 
@@ -520,5 +557,49 @@ export const authService = {
     }
 
     return false;
+  },
+
+  // Permanently delete/revoke a user account (when staff leaves Shashwat Group) while preserving all shared company entries
+  async deleteUserAccount(targetEmail) {
+    const cleanEmail = String(targetEmail || '').trim().toLowerCase();
+    if (!cleanEmail) {
+      throw new Error('Account email is required to delete an account.');
+    }
+    if (cleanEmail === 'info@shashwatashapurawoods.com') {
+      throw new Error('The primary HQ Boss account (info@shashwatashapurawoods.com) cannot be deleted.');
+    }
+
+    addRevokedEmail(cleanEmail);
+    const remaining = this.getRegisteredUsers().filter(
+      (u) => String(u.email || '').toLowerCase() !== cleanEmail
+    );
+    localStorage.setItem(REGISTERED_USERS_KEY, JSON.stringify(remaining));
+
+    let deletedSelf = false;
+    try {
+      const rawActive = localStorage.getItem(ACTIVE_SESSION_USER_KEY);
+      if (rawActive) {
+        const activeUser = JSON.parse(rawActive);
+        if (String(activeUser?.email || '').toLowerCase() === cleanEmail) {
+          localStorage.removeItem(ACTIVE_SESSION_USER_KEY);
+          deletedSelf = true;
+        }
+      }
+    } catch (e) {}
+
+    if (isConfigured && supabase) {
+      try {
+        await supabase.from('crm_users').delete().eq('email', cleanEmail);
+      } catch (e) {
+        console.warn('Cloud user deletion notice:', e?.message);
+      }
+    }
+
+    return {
+      success: true,
+      deletedEmail: cleanEmail,
+      deletedSelf,
+      remainingUsers: remaining
+    };
   }
 };

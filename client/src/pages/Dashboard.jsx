@@ -37,6 +37,7 @@ export default function Dashboard({
   onOpenStockMovement,
   onOpenOrderConfirmation,
   onOpenCloudSync,
+  onDeleteUserAccount,
   onRefreshData,
   setActiveTab
 }) {
@@ -326,6 +327,7 @@ export default function Dashboard({
         vendorOrders={vendorOrders}
         avgEntries={avgEntries}
         onOpenCloudSync={onOpenCloudSync}
+        onDeleteUserAccount={onDeleteUserAccount}
         onRefreshData={onRefreshData}
       />
 

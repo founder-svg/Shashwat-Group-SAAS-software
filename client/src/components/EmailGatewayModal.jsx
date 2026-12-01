@@ -48,10 +48,10 @@ function doPost(e) {
 
     MailApp.sendEmail({
       to: recipient,
-      subject: data.subject || 'Shashwat Group CRM Verification OTP',
+      subject: data.subject || 'Shashwat Group - Verification OTP',
       body: data.textBody || '',
       htmlBody: data.htmlBody || '',
-      name: 'Shashwat Group CRM'
+      name: 'Shashwat Group'
     });
 
     return ContentService

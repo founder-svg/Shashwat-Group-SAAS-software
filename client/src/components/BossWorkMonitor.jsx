@@ -15,7 +15,8 @@ import {
   CheckCircle2,
   Clock,
   RefreshCw,
-  ShieldCheck
+  ShieldCheck,
+  UserMinus
 } from 'lucide-react';
 import { workActivityService } from '../services/workActivityService';
 import { authService } from '../services/authService';
@@ -34,13 +35,36 @@ export default function BossWorkMonitor({
   vendorOrders = [],
   avgEntries = [],
   onOpenCloudSync,
+  onDeleteUserAccount,
   onRefreshData
 }) {
   const [selectedWorkerEmail, setSelectedWorkerEmail] = useState('ALL');
   const [selectedModule, setSelectedModule] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
+  const [deletingEmail, setDeletingEmail] = useState('');
 
   const isBoss = authService.isBossUser(currentUser);
+
+  const handleRemoveWorkerClick = async (e, worker) => {
+    e.stopPropagation();
+    if (!onDeleteUserAccount || !worker?.email) return;
+    if (String(worker.email).toLowerCase() === 'info@shashwatashapurawoods.com') return;
+
+    const ok = window.confirm(
+      `Remove user account for ${worker.name} (${worker.email})?\n\nThey will no longer be able to sign in to Shashwat Group CRM, while all bills, stock, products, and vehicle records remain safely preserved.`
+    );
+    if (!ok) return;
+
+    setDeletingEmail(worker.email);
+    try {
+      await onDeleteUserAccount(worker.email);
+      if (selectedWorkerEmail.toLowerCase() === String(worker.email).toLowerCase()) {
+        setSelectedWorkerEmail('ALL');
+      }
+    } finally {
+      setDeletingEmail('');
+    }
+  };
 
   const workerSummaries = useMemo(() => {
     return workActivityService.buildWorkerSummary({
@@ -263,12 +287,13 @@ export default function BossWorkMonitor({
                 <th className="px-3 py-3 text-center"><span className="inline-flex items-center gap-1"><HardDrive className="w-3.5 h-3.5" /> Drives</span></th>
                 <th className="px-3 py-3 text-center">Total Entries</th>
                 <th className="px-4 py-3 text-right">Last Active</th>
+                {isBoss && onDeleteUserAccount && <th className="px-3 py-3 text-center">Account</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 bg-white">
               {visibleSummaries.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="px-4 py-8 text-center text-slate-400">
+                  <td colSpan={isBoss && onDeleteUserAccount ? 10 : 9} className="px-4 py-8 text-center text-slate-400">
                     No attributed entries yet. As soon as a user creates a product, stock move, bill, challan, or vehicle entry, it appears here.
                   </td>
                 </tr>
@@ -321,6 +346,26 @@ export default function BossWorkMonitor({
                           {formatTime(w.lastActive)}
                         </span>
                       </td>
+                      {isBoss && onDeleteUserAccount && (
+                        <td className="px-3 py-3 text-center whitespace-nowrap">
+                          {String(w.email || '').toLowerCase() === 'info@shashwatashapurawoods.com' ? (
+                            <span className="text-[10px] font-bold text-slate-400 px-2 py-0.5 rounded bg-slate-100">
+                              Primary HQ
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={deletingEmail === w.email}
+                              onClick={(e) => handleRemoveWorkerClick(e, w)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-extrabold transition cursor-pointer disabled:opacity-50"
+                              title={`Delete account for ${w.email} (employee left company)`}
+                            >
+                              <UserMinus className="w-3 h-3" />
+                              <span>{deletingEmail === w.email ? 'Removing...' : 'Delete Account'}</span>
+                            </button>
+                          )}
+                        </td>
+                      )}
                     </tr>
                   );
                 })

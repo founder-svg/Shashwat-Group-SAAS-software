@@ -12,6 +12,7 @@ import {
   Clock
 } from 'lucide-react';
 import { SHASHWAT_WOODS_LOGO, SHASHWAT_ASHAPURA_WOODS_LOGO } from '../constants/firmLogos';
+import wixfoxLogo from '../assets/wixfox-logo.svg';
 
 export default function Sidebar({ activeTab, setActiveTab, firm }) {
   // Modules per client specification: Invoice & Billing replaced with Pending Orders.
@@ -112,18 +113,18 @@ export default function Sidebar({ activeTab, setActiveTab, firm }) {
 
           <div className="flex items-center space-x-2.5">
             {/* Official Wixfox Logo from www.wixfox.com */}
-            <div className="relative w-10 h-10 rounded-xl bg-gradient-to-br from-[#FF6B00] to-[#1A6FD4] p-0.5 shadow-md shadow-orange-500/30 shrink-0 ring-1 ring-white/20 flex items-center justify-center">
+            <div className="relative w-10 h-10 rounded-full bg-gradient-to-br from-[#FF6B00] to-[#1A6FD4] p-0.5 shadow-md shadow-orange-500/40 shrink-0 ring-2 ring-[#FF6B00]/40 flex items-center justify-center overflow-hidden">
               <img
-                src="/wixfox-logo.svg"
+                src={wixfoxLogo}
                 alt="Wixfox Technologies"
-                className="w-full h-full object-contain rounded-xl"
+                className="w-full h-full object-contain rounded-full"
                 onError={(e) => {
                   e.currentTarget.style.display = 'none';
                   const fallback = e.currentTarget.parentElement?.querySelector('.wixfox-fallback');
                   if (fallback) fallback.classList.remove('hidden');
                 }}
               />
-              <div className="wixfox-fallback hidden w-full h-full rounded-xl bg-[#0F172A] flex items-center justify-center font-black text-white text-xs">
+              <div className="wixfox-fallback hidden w-full h-full rounded-full bg-[#0F172A] flex items-center justify-center font-black text-white text-xs">
                 WF
               </div>
             </div>

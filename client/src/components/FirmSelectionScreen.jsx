@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { FIRMS } from '../constants/firms';
 import { SHASHWAT_WOODS_LOGO, SHASHWAT_ASHAPURA_WOODS_LOGO, SHASHWAT_GROUP_LOGO } from '../constants/firmLogos';
+import wixfoxLogo from '../assets/wixfox-logo.svg';
 
 export default function FirmSelectionScreen({
   user = null,
@@ -224,9 +225,9 @@ export default function FirmSelectionScreen({
           className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/10 border border-white/20 hover:border-[#BD5338] transition group backdrop-blur-md"
         >
           <img
-            src="/wixfox-logo.svg"
+            src={wixfoxLogo}
             alt="Wixfox"
-            className="w-5 h-5 rounded-md object-contain"
+            className="w-5 h-5 rounded-full object-contain"
           />
           <span className="text-slate-200 group-hover:text-white font-medium">
             Engineered by <strong className="text-[#F7D6CB]">Wixfox Technologies</strong>

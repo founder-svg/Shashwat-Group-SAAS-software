@@ -1,6 +1,7 @@
 import { supabase, isConfigured, initialDemoData } from '../config/supabaseClient';
 import { getDemoInventory, getDemoTransactions } from '../data/demoData';
 import { driveService } from './driveService';
+import { getActiveUserActor } from './workActivityService';
 
 // Local storage cache for offline demo mode
 const LOCAL_STORAGE_KEY = 'shashwat_inventory_cache';
@@ -138,11 +139,15 @@ export const inventoryService = {
     };
 
     // Always save to local cache first (guarantees immediate visibility)
+    const actor = getActiveUserActor();
     const items = getCachedItems();
     const targetDrive = item.drive_id || driveService.getDefaultTargetDrive();
     const newItem = {
       ...payload,
       drive_id: targetDrive,
+      created_by_email: actor.user_email,
+      created_by_name: actor.user_name,
+      created_by_role: actor.user_role,
       id: `local-${Date.now()}`
     };
     items.push(newItem);
@@ -191,6 +196,7 @@ export const inventoryService = {
       item.current_stock = Number(item.current_stock) + qty;
       saveCachedItems(items);
 
+      const actor = getActiveUserActor();
       const transList = getCachedTransactions();
       const newTrans = {
         id: `t-${Date.now()}`,
@@ -203,6 +209,9 @@ export const inventoryService = {
         party_name: partyName || 'Supplier',
         notes: notes || '',
         drive_id: targetDrive,
+        created_by_email: actor.user_email,
+        created_by_name: actor.user_name,
+        created_by_role: actor.user_role,
         created_at: new Date().toISOString().replace('T', ' ').slice(0, 16),
         voucher_size_kb: 3.6
       };
@@ -285,6 +294,7 @@ export const inventoryService = {
       saveCachedItems(items);
     }
 
+    const actor = getActiveUserActor();
     const transList = getCachedTransactions();
     const newTrans = {
       id: `t-out-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
@@ -300,6 +310,9 @@ export const inventoryService = {
       vehicle_no: vehicleNo || '',
       notes: notes || `Dispatched via ${referenceNumber || 'Bill'} to ${partyName || 'Customer'}${vehicleNo ? ` (Vehicle: ${vehicleNo})` : ''}`,
       drive_id: targetDrive,
+      created_by_email: actor.user_email,
+      created_by_name: actor.user_name,
+      created_by_role: actor.user_role,
       created_at: new Date().toISOString().replace('T', ' ').slice(0, 16),
       voucher_size_kb: 4.2
     };

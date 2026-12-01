@@ -31,6 +31,7 @@ import PrintBillModal from './components/PrintBillModal';
 import WhatsAppModal from './components/WhatsAppModal';
 import PublicBillView from './components/PublicBillView';
 import OrderConfirmationModal from './components/OrderConfirmationModal';
+import CloudSyncModal from './components/CloudSyncModal';
 import { clientMicroPdf } from './utils/microPdfGenerator';
 import { formatWhatsAppMessage } from './utils/whatsappUtils';
 
@@ -39,6 +40,10 @@ import { inventoryService } from './services/inventoryService';
 import { billingService } from './services/billingService';
 import { driveService } from './services/driveService';
 import { vehicleService } from './services/vehicleService';
+import { workActivityService } from './services/workActivityService';
+import { authService } from './services/authService';
+import { pendingOrdersService } from './services/pendingOrdersService';
+import { woodCategoryService } from './services/woodCategoryService';
 
 // One-time auto purge of legacy demo cache keys across client browsers
 const SYSTEM_CACHE_VERSION = 'shashwat_v9_logo_sync';
@@ -115,9 +120,15 @@ export default function App() {
   const [transactions, setTransactions] = useState([]);
   const [driveFiles, setDriveFiles] = useState([]);
   const [vehicles, setVehicles] = useState([]);
+  const [workLogs, setWorkLogs] = useState([]);
+  const [registeredUsers, setRegisteredUsers] = useState([]);
+  const [challans, setChallans] = useState([]);
+  const [vendorOrders, setVendorOrders] = useState([]);
+  const [avgEntries, setAvgEntries] = useState([]);
   const [loading, setLoading] = useState(true);
 
   // Modal states
+  const [isCloudSyncOpen, setIsCloudSyncOpen] = useState(false);
   const [isInvoiceModalOpen, setIsInvoiceModalOpen] = useState(false);
   const [invoiceToEdit, setInvoiceToEdit] = useState(null);
   const [isStockModalOpen, setIsStockModalOpen] = useState(false);
@@ -160,22 +171,51 @@ export default function App() {
     return null;
   });
 
-  // Initial load when user and firm are active
+  // Initial load when user and firm are active + cross-device sync listeners
   useEffect(() => {
     if (selectedFirm && user) {
       loadAllData();
     }
   }, [selectedFirm, user]);
 
+  useEffect(() => {
+    const refreshLogsOnly = async () => {
+      try {
+        const logs = await workActivityService.getLogs();
+        setWorkLogs(logs || []);
+      } catch (e) {}
+    };
+    const handleCloudConfigUpdate = () => {
+      if (selectedFirm && user) loadAllData();
+    };
+    const handleWindowFocus = () => {
+      if (selectedFirm && user && isConfigured) {
+        loadAllData();
+      }
+    };
+    window.addEventListener('shashwat-work-logs-updated', refreshLogsOnly);
+    window.addEventListener('shashwat-cloud-config-updated', handleCloudConfigUpdate);
+    window.addEventListener('focus', handleWindowFocus);
+    return () => {
+      window.removeEventListener('shashwat-work-logs-updated', refreshLogsOnly);
+      window.removeEventListener('shashwat-cloud-config-updated', handleCloudConfigUpdate);
+      window.removeEventListener('focus', handleWindowFocus);
+    };
+  }, [selectedFirm, user]);
+
   const loadAllData = async () => {
     setLoading(true);
     try {
-      const [invRes, billRes, transRes, driveRes, vehRes] = await Promise.all([
+      const [invRes, billRes, transRes, driveRes, vehRes, logsRes, usersRes, pendingRes] = await Promise.all([
         inventoryService.getItems(),
         billingService.getInvoices(),
         inventoryService.getTransactions(),
         driveService.getFiles(),
-        vehicleService.getVehicles()
+        vehicleService.getVehicles(),
+        workActivityService.getLogs(),
+        authService.syncUsersFromCloud(),
+        pendingOrdersService.syncFromCloud(),
+        woodCategoryService.syncFromCloud()
       ]);
 
       if (invRes.data) setInventory(invRes.data);
@@ -183,6 +223,13 @@ export default function App() {
       if (transRes.data) setTransactions(transRes.data);
       if (driveRes.data) setDriveFiles(driveRes.data);
       if (vehRes.data) setVehicles(vehRes.data);
+      setWorkLogs(logsRes || []);
+      setRegisteredUsers(usersRes || authService.getRegisteredUsers());
+      if (pendingRes) {
+        setChallans(pendingRes.challans || []);
+        setVendorOrders(pendingRes.vendorOrders || []);
+        setAvgEntries(pendingRes.avgEntries || []);
+      }
     } catch (err) {
       console.error('Data loading error:', err);
     } finally {
@@ -237,6 +284,13 @@ export default function App() {
   const handleAddItem = async (item) => {
     const res = await inventoryService.addItem(item);
     if (res.data) {
+      await workActivityService.logActivity({
+        module: 'Inventory',
+        action: 'ADDED_PRODUCT',
+        itemTitle: res.data.name || item.name || item.sku || 'Product',
+        details: `${res.data.category || item.category || 'Timber'} • Stock: ${res.data.current_stock ?? item.current_stock ?? 0}`,
+        firmId: selectedFirm?.id
+      });
       loadAllData();
     } else if (res.error) {
       alert(`Error adding item: ${res.error.message}`);
@@ -246,6 +300,12 @@ export default function App() {
   const handleUpdateItem = async (id, updates) => {
     const res = await inventoryService.updateItem(id, updates);
     if (res.data) {
+      await workActivityService.logActivity({
+        module: 'Inventory',
+        action: 'UPDATED_PRODUCT',
+        itemTitle: res.data.name || updates.name || id,
+        firmId: selectedFirm?.id
+      });
       loadAllData();
     } else if (res.error) {
       alert(`Error updating item: ${res.error.message}`);
@@ -253,8 +313,15 @@ export default function App() {
   };
 
   const handleDeleteItem = async (id) => {
+    const target = inventory.find(i => i.id === id);
     const res = await inventoryService.deleteItem(id);
     if (!res.error) {
+      await workActivityService.logActivity({
+        module: 'Inventory',
+        action: 'DELETED_PRODUCT',
+        itemTitle: target?.name || id,
+        firmId: selectedFirm?.id
+      });
       loadAllData();
     } else {
       alert(`Error deleting item: ${res.error.message}`);
@@ -265,6 +332,13 @@ export default function App() {
   const handleCreateInvoice = async (invoiceData, sendToWhatsApp = false) => {
     const res = await billingService.createInvoice(invoiceData);
     if (res.data) {
+      await workActivityService.logActivity({
+        module: 'Billing',
+        action: sendToWhatsApp ? 'BILLED_AND_SENT_WHATSAPP' : 'CREATED_INVOICE',
+        itemTitle: `${res.data.invoice_number} • ${res.data.customer_name}`,
+        details: `Total ₹${Number(res.data.total_amount || 0).toLocaleString('en-IN')}`,
+        firmId: selectedFirm?.id
+      });
       loadAllData();
       if (sendToWhatsApp) {
         // Automatically download the vector PDF file (< 8 KB)
@@ -295,6 +369,12 @@ export default function App() {
   const handleUpdateInvoice = async (id, updates) => {
     const res = await billingService.updateInvoice(id, updates);
     if (res.data) {
+      await workActivityService.logActivity({
+        module: 'Billing',
+        action: 'UPDATED_INVOICE',
+        itemTitle: res.data.invoice_number || id,
+        firmId: selectedFirm?.id
+      });
       loadAllData();
     } else if (res.error) {
       alert(`Error updating invoice: ${res.error.message}`);
@@ -302,8 +382,15 @@ export default function App() {
   };
 
   const handleDeleteInvoice = async (id) => {
+    const target = invoices.find(inv => inv.id === id);
     const res = await billingService.deleteInvoice(id);
     if (!res.error) {
+      await workActivityService.logActivity({
+        module: 'Billing',
+        action: 'DELETED_INVOICE',
+        itemTitle: target?.invoice_number || id,
+        firmId: selectedFirm?.id
+      });
       loadAllData();
     } else {
       alert(`Error deleting invoice: ${res.error.message}`);
@@ -313,6 +400,13 @@ export default function App() {
   const handleRecordPayment = async (invoiceId, amount, paymentMethod) => {
     const res = await billingService.recordPayment(invoiceId, amount, paymentMethod);
     if (res.data) {
+      await workActivityService.logActivity({
+        module: 'Billing',
+        action: 'RECORDED_PAYMENT',
+        itemTitle: res.data.invoice_number || invoiceId,
+        details: `₹${Number(amount || 0).toLocaleString('en-IN')} via ${paymentMethod || 'Payment'}`,
+        firmId: selectedFirm?.id
+      });
       loadAllData();
     } else if (res.error) {
       alert(`Payment error: ${res.error.message}`);
@@ -323,6 +417,13 @@ export default function App() {
   const handleAddVehicle = async (vehicleData) => {
     const res = await vehicleService.addVehicle(vehicleData);
     if (res.data) {
+      await workActivityService.logActivity({
+        module: 'Vehicles',
+        action: 'ADDED_VEHICLE',
+        itemTitle: `${res.data.vehicle_number || vehicleData.vehicle_number}`,
+        details: `Driver: ${res.data.driver_name || vehicleData.driver_name || '-'}`,
+        firmId: selectedFirm?.id
+      });
       loadAllData();
     } else if (res.error) {
       alert(`Error adding vehicle: ${res.error.message}`);
@@ -332,6 +433,12 @@ export default function App() {
   const handleUpdateVehicle = async (id, updates) => {
     const res = await vehicleService.updateVehicle(id, updates);
     if (res.data) {
+      await workActivityService.logActivity({
+        module: 'Vehicles',
+        action: 'UPDATED_VEHICLE',
+        itemTitle: res.data.vehicle_number || updates.vehicle_number || id,
+        firmId: selectedFirm?.id
+      });
       loadAllData();
     } else if (res.error) {
       alert(`Error updating vehicle: ${res.error.message}`);
@@ -339,8 +446,15 @@ export default function App() {
   };
 
   const handleDeleteVehicle = async (id) => {
+    const target = vehicles.find(v => v.id === id);
     const res = await vehicleService.deleteVehicle(id);
     if (!res.error) {
+      await workActivityService.logActivity({
+        module: 'Vehicles',
+        action: 'DELETED_VEHICLE',
+        itemTitle: target?.vehicle_number || id,
+        firmId: selectedFirm?.id
+      });
       loadAllData();
     } else {
       alert(`Error deleting vehicle: ${res.error.message}`);
@@ -350,6 +464,13 @@ export default function App() {
   const handleUpdateVehicleStatus = async (id, status, currentDestination) => {
     const res = await vehicleService.updateStatus(id, status, currentDestination);
     if (res.data) {
+      await workActivityService.logActivity({
+        module: 'Vehicles',
+        action: 'UPDATED_DISPATCH_STATUS',
+        itemTitle: res.data.vehicle_number || id,
+        details: `${status}${currentDestination ? ` -> ${currentDestination}` : ''}`,
+        firmId: selectedFirm?.id
+      });
       loadAllData();
     } else if (res.error) {
       alert(`Error updating vehicle status: ${res.error.message}`);
@@ -360,6 +481,12 @@ export default function App() {
   const handleUpdateFile = async (id, updates) => {
     const res = await driveService.updateFile(id, updates);
     if (res.data) {
+      await workActivityService.logActivity({
+        module: 'Cloud Drives',
+        action: 'UPDATED_FILE',
+        itemTitle: res.data.file_name || res.data.title || id,
+        firmId: selectedFirm?.id
+      });
       loadAllData();
     } else if (res.error) {
       alert(`Error updating file: ${res.error.message}`);
@@ -367,8 +494,15 @@ export default function App() {
   };
 
   const handleDeleteFile = async (id) => {
+    const target = driveFiles.find(f => f.id === id);
     const res = await driveService.deleteFile(id);
     if (!res.error) {
+      await workActivityService.logActivity({
+        module: 'Cloud Drives',
+        action: 'MOVED_TO_RECYCLE_OR_DELETED',
+        itemTitle: target?.file_name || id,
+        firmId: selectedFirm?.id
+      });
       loadAllData();
     } else {
       alert(`Error deleting file: ${res.error.message}`);
@@ -377,8 +511,15 @@ export default function App() {
 
   // Actions for History Transactions
   const handleDeleteTransaction = async (id) => {
+    const target = transactions.find(t => t.id === id);
     const res = await inventoryService.deleteTransaction(id);
     if (!res.error) {
+      await workActivityService.logActivity({
+        module: 'Inventory',
+        action: 'DELETED_TRANSACTION',
+        itemTitle: target?.reference_number || target?.item_name || id,
+        firmId: selectedFirm?.id
+      });
       loadAllData();
     } else {
       alert(`Error deleting history log: ${res.error.message}`);
@@ -396,6 +537,13 @@ export default function App() {
     if (res.error) {
       alert(`Error: ${res.error.message}`);
     } else {
+      await workActivityService.logActivity({
+        module: 'Inventory',
+        action: type === 'STOCK_IN' ? 'STOCK_IN_ENTRY' : 'STOCK_OUT_ENTRY',
+        itemTitle: `${res.data?.item?.name || referenceNumber || itemId}`,
+        details: `Qty: ${quantity} • Party: ${partyName || '-'}`,
+        firmId: selectedFirm?.id
+      });
       loadAllData();
     }
   };
@@ -531,6 +679,7 @@ export default function App() {
         onReloadDemoData={handleReloadDemoData}
         onOpenWhatsAppReport={() => setGlobalWhatsAppReport(true)}
         onOpenOrderConfirmation={handleOpenOrderConfirmation}
+        onOpenCloudSync={() => setIsCloudSyncOpen(true)}
         inventory={inventory}
         vehicles={vehicles}
         driveFiles={driveFiles}
@@ -556,11 +705,21 @@ export default function App() {
               {(activeTab === 'dashboard' || activeTab === 'billing') && (
                 <Dashboard
                   firm={selectedFirm}
+                  user={user}
+                  registeredUsers={registeredUsers}
+                  workLogs={workLogs}
                   inventory={inventory}
                   transactions={transactions}
+                  invoices={invoices}
                   vehicles={vehicles}
+                  driveFiles={driveFiles}
+                  challans={challans}
+                  vendorOrders={vendorOrders}
+                  avgEntries={avgEntries}
                   onOpenStockMovement={openStockModal}
                   onOpenOrderConfirmation={handleOpenOrderConfirmation}
+                  onOpenCloudSync={() => setIsCloudSyncOpen(true)}
+                  onRefreshData={loadAllData}
                   setActiveTab={setActiveTab}
                 />
               )}
@@ -689,9 +848,22 @@ export default function App() {
         }}
         initialData={orderConfirmationData || {}}
         firm={selectedFirm}
-        onSaveToDrive={(file) => {
+        onSaveToDrive={async (file) => {
+          await workActivityService.logActivity({
+            module: 'Billing',
+            action: 'GENERATED_ORDER_CONFIRMATION',
+            itemTitle: file?.file_name || 'Order Confirmation PDF',
+            firmId: selectedFirm?.id
+          });
           loadAllData();
         }}
+      />
+
+      {/* Shared Team Cloud Database Setup Modal */}
+      <CloudSyncModal
+        isOpen={isCloudSyncOpen}
+        onClose={() => setIsCloudSyncOpen(false)}
+        onSynced={() => loadAllData()}
       />
 
       {/* Direct WhatsApp PDF Dispatch Modal */}

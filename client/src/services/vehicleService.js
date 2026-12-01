@@ -1,6 +1,7 @@
 import { supabase, isConfigured } from '../config/supabaseClient';
 import { getDemoVehicles } from '../data/demoData';
 import { driveService } from './driveService';
+import { getActiveUserActor } from './workActivityService';
 
 const LOCAL_VEHICLE_KEY = 'shashwat_vehicles_cache';
 
@@ -55,12 +56,16 @@ export const vehicleService = {
   },
 
   async addVehicle(vehicleData) {
+    const actor = getActiveUserActor();
     const list = getCachedVehicles();
     const targetDrive = vehicleData.drive_id || driveService.getDefaultTargetDrive();
     const newV = {
       id: `v-${Date.now()}`,
       ...vehicleData,
       drive_id: targetDrive,
+      created_by_email: actor.user_email,
+      created_by_name: actor.user_name,
+      created_by_role: actor.user_role,
       created_at: new Date().toISOString()
     };
     list.unshift(newV);

@@ -22,9 +22,13 @@ import {
   Calendar,
   Layers,
   ChevronRight,
-  HardDrive
+  HardDrive,
+  Cloud,
+  CloudOff,
+  Crown
 } from 'lucide-react';
 import { isConfigured } from '../config/supabaseClient';
+import { authService } from '../services/authService';
 import { SHASHWAT_WOODS_LOGO, SHASHWAT_ASHAPURA_WOODS_LOGO } from '../constants/firmLogos';
 
 export default function Navbar({ 
@@ -37,6 +41,7 @@ export default function Navbar({
   onReloadDemoData,
   onOpenWhatsAppReport,
   onOpenOrderConfirmation,
+  onOpenCloudSync,
   inventory = [],
   vehicles = [],
   driveFiles = [],
@@ -299,6 +304,23 @@ export default function Navbar({
             </button>
           )}
 
+          {/* Cloud Database Multi-Device Sync Button */}
+          {onOpenCloudSync && (
+            <button
+              type="button"
+              onClick={onOpenCloudSync}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold transition shadow-xs cursor-pointer border ${
+                isConfigured
+                  ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200'
+                  : 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-200'
+              }`}
+              title={isConfigured ? 'Shared Team Cloud DB Connected (Click to manage or share sync link)' : 'Connect Shared Supabase Cloud DB for multi-device worker sync'}
+            >
+              {isConfigured ? <Cloud className="w-3.5 h-3.5" /> : <CloudOff className="w-3.5 h-3.5" />}
+              <span className="hidden xl:inline">{isConfigured ? 'Cloud Sync' : 'Setup Sync'}</span>
+            </button>
+          )}
+
           {/* Active Logged-in User Profile with Official Round Framed Shashwat Logo */}
           <div className="flex items-center space-x-2 pl-2 border-l border-[#E5D2CB]">
             <div className="logo-glow-round w-9 h-9 rounded-full bg-white border-2 border-[#BD5338] p-0.5 flex items-center justify-center shrink-0 overflow-hidden shadow-md shadow-[#BD5338]/30 ring-2 ring-[#BD5338]/25">
@@ -313,12 +335,23 @@ export default function Navbar({
             </div>
 
             <div className="hidden lg:block text-left leading-tight">
-              <span className="block font-bold text-slate-900 text-xs tracking-tight truncate max-w-[130px]">
-                {user?.name || `${user?.firstName || 'Shashwat Enterprise'} ${user?.lastName || 'Admin'}`}
-              </span>
-              <span className="text-[10px] font-bold text-[#BD5338] flex items-center gap-1">
-                <Shield className="w-2.5 h-2.5 text-[#BD5338]" />
-                {user?.role || 'Administrator (HQ)'}
+              <div className="flex items-center gap-1.5">
+                <span className="block font-bold text-slate-900 text-xs tracking-tight truncate max-w-[120px]">
+                  {user?.name || `${user?.firstName || 'Shashwat Enterprise'} ${user?.lastName || 'Admin'}`}
+                </span>
+                {authService.isBossUser(user) ? (
+                  <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300 text-[9px] font-black uppercase inline-flex items-center gap-0.5">
+                    <Crown className="w-2.5 h-2.5" /> Boss
+                  </span>
+                ) : (
+                  <span className="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 text-[9px] font-bold uppercase">
+                    Worker
+                  </span>
+                )}
+              </div>
+              <span className="text-[10px] font-bold text-[#BD5338] flex items-center gap-1 truncate max-w-[165px]">
+                <Shield className="w-2.5 h-2.5 text-[#BD5338] shrink-0" />
+                {user?.role || (authService.isBossUser(user) ? 'Boss / Owner (Manan Sir)' : 'Worker / Data Entry Operator')}
               </span>
             </div>
 

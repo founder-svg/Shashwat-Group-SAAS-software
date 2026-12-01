@@ -1,9 +1,37 @@
 import { driveService } from './driveService';
+import { supabase, isConfigured } from '../config/supabaseClient';
 import { DEMO_SIZE_PCS_CFT_SECTIONS, DEMO_TALLY_DATE } from '../data/tallyDemoData';
+import { getActiveUserActor, workActivityService } from './workActivityService';
 
 const LOCAL_CHALLANS_KEY = 'shashwat_pending_challans_cache';
 const LOCAL_VENDOR_ORDERS_KEY = 'shashwat_pending_vendor_orders_cache';
 const LOCAL_AVG_ENTRIES_KEY = 'shashwat_pending_avg_entries_cache';
+
+function pushPendingSyncCloud(recordType, record) {
+  if (!isConfigured || !supabase || !record?.id) return;
+  supabase
+    .from('pending_orders_sync')
+    .upsert([{
+      id: String(record.id),
+      record_type: recordType,
+      firm_id: record.firm_id || 'shashwat_woods',
+      payload: record,
+      created_by_email: record.created_by_email || null,
+      updated_at: new Date().toISOString()
+    }], { onConflict: 'id' })
+    .then(() => {})
+    .catch(() => {});
+}
+
+function deletePendingSyncCloud(id) {
+  if (!isConfigured || !supabase || !id) return;
+  supabase
+    .from('pending_orders_sync')
+    .delete()
+    .eq('id', String(id))
+    .then(() => {})
+    .catch(() => {});
+}
 
 export function getTodayYMD(offsetDays = 0) {
   const d = new Date();
@@ -260,6 +288,50 @@ export function getInitialDemoAvgEntries() {
 }
 
 export const pendingOrdersService = {
+  async syncFromCloud() {
+    if (!isConfigured || !supabase) {
+      return {
+        challans: this.getChallans(),
+        vendorOrders: this.getVendorOrders(),
+        avgEntries: this.getAvgEntries()
+      };
+    }
+    try {
+      const { data, error } = await supabase
+        .from('pending_orders_sync')
+        .select('*')
+        .order('updated_at', { ascending: false });
+
+      if (!error && Array.isArray(data) && data.length > 0) {
+        const mergeById = (localList, cloudRows, type) => {
+          const map = new Map();
+          localList.forEach(item => map.set(String(item.id), item));
+          cloudRows
+            .filter(r => r.record_type === type && r.payload)
+            .forEach(r => map.set(String(r.id), r.payload));
+          return Array.from(map.values());
+        };
+
+        const mergedChallans = mergeById(this.getChallans(), data, 'challan');
+        const mergedOrders = mergeById(this.getVendorOrders(), data, 'vendor_order');
+        const mergedAvg = mergeById(this.getAvgEntries(), data, 'avg_entry');
+
+        this.saveChallans(mergedChallans);
+        this.saveVendorOrders(mergedOrders);
+        this.saveAvgEntries(mergedAvg);
+
+        return { challans: mergedChallans, vendorOrders: mergedOrders, avgEntries: mergedAvg };
+      }
+    } catch (e) {
+      console.warn('Supabase pending orders sync notice:', e);
+    }
+    return {
+      challans: this.getChallans(),
+      vendorOrders: this.getVendorOrders(),
+      avgEntries: this.getAvgEntries()
+    };
+  },
+
   // --------------------------------------------------------------------------
   // STOCK IN / OUT
   // --------------------------------------------------------------------------
@@ -287,6 +359,7 @@ export const pendingOrdersService = {
   },
 
   addChallan(challan) {
+    const actor = getActiveUserActor();
     const list = this.getChallans();
     const targetDrive = driveService.getActiveTargetDriveForSave(challan.drive_id) || 'drive_a';
     const newRecord = {
@@ -295,10 +368,14 @@ export const pendingOrdersService = {
       challan_number: challan.challan_number || `CH-${Date.now().toString().slice(-6)}`,
       challan_date: challan.challan_date || getTodayYMD(0),
       drive_id: targetDrive,
+      created_by_email: actor.user_email,
+      created_by_name: actor.user_name,
+      created_by_role: actor.user_role,
       created_at: new Date().toISOString().replace('T', ' ').slice(0, 16)
     };
     list.unshift(newRecord);
     this.saveChallans(list);
+    pushPendingSyncCloud('challan', newRecord);
 
     // 1. Sync file record into Drive Storage
     driveService.addFileRecord({
@@ -312,6 +389,15 @@ export const pendingOrdersService = {
     // 2. Reflect in History Vault Transactions Cache
     this.syncChallanToHistory(newRecord);
 
+    // 3. Log Worker Activity
+    workActivityService.logActivity({
+      module: 'Pending Orders',
+      action: newRecord.movement_type === 'STOCK_OUTPUT' ? 'CREATED_OUTWARD_CHALLAN' : 'CREATED_INWARD_CHALLAN',
+      itemTitle: `${newRecord.challan_number} (${newRecord.party_name || newRecord.item_name})`,
+      details: `${newRecord.cft || 0} CFT / ${newRecord.pieces || newRecord.peace || 0} pcs`,
+      firmId: newRecord.firm_id
+    });
+
     return newRecord;
   },
 
@@ -321,6 +407,13 @@ export const pendingOrdersService = {
     if (idx !== -1) {
       list[idx] = { ...list[idx], ...updates };
       this.saveChallans(list);
+      pushPendingSyncCloud('challan', list[idx]);
+      workActivityService.logActivity({
+        module: 'Pending Orders',
+        action: 'UPDATED_CHALLAN',
+        itemTitle: list[idx].challan_number || id,
+        firmId: list[idx].firm_id
+      });
       return list[idx];
     }
     return null;
@@ -328,8 +421,18 @@ export const pendingOrdersService = {
 
   deleteChallan(id) {
     let list = this.getChallans();
+    const existing = list.find(c => c.id === id);
     list = list.filter(c => c.id !== id);
     this.saveChallans(list);
+    deletePendingSyncCloud(id);
+    if (existing) {
+      workActivityService.logActivity({
+        module: 'Pending Orders',
+        action: 'DELETED_CHALLAN',
+        itemTitle: existing.challan_number || id,
+        firmId: existing.firm_id
+      });
+    }
     return true;
   },
 
@@ -388,6 +491,7 @@ export const pendingOrdersService = {
   },
 
   addVendorOrder(order) {
+    const actor = getActiveUserActor();
     const list = this.getVendorOrders();
     const targetDrive = driveService.getActiveTargetDriveForSave(order.drive_id) || 'drive_a';
     const newRecord = {
@@ -397,10 +501,14 @@ export const pendingOrdersService = {
       order_date: order.order_date || getTodayYMD(0),
       drive_id: targetDrive,
       status: order.status || 'PENDING',
+      created_by_email: actor.user_email,
+      created_by_name: actor.user_name,
+      created_by_role: actor.user_role,
       created_at: new Date().toISOString().replace('T', ' ').slice(0, 16)
     };
     list.unshift(newRecord);
     this.saveVendorOrders(list);
+    pushPendingSyncCloud('vendor_order', newRecord);
 
     // 1. Sync file record into Drive Storage
     driveService.addFileRecord({
@@ -414,6 +522,15 @@ export const pendingOrdersService = {
     // 2. Reflect in History Vault Transactions Cache
     this.syncVendorOrderToHistory(newRecord);
 
+    // 3. Log Worker Activity
+    workActivityService.logActivity({
+      module: 'Pending Orders',
+      action: 'CREATED_VENDOR_ORDER',
+      itemTitle: `${newRecord.po_number} (${newRecord.vendor_name || newRecord.item_name})`,
+      details: `Amount ₹${Number(newRecord.total_amount || 0).toLocaleString('en-IN')}`,
+      firmId: newRecord.firm_id
+    });
+
     return newRecord;
   },
 
@@ -423,6 +540,13 @@ export const pendingOrdersService = {
     if (idx !== -1) {
       list[idx] = { ...list[idx], ...updates };
       this.saveVendorOrders(list);
+      pushPendingSyncCloud('vendor_order', list[idx]);
+      workActivityService.logActivity({
+        module: 'Pending Orders',
+        action: 'UPDATED_VENDOR_ORDER',
+        itemTitle: list[idx].po_number || id,
+        firmId: list[idx].firm_id
+      });
       return list[idx];
     }
     return null;
@@ -430,8 +554,18 @@ export const pendingOrdersService = {
 
   deleteVendorOrder(id) {
     let list = this.getVendorOrders();
+    const existing = list.find(o => o.id === id);
     list = list.filter(o => o.id !== id);
     this.saveVendorOrders(list);
+    deletePendingSyncCloud(id);
+    if (existing) {
+      workActivityService.logActivity({
+        module: 'Pending Orders',
+        action: 'DELETED_VENDOR_ORDER',
+        itemTitle: existing.po_number || id,
+        firmId: existing.firm_id
+      });
+    }
     return true;
   },
 
@@ -497,6 +631,7 @@ export const pendingOrdersService = {
   },
 
   addAvgEntry(entry) {
+    const actor = getActiveUserActor();
     const list = this.getAvgEntries();
     const targetDrive = driveService.getActiveTargetDriveForSave(entry.drive_id) || 'drive_a';
     const computedAvg = this.calculateAvg(entry.weighted_value, entry.cft);
@@ -511,10 +646,14 @@ export const pendingOrdersService = {
       formula: 'AVG = weighted / cft',
       unit: entry.unit || '₹ / CFT',
       drive_id: targetDrive,
+      created_by_email: actor.user_email,
+      created_by_name: actor.user_name,
+      created_by_role: actor.user_role,
       created_at: new Date().toISOString().replace('T', ' ').slice(0, 16)
     };
     list.unshift(newRecord);
     this.saveAvgEntries(list);
+    pushPendingSyncCloud('avg_entry', newRecord);
 
     // Sync file record into Drive Storage
     driveService.addFileRecord({
@@ -528,13 +667,31 @@ export const pendingOrdersService = {
     // Reflect in History Vault
     this.syncAvgToHistory(newRecord);
 
+    // Log Worker Activity
+    workActivityService.logActivity({
+      module: 'Pending Orders',
+      action: 'ADDED_AVG_ANALYSIS',
+      itemTitle: `${newRecord.batch_ref} (AVG: ${newRecord.avg})`,
+      firmId: newRecord.firm_id
+    });
+
     return newRecord;
   },
 
   deleteAvgEntry(id) {
     let list = this.getAvgEntries();
+    const existing = list.find(a => a.id === id);
     list = list.filter(a => a.id !== id);
     this.saveAvgEntries(list);
+    deletePendingSyncCloud(id);
+    if (existing) {
+      workActivityService.logActivity({
+        module: 'Pending Orders',
+        action: 'DELETED_AVG_ANALYSIS',
+        itemTitle: existing.batch_ref || id,
+        firmId: existing.firm_id
+      });
+    }
     return true;
   },
 

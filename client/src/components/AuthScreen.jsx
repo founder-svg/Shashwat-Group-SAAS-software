@@ -2,15 +2,18 @@ import React, { useState, useEffect } from 'react';
 import {
   Lock, Mail, User, Phone, Briefcase, ArrowLeft, KeyRound,
   CheckCircle2, AlertCircle, Sparkles, ShieldCheck, Eye, EyeOff,
-  ExternalLink, MessageSquare, RefreshCw
+  ExternalLink, MessageSquare, RefreshCw, Database
 } from 'lucide-react';
 import { authService } from '../services/authService';
 import { SHASHWAT_WOODS_LOGO, SHASHWAT_ASHAPURA_WOODS_LOGO, SHASHWAT_GROUP_LOGO } from '../constants/firmLogos';
-import { EMPLOYEE_ROLES } from '../constants/firms';
+import { EMPLOYEE_ROLES, OFFICIAL_APPROVER_EMAILS } from '../constants/firms';
+import { isConfigured } from '../config/supabaseClient';
+import CloudSyncModal from './CloudSyncModal';
 
 export default function AuthScreen({ firm, onBackToFirms, onLoginSuccess, initialMode = 'login' }) {
   // Mode: 'login' | 'signup' | 'otp_signup' | 'forgot_password' | 'otp_reset'
   const [mode, setMode] = useState(initialMode || 'login');
+  const [showSyncModal, setShowSyncModal] = useState(false);
 
   useEffect(() => {
     if (initialMode) {
@@ -27,11 +30,12 @@ export default function AuthScreen({ firm, onBackToFirms, onLoginSuccess, initia
   // Form states
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
-  const [role, setRole] = useState(EMPLOYEE_ROLES[0] || 'Administrator (HQ)');
+  const [role, setRole] = useState(EMPLOYEE_ROLES[0] || 'Worker / Data Entry Operator');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [approverChoice, setApproverChoice] = useState('manan'); // 'manan' | 'info' | 'both'
   const [rememberMe, setRememberMe] = useState(true);
 
   // OTP states
@@ -48,6 +52,11 @@ export default function AuthScreen({ firm, onBackToFirms, onLoginSuccess, initia
     return () => clearInterval(interval);
   }, [mode, timer]);
 
+  // Sync user list from cloud on auth mount
+  useEffect(() => {
+    authService.syncUsersFromCloud();
+  }, []);
+
   // Handlers
   const handleSignUpInit = async (e) => {
     e.preventDefault();
@@ -59,7 +68,7 @@ export default function AuthScreen({ firm, onBackToFirms, onLoginSuccess, initia
       return;
     }
     if (!phone.trim()) {
-      setErrorMsg('Please enter your active phone number for WhatsApp verification.');
+      setErrorMsg('Please enter your active phone number.');
       return;
     }
     if (!email.trim() || !email.includes('@')) {
@@ -80,13 +89,17 @@ export default function AuthScreen({ firm, onBackToFirms, onLoginSuccess, initia
       const details = await authService.dispatchOtp({
         email,
         firstName,
+        lastName,
+        role,
         purpose: 'signup',
-        phone
+        phone,
+        approverChoice,
+        firmName: firm?.name || 'Shashwat Group'
       });
       setDispatchDetails(details);
       setTimer(60);
       setOtpCode('');
-      setInfoMsg(`A 6-digit verification code has been dispatched to ${email}. Please check your Inbox and Spam folder.`);
+      setInfoMsg(`Approval OTP sent strictly to ${details.targetEmails.join(' & ')} (NOT to ${email}). Request the 6-digit code from Manan Sir / Admin Desk.`);
       setMode('otp_signup');
     } catch (err) {
       setErrorMsg(err.message || 'Failed to dispatch verification code. Please try again.');
@@ -95,37 +108,39 @@ export default function AuthScreen({ firm, onBackToFirms, onLoginSuccess, initia
     }
   };
 
-  const handleVerifySignUpOtp = (e) => {
+  const handleVerifySignUpOtp = async (e) => {
     e.preventDefault();
     setErrorMsg('');
     setInfoMsg('');
 
     if (otpCode.trim().length !== 6) {
-      setErrorMsg('Please enter the full 6-digit OTP code.');
+      setErrorMsg('Please enter the full 6-digit approval OTP code.');
       return;
     }
 
     const isValid = authService.verifyOtp(email, otpCode);
     if (!isValid) {
-      setErrorMsg('Invalid verification code. Please check your Gmail or use the WhatsApp dispatch.');
+      setErrorMsg('Invalid or expired 6-digit OTP. Please ask Manan Sir / Admin Desk for the exact code sent to their official email.');
       return;
     }
 
     setLoading(true);
     try {
-      const newUser = authService.register(
+      const approvedByEmail = dispatchDetails?.targetEmails?.join(', ') || 'manan@shashwatashapurawoods.com';
+      const newUser = await authService.register(
         {
           email,
           password,
           firstName,
           lastName,
           phone,
-          role
+          role,
+          approvedByEmail
         },
         firm
       );
 
-      setInfoMsg('Account verified and created successfully! Welcome to Shashwat Group CRM.');
+      setInfoMsg('Account approved & created successfully! Opening Shashwat Group CRM...');
       setTimeout(() => {
         onLoginSuccess(newUser, firm);
       }, 600);
@@ -136,7 +151,7 @@ export default function AuthScreen({ firm, onBackToFirms, onLoginSuccess, initia
     }
   };
 
-  const handleLogin = (e) => {
+  const handleLogin = async (e) => {
     e.preventDefault();
     setErrorMsg('');
     setInfoMsg('');
@@ -148,7 +163,7 @@ export default function AuthScreen({ firm, onBackToFirms, onLoginSuccess, initia
 
     setLoading(true);
     try {
-      const user = authService.authenticate(email, password, firm);
+      const user = await authService.authenticate(email, password, firm);
       setInfoMsg(`Welcome back, ${user.name}! Opening command center...`);
       setTimeout(() => {
         onLoginSuccess(user, firm);
@@ -166,7 +181,7 @@ export default function AuthScreen({ firm, onBackToFirms, onLoginSuccess, initia
     setInfoMsg('');
 
     if (!email.trim() || !email.includes('@')) {
-      setErrorMsg('Please enter your registered Gmail or Email address.');
+      setErrorMsg('Please enter your registered Gmail or Work Email address.');
       return;
     }
 
@@ -175,12 +190,14 @@ export default function AuthScreen({ firm, onBackToFirms, onLoginSuccess, initia
       const details = await authService.dispatchOtp({
         email,
         firstName: email.split('@')[0],
-        purpose: 'reset'
+        purpose: 'reset',
+        approverChoice,
+        firmName: firm?.name || 'Shashwat Group'
       });
       setDispatchDetails(details);
       setTimer(60);
       setOtpCode('');
-      setInfoMsg(`A 6-digit password reset code has been sent to ${email}`);
+      setInfoMsg(`A 6-digit password reset approval OTP has been sent to ${details.targetEmails.join(' & ')}.`);
       setMode('otp_reset');
     } catch (err) {
       setErrorMsg(err.message || 'Failed to dispatch reset code.');
@@ -189,7 +206,7 @@ export default function AuthScreen({ firm, onBackToFirms, onLoginSuccess, initia
     }
   };
 
-  const handleResetPassword = (e) => {
+  const handleResetPassword = async (e) => {
     e.preventDefault();
     setErrorMsg('');
     setInfoMsg('');
@@ -209,18 +226,21 @@ export default function AuthScreen({ firm, onBackToFirms, onLoginSuccess, initia
 
     const isValid = authService.verifyOtp(email, otpCode);
     if (!isValid) {
-      setErrorMsg('Invalid or expired reset code. Please try again.');
+      setErrorMsg('Invalid or expired reset code. Please check the official admin inbox.');
       return;
     }
 
+    setLoading(true);
     try {
-      const user = authService.resetPassword(email, password);
+      const user = await authService.resetPassword(email, password);
       setInfoMsg('Password updated successfully! Logging in...');
       setTimeout(() => {
         onLoginSuccess(user, firm);
       }, 600);
     } catch (err) {
       setErrorMsg(err.message || 'Failed to update password.');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -435,40 +455,40 @@ export default function AuthScreen({ firm, onBackToFirms, onLoginSuccess, initia
               {/* 1-Click Quick Demo Accounts Bar */}
               <div className="pt-3 border-t border-[#F0E4DE]">
                 <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2 text-center">
-                  Quick Demo Access (1-Click Fill)
+                  Quick Access (Boss &amp; Worker Accounts)
                 </p>
                 <div className="flex flex-wrap gap-1.5 justify-center">
                   <button
                     type="button"
-                    onClick={() => fillDemoAccount('admin@shashwatgroup.com', 'shashwat@123')}
-                    className="px-2 py-1 rounded-lg bg-[#FDF7F5] border border-[#E5D2CB] text-[10px] font-bold text-[#8A341E] hover:bg-[#FBECE7] transition cursor-pointer"
-                    title="Sign in as Administrator HQ"
+                    onClick={() => fillDemoAccount('manan@shashwatashapurawoods.com', 'shashwat@123')}
+                    className="px-2 py-1 rounded-lg bg-[#FDF7F5] border border-[#BD5338]/40 text-[10px] font-black text-[#8A341E] hover:bg-[#FBECE7] transition cursor-pointer"
+                    title="Sign in as Manan Sir (Boss)"
                   >
-                    👑 Admin (HQ)
+                    👑 Manan Sir (Boss)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => fillDemoAccount('info@shashwatashapurawoods.com', 'shashwat@123')}
+                    className="px-2 py-1 rounded-lg bg-[#FDF7F5] border border-[#E5D2CB] text-[10px] font-bold text-[#8A341E] hover:bg-[#FBECE7] transition cursor-pointer"
+                    title="Sign in as HQ Info (Boss)"
+                  >
+                    🏢 Info HQ (Boss)
                   </button>
                   <button
                     type="button"
                     onClick={() => fillDemoAccount('akashu069@gmail.com', 'shashwat@123')}
-                    className="px-2 py-1 rounded-lg bg-[#FDF7F5] border border-[#E5D2CB] text-[10px] font-bold text-[#8A341E] hover:bg-[#FBECE7] transition cursor-pointer"
-                    title="Sign in as Akash Patel"
+                    className="px-2 py-1 rounded-lg bg-slate-50 border border-slate-200 text-[10px] font-bold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+                    title="Sign in as Akash (Worker)"
                   >
-                    👤 Akash Admin
+                    👷 Akash (Worker)
                   </button>
                   <button
                     type="button"
                     onClick={() => fillDemoAccount('woods@shashwatgroup.com', 'shashwat@123')}
-                    className="px-2 py-1 rounded-lg bg-[#FDF7F5] border border-[#E5D2CB] text-[10px] font-bold text-[#8A341E] hover:bg-[#FBECE7] transition cursor-pointer"
+                    className="px-2 py-1 rounded-lg bg-slate-50 border border-slate-200 text-[10px] font-bold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
                     title="Sign in as Timber Stock Lead"
                   >
-                    🌲 Timber Lead
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => fillDemoAccount('ashapura@shashwatgroup.com', 'shashwat@123')}
-                    className="px-2 py-1 rounded-lg bg-[#FDF7F5] border border-[#E5D2CB] text-[10px] font-bold text-[#8A341E] hover:bg-[#FBECE7] transition cursor-pointer"
-                    title="Sign in as Plywood Dispatch Lead"
-                  >
-                    🏭 Plywood Lead
+                    🌲 Timber Staff
                   </button>
                 </div>
               </div>
@@ -614,18 +634,77 @@ export default function AuthScreen({ firm, onBackToFirms, onLoginSuccess, initia
                 </div>
               </div>
 
+              {/* Choose Which Official Admin Email Receives the 6-Digit Approval OTP */}
+              <div className="p-3 rounded-2xl bg-[#FDF7F5] border border-[#E5D2CB] space-y-2">
+                <label className="block text-[11px] font-black text-[#8A341E] uppercase tracking-wider">
+                  Send Confirmation OTP To (Boss / Official Email):
+                </label>
+                <div className="space-y-1.5">
+                  <label className={`flex items-center gap-2 p-2 rounded-xl border text-xs cursor-pointer transition ${
+                    approverChoice === 'manan' ? 'bg-white border-[#BD5338] shadow-2xs font-bold text-slate-900' : 'bg-white/60 border-[#E5D2CB] text-slate-700'
+                  }`}>
+                    <input
+                      type="radio"
+                      name="approverChoice"
+                      checked={approverChoice === 'manan'}
+                      onChange={() => setApproverChoice('manan')}
+                      className="text-[#BD5338] focus:ring-[#BD5338]"
+                    />
+                    <div className="min-w-0">
+                      <span className="block truncate">Manan Sir (Boss)</span>
+                      <span className="text-[10px] font-mono text-[#BD5338] block truncate">manan@shashwatashapurawoods.com</span>
+                    </div>
+                  </label>
+
+                  <label className={`flex items-center gap-2 p-2 rounded-xl border text-xs cursor-pointer transition ${
+                    approverChoice === 'info' ? 'bg-white border-[#BD5338] shadow-2xs font-bold text-slate-900' : 'bg-white/60 border-[#E5D2CB] text-slate-700'
+                  }`}>
+                    <input
+                      type="radio"
+                      name="approverChoice"
+                      checked={approverChoice === 'info'}
+                      onChange={() => setApproverChoice('info')}
+                      className="text-[#BD5338] focus:ring-[#BD5338]"
+                    />
+                    <div className="min-w-0">
+                      <span className="block truncate">Company HQ Info Desk</span>
+                      <span className="text-[10px] font-mono text-[#BD5338] block truncate">info@shashwatashapurawoods.com</span>
+                    </div>
+                  </label>
+
+                  <label className={`flex items-center gap-2 p-2 rounded-xl border text-xs cursor-pointer transition ${
+                    approverChoice === 'both' ? 'bg-white border-[#BD5338] shadow-2xs font-bold text-slate-900' : 'bg-white/60 border-[#E5D2CB] text-slate-700'
+                  }`}>
+                    <input
+                      type="radio"
+                      name="approverChoice"
+                      checked={approverChoice === 'both'}
+                      onChange={() => setApproverChoice('both')}
+                      className="text-[#BD5338] focus:ring-[#BD5338]"
+                    />
+                    <div className="min-w-0">
+                      <span className="block truncate">Both Official Admin Emails</span>
+                      <span className="text-[10px] font-mono text-[#BD5338] block truncate">manan@... &amp; info@shashwatashapurawoods.com</span>
+                    </div>
+                  </label>
+                </div>
+                <p className="text-[10px] text-slate-500 leading-snug">
+                  Note: Confirmation OTP is sent ONLY to the selected company approval email(s) — NOT to your personal email.
+                </p>
+              </div>
+
               <button
                 type="submit"
                 disabled={loading}
                 className="w-full mt-2 py-3 rounded-xl bg-gradient-to-r from-[#BD5338] to-[#8A341E] hover:from-[#A74229] hover:to-[#6E2A19] text-white font-black text-xs uppercase tracking-wider shadow-md shadow-[#BD5338]/20 transition cursor-pointer disabled:opacity-50"
               >
-                {loading ? 'Sending OTP to Gmail...' : 'Send OTP to Gmail & Create Account'}
+                {loading ? 'Sending Approval OTP...' : 'Send 6-Digit OTP to Official Email'}
               </button>
             </form>
           )}
 
           {/* ================================================================ */}
-          {/* 3. OTP VERIFICATION (SIGN UP) - NO LEAKED CODE                    */}
+          {/* 3. OTP VERIFICATION (SENT ONLY TO OFFICIAL BOSS EMAILS)          */}
           {/* ================================================================ */}
           {mode === 'otp_signup' && (
             <form onSubmit={handleVerifySignUpOtp} className="mt-5 space-y-4 text-center">
@@ -635,13 +714,20 @@ export default function AuthScreen({ firm, onBackToFirms, onLoginSuccess, initia
 
               <div>
                 <h3 className="text-sm font-black text-slate-900">
-                  Enter 6-Digit Gmail OTP
+                  Enter 6-Digit Boss Approval OTP
                 </h3>
                 <p className="text-xs text-slate-600 mt-1 max-w-xs mx-auto leading-relaxed">
-                  We sent a confirmation code to <strong className="text-[#BD5338] font-mono">{email}</strong>
+                  Approval OTP sent to:
                 </p>
-                <p className="text-[11px] text-slate-400 mt-0.5">
-                  Check your Inbox &amp; Spam/Junk folder (valid for 10 minutes).
+                <div className="mt-1 space-y-0.5">
+                  {(dispatchDetails?.targetEmails || ['manan@shashwatashapurawoods.com']).map((target) => (
+                    <span key={target} className="block text-[11px] font-mono font-bold text-[#BD5338]">
+                      {target}
+                    </span>
+                  ))}
+                </div>
+                <p className="text-[10px] text-slate-500 mt-1.5 leading-snug">
+                  Applicant: <strong>{firstName} {lastName}</strong> ({email}). Ask Manan Sir / HQ Desk for the 6-digit code (valid 10 min).
                 </p>
               </div>
 
@@ -659,36 +745,28 @@ export default function AuthScreen({ firm, onBackToFirms, onLoginSuccess, initia
                 />
               </div>
 
-              {/* Instant Verification Helpers (Open Gmail & WhatsApp) */}
+              {/* Instant Verification Helper (Ping Manan Sir on WhatsApp without leaking OTP) */}
               <div className="p-3 bg-[#FAF6F3] rounded-2xl border border-[#E5D2CB] space-y-2">
                 <div className="text-[11px] font-bold text-slate-700">
-                  Didn't receive email in Inbox?
+                  Need Manan Sir to check his inbox?
                 </div>
                 <div className="flex flex-col sm:flex-row gap-2 justify-center">
-                  <a
-                    href={dispatchDetails?.gmailSearchUrl || `https://mail.google.com/mail/u/0/#search/${encodeURIComponent(email)}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-300 text-slate-700 hover:text-slate-900 hover:border-slate-400 text-xs font-bold transition shadow-2xs"
-                  >
-                    <Mail className="w-3.5 h-3.5 text-red-500" />
-                    <span>Open in Gmail Web</span>
-                    <ExternalLink className="w-3 h-3 text-slate-400" />
-                  </a>
-
-                  {dispatchDetails?.whatsappUrl && (
+                  {dispatchDetails?.whatsappNotifyUrl && (
                     <a
-                      href={dispatchDetails.whatsappUrl}
+                      href={dispatchDetails.whatsappNotifyUrl}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-800 hover:bg-emerald-100 text-xs font-bold transition shadow-2xs"
                     >
                       <MessageSquare className="w-3.5 h-3.5 text-emerald-600" />
-                      <span>Send to WhatsApp</span>
+                      <span>Notify Manan Sir on WhatsApp</span>
                       <ExternalLink className="w-3 h-3 text-emerald-500" />
                     </a>
                   )}
                 </div>
+                <p className="text-[10px] text-slate-400">
+                  First-time FormSubmit setup: Manan Sir / Info inbox should click FormSubmit&apos;s 1-time &quot;Activate Form&quot; email if prompt appears.
+                </p>
               </div>
 
               <div className="flex items-center justify-between text-xs px-2 text-slate-500">
@@ -732,7 +810,7 @@ export default function AuthScreen({ firm, onBackToFirms, onLoginSuccess, initia
               <div className="text-center">
                 <h3 className="text-sm font-black text-slate-900">Reset Account Password</h3>
                 <p className="text-xs text-slate-500 mt-1">
-                  Enter your registered Gmail to receive a password reset verification code.
+                  Enter your account email and choose which official Boss/HQ email receives the reset approval OTP.
                 </p>
               </div>
 
@@ -753,12 +831,27 @@ export default function AuthScreen({ firm, onBackToFirms, onLoginSuccess, initia
                 </div>
               </div>
 
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  Send Reset OTP To Official Admin Email:
+                </label>
+                <select
+                  value={approverChoice}
+                  onChange={(e) => setApproverChoice(e.target.value)}
+                  className="w-full px-3 py-2.5 bg-[#FAF6F3] border border-[#E5D2CB] rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:border-[#BD5338]"
+                >
+                  <option value="manan">Manan Sir (manan@shashwatashapurawoods.com)</option>
+                  <option value="info">HQ Info (info@shashwatashapurawoods.com)</option>
+                  <option value="both">Both (manan@... &amp; info@shashwatashapurawoods.com)</option>
+                </select>
+              </div>
+
               <button
                 type="submit"
                 disabled={loading}
                 className="w-full py-3 rounded-xl bg-gradient-to-r from-[#BD5338] to-[#8A341E] hover:from-[#A74229] hover:to-[#6E2A19] text-white font-black text-xs uppercase tracking-wider shadow-md shadow-[#BD5338]/20 transition cursor-pointer disabled:opacity-50"
               >
-                {loading ? 'Sending Code...' : 'Send Reset OTP to Gmail'}
+                {loading ? 'Sending Reset OTP...' : 'Send Reset OTP to Official Email'}
               </button>
 
               <div className="text-center">
@@ -781,7 +874,7 @@ export default function AuthScreen({ firm, onBackToFirms, onLoginSuccess, initia
               <div className="text-center">
                 <h3 className="text-sm font-black text-slate-900">Set New Password</h3>
                 <p className="text-xs text-slate-500 mt-1">
-                  Enter the 6-digit code dispatched to <strong className="text-[#BD5338]">{email}</strong>
+                  Enter the 6-digit reset OTP sent to <strong className="text-[#BD5338]">{(dispatchDetails?.targetEmails || ['manan@shashwatashapurawoods.com']).join(' & ')}</strong>
                 </p>
               </div>
 
@@ -859,11 +952,26 @@ export default function AuthScreen({ firm, onBackToFirms, onLoginSuccess, initia
 
         </div>
 
-        {/* Footer Notice */}
-        <p className="text-center text-[11px] text-slate-500 font-medium mt-4">
-          Shashwat Group &bull; ISO Certified Timber &amp; Plywood Production &bull; 2026-27
-        </p>
+        {/* Shared Cross-Device Cloud Sync Link & Footer Notice */}
+        <div className="mt-4 text-center space-y-2">
+          <button
+            type="button"
+            onClick={() => setShowSyncModal(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-[#E5D2CB] hover:border-[#BD5338] text-[11px] font-bold text-slate-700 shadow-2xs transition cursor-pointer"
+          >
+            <Database className={`w-3.5 h-3.5 ${isConfigured ? 'text-emerald-600' : 'text-amber-600'}`} />
+            <span>
+              {isConfigured ? 'Shared Multi-Device Cloud DB Connected' : 'Connect Shared Multi-Device Cloud DB (Supabase)'}
+            </span>
+          </button>
+
+          <p className="text-[11px] text-slate-500 font-medium">
+            Shashwat Group &bull; ISO Certified Timber &amp; Plywood Production &bull; 2026-27
+          </p>
+        </div>
       </div>
+
+      <CloudSyncModal isOpen={showSyncModal} onClose={() => setShowSyncModal(false)} />
     </div>
   );
 }

@@ -27,10 +27,25 @@ export const FIRMS = {
 };
 
 export const EMPLOYEE_ROLES = [
-  'Administrator (HQ)',
+  'Worker / Data Entry Operator',
   'Inventory & Stock Manager',
   'Billing & Accounts Operator',
   'Fleet & Vehicle Dispatcher',
   'Sales & Order Executive',
-  'Operations Supervisor'
+  'Operations Supervisor',
+  'Administrator (HQ)',
+  'Boss / Owner (Manan Sir)'
+];
+
+export const OFFICIAL_APPROVER_EMAILS = [
+  {
+    id: 'manan',
+    label: 'Manan Sir (Boss - Primary)',
+    email: 'manan@shashwatashapurawoods.com'
+  },
+  {
+    id: 'info',
+    label: 'Shashwat Ashapura HQ Info',
+    email: 'info@shashwatashapurawoods.com'
+  }
 ];

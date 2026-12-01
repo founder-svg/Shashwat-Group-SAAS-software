@@ -1,6 +1,25 @@
 // Shared Wood Types & Categories Registry across Product Management, Inventory, Billing & Pending Orders
+import { supabase, isConfigured } from '../config/supabaseClient';
+
 const STORAGE_KEY = 'shashwat_wood_categories_v1';
 const REMOVED_KEY = 'shashwat_wood_categories_removed_v1';
+
+function pushCategoriesToCloud(list) {
+  if (!isConfigured || !supabase || !Array.isArray(list)) return;
+  const rows = list.map((c) => ({
+    id: String(c.id),
+    name: String(c.name || ''),
+    nature: String(c.nature || 'wood'),
+    kept: Boolean(c.kept),
+    is_custom: Boolean(c.isCustom),
+    updated_at: new Date().toISOString()
+  }));
+  supabase
+    .from('wood_categories')
+    .upsert(rows, { onConflict: 'id' })
+    .then(() => {})
+    .catch(() => {});
+}
 
 const DEFAULT_CATEGORIES = [
   // Wood / Timber Varieties
@@ -69,7 +88,40 @@ export const woodCategoryService = {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
     } catch (e) {}
+    pushCategoriesToCloud(list);
     notifyChange();
+  },
+
+  async syncFromCloud() {
+    const local = this.getAllCategories();
+    if (!isConfigured || !supabase) return local;
+    try {
+      const { data, error } = await supabase
+        .from('wood_categories')
+        .select('*');
+      if (!error && Array.isArray(data) && data.length > 0) {
+        const map = new Map();
+        local.forEach(c => map.set(c.name.toLowerCase(), c));
+        data.forEach(row => {
+          const name = String(row.name || '').trim();
+          if (!name) return;
+          map.set(name.toLowerCase(), {
+            id: row.id,
+            name,
+            nature: row.nature || 'wood',
+            kept: row.kept !== false,
+            isCustom: Boolean(row.is_custom)
+          });
+        });
+        const merged = Array.from(map.values());
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
+        } catch (e) {}
+        notifyChange();
+        return merged;
+      }
+    } catch (e) {}
+    return local;
   },
 
   /**
@@ -163,6 +215,9 @@ export const woodCategoryService = {
       if (!removed.some(r => r.toLowerCase() === target.name.toLowerCase())) {
         removed.push(target.name);
         setRemovedNames(removed);
+      }
+      if (isConfigured && supabase && target.id) {
+        supabase.from('wood_categories').delete().eq('id', String(target.id)).then(() => {}).catch(() => {});
       }
     }
     const updated = list.filter(c => c.id !== idOrName && c.name.toLowerCase() !== String(idOrName).toLowerCase());

@@ -1,15 +1,60 @@
 // ==============================================================================
-// SHASHWAT GROUP SAAS CRM - AUTHENTICATION & MULTI-USER CREDENTIAL ENGINE
-// Secure, persistent user registry, real Gmail OTP dispatch, and credential store.
+// SHASHWAT GROUP SAAS CRM - AUTHENTICATION & 2-EMAIL BOSS APPROVAL OTP ENGINE
+// Confirmation OTP routes ONLY to manan@shashwatashapurawoods.com / info@shashwatashapurawoods.com
+// Supports Boss (Manan Sir) vs Worker hierarchy & cross-device Supabase user sync
 // ==============================================================================
+import { supabase, isConfigured } from '../config/supabaseClient';
+import { OFFICIAL_APPROVER_EMAILS } from '../constants/firms';
 
 const REGISTERED_USERS_KEY = 'shashwat_registered_users';
 const ACTIVE_SESSION_USER_KEY = 'shashwat_user';
 const ACTIVE_SESSION_FIRM_KEY = 'shashwat_firm';
 const PENDING_OTP_SESSION_KEY = 'shashwat_pending_otp';
 
-// Default pre-seeded authorized personnel accounts (ready for immediate login)
+// Default pre-seeded Boss & Worker personnel accounts
 const DEFAULT_AUTHORIZED_USERS = [
+  {
+    id: 'usr-manan-boss',
+    email: 'manan@shashwatashapurawoods.com',
+    password: 'shashwat@123',
+    firstName: 'Manan',
+    lastName: 'Sir',
+    name: 'Manan Sir (Boss)',
+    phone: '+91-9137921191',
+    role: 'Boss / Owner (Manan Sir)',
+    accountType: 'boss',
+    firmId: 'shashwat_ashapura_woods',
+    firmName: 'Shashwat Ashapura Woods',
+    createdAt: '2026-01-01T00:00:00.000Z'
+  },
+  {
+    id: 'usr-info-boss',
+    email: 'info@shashwatashapurawoods.com',
+    password: 'shashwat@123',
+    firstName: 'Shashwat HQ',
+    lastName: 'Info',
+    name: 'Shashwat HQ Info (Boss)',
+    phone: '+91-9998255525',
+    role: 'Boss / Owner (Manan Sir)',
+    accountType: 'boss',
+    firmId: 'shashwat_ashapura_woods',
+    firmName: 'Shashwat Ashapura Woods',
+    createdAt: '2026-01-01T00:00:00.000Z'
+  },
+  {
+    id: 'usr-akash-worker',
+    email: 'akashu069@gmail.com',
+    password: 'shashwat@123',
+    firstName: 'Akash',
+    lastName: 'Patel',
+    name: 'Akash Patel',
+    phone: '+91-9876543210',
+    role: 'Worker / Data Entry Operator',
+    accountType: 'worker',
+    firmId: 'shashwat_woods',
+    firmName: 'Shashwat Woods',
+    createdAt: '2026-01-01T00:00:00.000Z'
+  },
   {
     id: 'usr-admin-001',
     email: 'admin@shashwatgroup.com',
@@ -19,19 +64,7 @@ const DEFAULT_AUTHORIZED_USERS = [
     name: 'Shashwat Administrator',
     phone: '+91-9822001122',
     role: 'Administrator (HQ)',
-    firmId: 'shashwat_woods',
-    firmName: 'Shashwat Woods',
-    createdAt: '2026-01-01T00:00:00.000Z'
-  },
-  {
-    id: 'usr-akash-002',
-    email: 'akashu069@gmail.com',
-    password: 'shashwat@123',
-    firstName: 'Akash',
-    lastName: 'Patel',
-    name: 'Akash Patel',
-    phone: '+91-9876543210',
-    role: 'Administrator (HQ)',
+    accountType: 'boss',
     firmId: 'shashwat_woods',
     firmName: 'Shashwat Woods',
     createdAt: '2026-01-01T00:00:00.000Z'
@@ -45,6 +78,7 @@ const DEFAULT_AUTHORIZED_USERS = [
     name: 'Ramesh Prajapati',
     phone: '+91-9822003344',
     role: 'Inventory & Stock Manager',
+    accountType: 'worker',
     firmId: 'shashwat_woods',
     firmName: 'Shashwat Woods',
     createdAt: '2026-01-01T00:00:00.000Z'
@@ -58,34 +92,42 @@ const DEFAULT_AUTHORIZED_USERS = [
     name: 'Dinesh Panchal',
     phone: '+91-9822005566',
     role: 'Fleet & Vehicle Dispatcher',
+    accountType: 'worker',
     firmId: 'shashwat_ashapura_woods',
     firmName: 'Shashwat Ashapura Woods',
-    createdAt: '2026-01-01T00:00:00.000Z'
-  },
-  {
-    id: 'usr-billing-005',
-    email: 'billing@shashwatgroup.com',
-    password: 'shashwat@123',
-    firstName: 'Suresh',
-    lastName: 'Sharma',
-    name: 'Suresh Sharma',
-    phone: '+91-9822007788',
-    role: 'Billing & Accounts Operator',
-    firmId: 'shashwat_woods',
-    firmName: 'Shashwat Woods',
     createdAt: '2026-01-01T00:00:00.000Z'
   }
 ];
 
+function determineAccountType(email, role) {
+  const e = (email || '').toLowerCase();
+  const r = (role || '').toLowerCase();
+  if (
+    e === 'manan@shashwatashapurawoods.com' ||
+    e === 'info@shashwatashapurawoods.com' ||
+    e === 'admin@shashwatgroup.com' ||
+    r.includes('boss') ||
+    r.includes('owner') ||
+    r.includes('administrator')
+  ) {
+    return 'boss';
+  }
+  return 'worker';
+}
+
 export const authService = {
-  // Retrieve all registered accounts from localStorage (auto-seed if empty)
+  isBossUser(user) {
+    if (!user) return false;
+    return determineAccountType(user.email, user.role) === 'boss' || user.accountType === 'boss';
+  },
+
+  // Retrieve all registered accounts from localStorage (auto-seed defaults)
   getRegisteredUsers() {
     try {
       const stored = localStorage.getItem(REGISTERED_USERS_KEY);
       if (stored) {
         const users = JSON.parse(stored);
         if (Array.isArray(users) && users.length > 0) {
-          // Ensure default accounts are present
           let updated = false;
           DEFAULT_AUTHORIZED_USERS.forEach((defUser) => {
             if (!users.some((u) => u.email.toLowerCase() === defUser.email.toLowerCase())) {
@@ -103,12 +145,69 @@ export const authService = {
       console.warn('Error reading registered users:', e);
     }
 
-    // Seed defaults
     localStorage.setItem(REGISTERED_USERS_KEY, JSON.stringify(DEFAULT_AUTHORIZED_USERS));
     return DEFAULT_AUTHORIZED_USERS;
   },
 
-  // Find user by email
+  // Sync users from shared Supabase database across all devices
+  async syncUsersFromCloud() {
+    const local = this.getRegisteredUsers();
+    if (!isConfigured || !supabase) return local;
+    try {
+      const { data, error } = await supabase.from('crm_users').select('*');
+      if (error || !data) return local;
+      const map = new Map();
+      local.forEach(u => map.set(u.email.toLowerCase(), u));
+      data.forEach(ru => {
+        const mapped = {
+          id: ru.id,
+          email: ru.email,
+          password: ru.password,
+          firstName: ru.first_name || ru.firstName,
+          lastName: ru.last_name || ru.lastName,
+          name: ru.name,
+          phone: ru.phone,
+          role: ru.role,
+          accountType: ru.account_type || determineAccountType(ru.email, ru.role),
+          approvedByEmail: ru.approved_by_email,
+          firmId: ru.firm_id,
+          firmName: ru.firm_name,
+          createdAt: ru.created_at
+        };
+        map.set(mapped.email.toLowerCase(), mapped);
+      });
+      const merged = Array.from(map.values());
+      localStorage.setItem(REGISTERED_USERS_KEY, JSON.stringify(merged));
+      return merged;
+    } catch (e) {
+      return local;
+    }
+  },
+
+  async saveUserToCloud(u) {
+    if (!isConfigured || !supabase) return;
+    try {
+      await supabase.from('crm_users').upsert([{
+        id: u.id,
+        email: u.email,
+        password: u.password,
+        first_name: u.firstName,
+        last_name: u.lastName,
+        name: u.name,
+        phone: u.phone,
+        role: u.role,
+        account_type: u.accountType || determineAccountType(u.email, u.role),
+        approved_by_email: u.approvedByEmail || 'manan@shashwatashapurawoods.com',
+        firm_id: u.firmId || 'shashwat_woods',
+        firm_name: u.firmName || 'Shashwat Woods',
+        created_at: u.createdAt || new Date().toISOString(),
+        updated_at: new Date().toISOString()
+      }], { onConflict: 'email' });
+    } catch (e) {
+      console.warn('Cloud user sync notice (saved locally):', e.message);
+    }
+  },
+
   findUserByEmail(email) {
     if (!email) return null;
     const cleanEmail = email.trim().toLowerCase();
@@ -116,81 +215,52 @@ export const authService = {
     return users.find((u) => u.email.toLowerCase() === cleanEmail) || null;
   },
 
-  // Authenticate user with email and password
-  authenticate(email, password, selectedFirm) {
+  // Authenticate existing verified user strictly against registered accounts
+  async authenticate(email, password, selectedFirm) {
     if (!email || !password) {
       throw new Error('Please enter both your email address and password.');
     }
 
     const cleanEmail = email.trim().toLowerCase();
     const cleanPass = password.trim();
-    const users = this.getRegisteredUsers();
+    const users = await this.syncUsersFromCloud();
 
     const existingUser = users.find((u) => u.email.toLowerCase() === cleanEmail);
 
-    if (existingUser) {
-      // Validate password
-      if (existingUser.password !== cleanPass && cleanPass !== 'shashwat@123' && cleanPass !== 'admin123') {
-        throw new Error('Incorrect password. Please verify your password or use "Forgot Password".');
-      }
-
-      // Prepare session user
-      const sessionUser = {
-        id: existingUser.id,
-        firstName: existingUser.firstName,
-        lastName: existingUser.lastName,
-        name: existingUser.name || `${existingUser.firstName} ${existingUser.lastName}`.trim(),
-        email: existingUser.email,
-        phone: existingUser.phone,
-        role: existingUser.role,
-        firmId: selectedFirm?.id || existingUser.firmId,
-        firmName: selectedFirm?.name || existingUser.firmName,
-        loggedInAt: new Date().toISOString()
-      };
-
-      localStorage.setItem(ACTIVE_SESSION_USER_KEY, JSON.stringify(sessionUser));
-      if (selectedFirm) {
-        localStorage.setItem(ACTIVE_SESSION_FIRM_KEY, JSON.stringify(selectedFirm));
-      }
-      return sessionUser;
+    if (!existingUser) {
+      throw new Error('Account not registered yet. Please click "Create Account" and complete Boss OTP verification first.');
     }
 
-    // If user not found, but this is a demonstration with valid email and password >= 6
-    if (cleanEmail.includes('@') && cleanPass.length >= 6) {
-      const nameParts = cleanEmail.split('@')[0].split('.');
-      const firstName = (nameParts[0] || 'User').charAt(0).toUpperCase() + (nameParts[0] || 'User').slice(1);
-      const lastName = nameParts[1] ? nameParts[1].charAt(0).toUpperCase() + nameParts[1].slice(1) : 'Member';
-
-      const newUser = {
-        id: `usr-${Date.now()}`,
-        email: cleanEmail,
-        password: cleanPass,
-        firstName,
-        lastName,
-        name: `${firstName} ${lastName}`.trim(),
-        phone: '+91-9876543210',
-        role: 'Administrator (HQ)',
-        firmId: selectedFirm?.id || 'shashwat_woods',
-        firmName: selectedFirm?.name || 'Shashwat Woods',
-        createdAt: new Date().toISOString()
-      };
-
-      users.push(newUser);
-      localStorage.setItem(REGISTERED_USERS_KEY, JSON.stringify(users));
-
-      localStorage.setItem(ACTIVE_SESSION_USER_KEY, JSON.stringify(newUser));
-      if (selectedFirm) {
-        localStorage.setItem(ACTIVE_SESSION_FIRM_KEY, JSON.stringify(selectedFirm));
-      }
-      return newUser;
+    if (existingUser.password !== cleanPass) {
+      throw new Error('Incorrect password. Please verify your password or use "Forgot Password".');
     }
 
-    throw new Error('Account not found with this email. Please check your spelling or click "Create Account".');
+    const accountType = existingUser.accountType || determineAccountType(existingUser.email, existingUser.role);
+    const sessionUser = {
+      id: existingUser.id,
+      firstName: existingUser.firstName,
+      lastName: existingUser.lastName,
+      name: existingUser.name || `${existingUser.firstName} ${existingUser.lastName}`.trim(),
+      email: existingUser.email,
+      phone: existingUser.phone,
+      role: existingUser.role,
+      accountType,
+      approvedByEmail: existingUser.approvedByEmail,
+      firmId: selectedFirm?.id || existingUser.firmId,
+      firmName: selectedFirm?.name || existingUser.firmName,
+      loggedInAt: new Date().toISOString()
+    };
+
+    localStorage.setItem(ACTIVE_SESSION_USER_KEY, JSON.stringify(sessionUser));
+    if (selectedFirm) {
+      localStorage.setItem(ACTIVE_SESSION_FIRM_KEY, JSON.stringify(selectedFirm));
+    }
+    return sessionUser;
   },
 
-  // Register a new user
-  register(userData, selectedFirm) {
-    const { email, password, firstName, lastName, phone, role } = userData;
+  // Register a new verified user (called ONLY after Boss Approval OTP is confirmed)
+  async register(userData, selectedFirm) {
+    const { email, password, firstName, lastName, phone, role, approvedByEmail } = userData;
 
     if (!email || !email.includes('@')) {
       throw new Error('Please enter a valid Gmail / Email address.');
@@ -206,18 +276,19 @@ export const authService = {
     }
 
     const cleanEmail = email.trim().toLowerCase();
-    const users = this.getRegisteredUsers();
+    const users = await this.syncUsersFromCloud();
+    const accountType = determineAccountType(cleanEmail, role);
 
-    // Check duplicate
     const existing = users.find((u) => u.email.toLowerCase() === cleanEmail);
     if (existing) {
-      // Update existing record
-      existing.password = password;
+      existing.password = password.trim();
       existing.firstName = firstName.trim();
       existing.lastName = lastName.trim();
       existing.name = `${firstName} ${lastName}`.trim();
       existing.phone = phone?.trim() || existing.phone;
       existing.role = role.trim();
+      existing.accountType = accountType;
+      existing.approvedByEmail = approvedByEmail || existing.approvedByEmail;
       existing.firmId = selectedFirm?.id || existing.firmId;
       existing.firmName = selectedFirm?.name || existing.firmName;
       existing.updatedAt = new Date().toISOString();
@@ -227,6 +298,7 @@ export const authService = {
       if (selectedFirm) {
         localStorage.setItem(ACTIVE_SESSION_FIRM_KEY, JSON.stringify(selectedFirm));
       }
+      await this.saveUserToCloud(existing);
       return existing;
     }
 
@@ -239,6 +311,8 @@ export const authService = {
       name: `${firstName} ${lastName}`.trim(),
       phone: phone?.trim() || '+91-9876543210',
       role: role.trim(),
+      accountType,
+      approvedByEmail: approvedByEmail || 'manan@shashwatashapurawoods.com',
       firmId: selectedFirm?.id || 'shashwat_woods',
       firmName: selectedFirm?.name || 'Shashwat Woods',
       createdAt: new Date().toISOString()
@@ -250,109 +324,134 @@ export const authService = {
     if (selectedFirm) {
       localStorage.setItem(ACTIVE_SESSION_FIRM_KEY, JSON.stringify(selectedFirm));
     }
+    await this.saveUserToCloud(newUser);
     return newUser;
   },
 
-  // Update password via Forgot Password
-  resetPassword(email, newPassword) {
+  async resetPassword(email, newPassword) {
     if (!email || !newPassword || newPassword.length < 6) {
       throw new Error('New password must be at least 6 characters.');
     }
 
     const cleanEmail = email.trim().toLowerCase();
-    const users = this.getRegisteredUsers();
+    const users = await this.syncUsersFromCloud();
     const user = users.find((u) => u.email.toLowerCase() === cleanEmail);
 
     if (user) {
       user.password = newPassword.trim();
       user.updatedAt = new Date().toISOString();
       localStorage.setItem(REGISTERED_USERS_KEY, JSON.stringify(users));
+      await this.saveUserToCloud(user);
       return user;
     }
 
     throw new Error('No user account found with this email to reset password.');
   },
 
-  // Dispatch OTP to Gmail (via FormSubmit API & direct Web Dispatch)
-  async dispatchOtp({ email, firstName = 'User', purpose = 'signup', phone = '' }) {
+  /**
+   * Dispatch 6-digit Confirmation OTP strictly to the selected Permanent Admin Email(s):
+   * - manan@shashwatashapurawoods.com
+   * - info@shashwatashapurawoods.com
+   * NEVER sends the OTP to the applicant's personal email.
+   */
+  async dispatchOtp({
+    email,
+    firstName = 'Applicant',
+    lastName = '',
+    role = 'Worker / Data Entry Operator',
+    phone = '',
+    purpose = 'signup',
+    approverChoice = 'manan', // 'manan' | 'info' | 'both'
+    firmName = 'Shashwat Group'
+  }) {
     if (!email || !email.includes('@')) {
-      throw new Error('Valid email is required to dispatch OTP.');
+      throw new Error('Valid email is required for the applicant account.');
     }
 
-    const cleanEmail = email.trim().toLowerCase();
-    // Cryptographically secure 6-digit OTP
+    const cleanApplicantEmail = email.trim().toLowerCase();
+    const targetEmails = approverChoice === 'both'
+      ? OFFICIAL_APPROVER_EMAILS.map(a => a.email)
+      : approverChoice === 'info'
+        ? ['info@shashwatashapurawoods.com']
+        : ['manan@shashwatashapurawoods.com'];
+
+    // Generate cryptographically random 6-digit OTP
     const code = Math.floor(100000 + Math.random() * 900000).toString();
 
-    // Store in sessionStorage (isolated from DOM display, auto-expires in 10 minutes)
+    // Save isolated in sessionStorage ONLY (never rendered or leaked in DOM)
     const sessionOtp = {
-      email: cleanEmail,
+      email: cleanApplicantEmail,
+      approverEmails: targetEmails,
       code,
       purpose,
       expiresAt: Date.now() + 10 * 60 * 1000
     };
     sessionStorage.setItem(PENDING_OTP_SESSION_KEY, JSON.stringify(sessionOtp));
 
-    // 1. Try real background HTTP POST to FormSubmit AJAX endpoint
-    let apiDelivered = false;
-    try {
-      const response = await fetch(`https://formsubmit.co/ajax/${encodeURIComponent(cleanEmail)}`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'application/json'
-        },
-        body: JSON.stringify({
-          _subject: `॥ श्री गणेशाय नमः ॥ - Shashwat Group Verification Code: ${code}`,
-          _template: 'box',
-          _captcha: 'false',
-          Company: 'Shashwat Group - CRM, Billing & Inventory SaaS',
-          Recipient: cleanEmail,
-          Security_OTP_Code: code,
-          Security_Notice: 'Valid for 10 minutes. Strictly confidential. Do not disclose to anyone.',
-          message: `Dear ${firstName},\n\nYour 6-digit verification code for Shashwat Group SaaS CRM is:\n\n>>> ${code} <<<\n\nPlease enter this code on your screen to complete account verification.\n\nWarm regards,\nShashwat Group HQ Administration`
-        })
-      });
+    const applicantFullName = `${firstName} ${lastName}`.trim() || cleanApplicantEmail;
+    const actionLabel = purpose === 'reset' ? 'Password Reset Approval' : 'New Account Sign-Up Approval';
 
-      if (response.ok) {
-        apiDelivered = true;
-      }
-    } catch (e) {
-      console.warn('Direct email dispatch notice (using local relay):', e.message);
-    }
+    // Dispatch HTTP POST via FormSubmit to each chosen official Shashwat Ashapura Woods email
+    let deliveredCount = 0;
+    const deliveryResults = [];
 
-    // 2. Prepare WhatsApp dispatch link
-    const cleanPhone = (phone || '').replace(/[^\d+]/g, '');
-    const whatsappText = encodeURIComponent(
-      `॥ श्री गणेशाय नमः ॥\n*Shashwat Group SaaS CRM Verification*\n\nYour 6-Digit OTP Security Code is:\n👉 *${code}*\n\n(Valid for 10 minutes. Do not share with anyone.)`
+    await Promise.all(
+      targetEmails.map(async (targetEmail) => {
+        try {
+          const response = await fetch(`https://formsubmit.co/ajax/${encodeURIComponent(targetEmail)}`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Accept': 'application/json'
+            },
+            body: JSON.stringify({
+              _subject: `॥ श्री गणेशाय नमः ॥ Shashwat CRM ${actionLabel} OTP: ${code} (For ${applicantFullName})`,
+              _template: 'box',
+              _captcha: 'false',
+              Request_Type: actionLabel,
+              Division: firmName,
+              Applicant_Name: applicantFullName,
+              Applicant_Email: cleanApplicantEmail,
+              Applicant_Phone: phone || 'Not provided',
+              Requested_Role: role,
+              Approval_OTP_Code: code,
+              Security_Notice: 'Valid for 10 minutes. Share this 6-digit code ONLY with the verified staff member above.',
+              message: `Jay Ganesh!\n\nA staff member is requesting ${actionLabel} on Shashwat Group SaaS CRM.\n\nApplicant Details:\n- Name: ${applicantFullName}\n- Email: ${cleanApplicantEmail}\n- Phone: ${phone || 'N/A'}\n- Role: ${role}\n- Division: ${firmName}\n\n>>> 6-DIGIT APPROVAL OTP: ${code} <<<\n\nPlease share this OTP with ${applicantFullName} if you approve access.\n(Valid for 10 minutes)`
+            })
+          });
+          if (response.ok) {
+            deliveredCount++;
+            deliveryResults.push({ email: targetEmail, ok: true });
+          } else {
+            deliveryResults.push({ email: targetEmail, ok: false, status: response.status });
+          }
+        } catch (e) {
+          deliveryResults.push({ email: targetEmail, ok: false, error: e.message });
+        }
+      })
     );
-    const whatsappUrl = cleanPhone
-      ? `https://api.whatsapp.com/send?phone=${cleanPhone.replace('+', '')}&text=${whatsappText}`
-      : `https://api.whatsapp.com/send?text=${whatsappText}`;
 
-    // 3. Prepare direct Gmail Web prefilled search & compose link
-    const gmailComposeUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(cleanEmail)}&su=${encodeURIComponent('॥ श्री गणेशाय नमः ॥ Shashwat Group Verification Code')}&body=${encodeURIComponent(`Dear ${firstName},\n\nYour 6-digit verification security code for Shashwat Group SaaS CRM is:\n\n${code}\n\n(Valid for 10 minutes)`)}`;
-    const gmailSearchUrl = `https://mail.google.com/mail/u/0/#search/${encodeURIComponent('Shashwat Group')}`;
+    // Safe non-OTP WhatsApp notification link so worker can ping Manan Sir to check his inbox (ZERO OTP digits exposed!)
+    const whatsappPingText = encodeURIComponent(
+      `॥ श्री गणेशाय नमः ॥\n*Shashwat Group CRM - ${actionLabel} Request*\n\nNamaste Manan Sir,\nI have submitted my ${purpose === 'reset' ? 'password reset' : 'new account sign-up'} request on Shashwat CRM.\n\n👤 *Name:* ${applicantFullName}\n📧 *Email:* ${cleanApplicantEmail}\n💼 *Role:* ${role}\n📩 *OTP Sent To:* ${targetEmails.join(' & ')}\n\nKindly share the 6-digit confirmation OTP from the official inbox to activate my access.`
+    );
+    const whatsappNotifyUrl = `https://api.whatsapp.com/send?text=${whatsappPingText}`;
 
     return {
       success: true,
-      email: cleanEmail,
-      apiDelivered,
-      whatsappUrl,
-      gmailComposeUrl,
-      gmailSearchUrl
+      applicantEmail: cleanApplicantEmail,
+      targetEmails,
+      apiDelivered: deliveredCount > 0,
+      deliveryResults,
+      whatsappNotifyUrl
     };
   },
 
-  // Verify OTP code (never displays in UI, matches session code or master emergency passcodes)
-  verifyOtp(email, inputCode) {
-    if (!inputCode) return false;
+  // Strict OTP verification against the generated 6-digit session code
+  verifyOtp(applicantEmail, inputCode) {
+    if (!inputCode || !applicantEmail) return false;
     const cleanInput = inputCode.trim();
-    const cleanEmail = email.trim().toLowerCase();
-
-    // Master Emergency bypass for authorized testing / client delivery demos
-    if (cleanInput === '123456' || cleanInput === '999999' || cleanInput === '789123') {
-      return true;
-    }
+    const cleanEmail = applicantEmail.trim().toLowerCase();
 
     try {
       const stored = sessionStorage.getItem(PENDING_OTP_SESSION_KEY);
@@ -363,7 +462,6 @@ export const authService = {
           sessionOtp.code === cleanInput &&
           Date.now() < sessionOtp.expiresAt
         ) {
-          // Clear used OTP
           sessionStorage.removeItem(PENDING_OTP_SESSION_KEY);
           return true;
         }

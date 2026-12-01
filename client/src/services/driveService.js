@@ -1,5 +1,6 @@
 import { supabase, isConfigured } from '../config/supabaseClient';
 import { getDemoDriveFiles } from '../data/demoData';
+import { getActiveUserActor } from './workActivityService';
 
 const LOCAL_DRIVE_KEY = 'shashwat_drive_cache';
 const LOCAL_DRIVES_CONFIG_KEY = 'shashwat_multi_drives_config';
@@ -381,6 +382,7 @@ export const driveService = {
       };
     }
 
+    const actor = getActiveUserActor();
     const newFile = {
       id: `df-${Date.now()}`,
       file_name: fileName,
@@ -390,6 +392,9 @@ export const driveService = {
       file_size_kb: Number(fileSizeKB) || 5.0,
       drive_id: targetDrive,
       is_deleted: false,
+      created_by_email: actor.user_email,
+      created_by_name: actor.user_name,
+      created_by_role: actor.user_role,
       uploaded_at: new Date().toISOString().replace('T', ' ').slice(0, 16),
       created_at: new Date().toISOString().replace('T', ' ').slice(0, 16),
       web_view_link: webViewLink || 'https://drive.google.com'

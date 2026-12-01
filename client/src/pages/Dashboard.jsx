@@ -17,16 +17,27 @@ import {
 } from 'lucide-react';
 import { moduleWhatsApp } from '../utils/moduleWhatsAppSharer';
 import WhatsAppModal from '../components/WhatsAppModal';
+import BossWorkMonitor from '../components/BossWorkMonitor';
 import { driveService } from '../services/driveService';
 import { excelExporter } from '../utils/excelExport';
 
 export default function Dashboard({
   firm,
+  user,
+  registeredUsers = [],
+  workLogs = [],
   inventory = [],
   transactions = [],
+  invoices = [],
   vehicles = [],
+  driveFiles = [],
+  challans = [],
+  vendorOrders = [],
+  avgEntries = [],
   onOpenStockMovement,
   onOpenOrderConfirmation,
+  onOpenCloudSync,
+  onRefreshData,
   setActiveTab
 }) {
   const [showDashboardWhatsApp, setShowDashboardWhatsApp] = useState(false);
@@ -300,6 +311,23 @@ export default function Dashboard({
           </div>
         </div>
       </div>
+
+      {/* BOSS WORK MONITOR & TEAM ENTRY LEDGER */}
+      <BossWorkMonitor
+        currentUser={user}
+        users={registeredUsers}
+        logs={workLogs}
+        inventory={inventory}
+        transactions={transactions}
+        invoices={invoices}
+        vehicles={vehicles}
+        driveFiles={driveFiles}
+        challans={challans}
+        vendorOrders={vendorOrders}
+        avgEntries={avgEntries}
+        onOpenCloudSync={onOpenCloudSync}
+        onRefreshData={onRefreshData}
+      />
 
       {/* WHATSAPP REPORT MODAL */}
       {showDashboardWhatsApp && (

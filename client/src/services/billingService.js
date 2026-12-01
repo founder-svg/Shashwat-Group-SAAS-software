@@ -2,6 +2,7 @@ import { supabase, isConfigured } from '../config/supabaseClient';
 import { inventoryService } from './inventoryService';
 import { vehicleService } from './vehicleService';
 import { getDemoInvoices } from '../data/demoData';
+import { getActiveUserActor } from './workActivityService';
 
 const LOCAL_INVOICE_KEY = 'shashwat_invoices_cache';
 
@@ -186,6 +187,7 @@ export const billingService = {
     const invoiceNumber = `INV-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
 
     // Build complete invoice object
+    const actor = getActiveUserActor();
     const newInvoice = {
       id: `inv-${Date.now()}`,
       invoice_number: invoiceNumber,
@@ -209,6 +211,9 @@ export const billingService = {
       payment_method: paymentMethod || 'Bank Transfer',
       notes: notes || '',
       file_size_kb: 5.4,
+      created_by_email: actor.user_email,
+      created_by_name: actor.user_name,
+      created_by_role: actor.user_role,
       items: computedItems
     };
 

@@ -286,3 +286,61 @@ CREATE INDEX IF NOT EXISTS idx_deals_org ON deals(organization_id);
 CREATE INDEX IF NOT EXISTS idx_deals_stage ON deals(stage);
 CREATE INDEX IF NOT EXISTS idx_tasks_assigned ON tasks(assigned_to, status);
 CREATE INDEX IF NOT EXISTS idx_documents_org ON documents(organization_id);
+
+-- ==============================================================================
+-- 13. SHARED CROSS-DEVICE CRM USERS, WORK LOGS & PENDING ORDERS TABLES
+-- ==============================================================================
+
+CREATE TABLE IF NOT EXISTS crm_users (
+    id TEXT PRIMARY KEY,
+    email VARCHAR(255) UNIQUE NOT NULL,
+    password TEXT NOT NULL,
+    first_name VARCHAR(100),
+    last_name VARCHAR(100),
+    name VARCHAR(200),
+    phone VARCHAR(50),
+    role VARCHAR(100) DEFAULT 'Worker / Data Entry Operator',
+    account_type VARCHAR(30) DEFAULT 'worker', -- 'boss' | 'worker'
+    approved_by_email VARCHAR(255),
+    firm_id VARCHAR(100) DEFAULT 'shashwat_woods',
+    firm_name VARCHAR(200) DEFAULT 'Shashwat Woods',
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS work_activity_logs (
+    id TEXT PRIMARY KEY,
+    user_email VARCHAR(255) NOT NULL,
+    user_name VARCHAR(200),
+    user_role VARCHAR(100),
+    account_type VARCHAR(30) DEFAULT 'worker',
+    module VARCHAR(100) NOT NULL,
+    action VARCHAR(100) NOT NULL,
+    item_title TEXT,
+    details TEXT,
+    firm_id VARCHAR(100),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS wood_categories (
+    id TEXT PRIMARY KEY,
+    name VARCHAR(200) NOT NULL,
+    nature VARCHAR(50) DEFAULT 'wood',
+    kept BOOLEAN DEFAULT TRUE,
+    is_custom BOOLEAN DEFAULT TRUE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS pending_orders_sync (
+    id TEXT PRIMARY KEY,
+    record_type VARCHAR(50) NOT NULL, -- 'challan' | 'vendor_order' | 'avg_entry'
+    firm_id VARCHAR(100),
+    payload JSONB NOT NULL,
+    created_by_email VARCHAR(255),
+    created_by_name VARCHAR(200),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_work_logs_user ON work_activity_logs(user_email);
+CREATE INDEX IF NOT EXISTS idx_pending_sync_type ON pending_orders_sync(record_type);

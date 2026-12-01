@@ -1,0 +1,332 @@
+// ==============================================================================
+// SHASHWAT GROUP SAAS CRM - MULTI-PROVIDER FREE EMAIL OTP GATEWAY
+// Priority order:
+//   1. Google Apps Script Web App (100% Free, sends directly from HQ Google account)
+//   2. EmailJS REST API (Free 200 emails/month, works in Browser + Windows .exe)
+//   3. FormSubmit AJAX (Backup for public HTTPS domains after email activation)
+// ==============================================================================
+
+const EMAIL_GATEWAY_CONFIG_KEY = 'shashwat_email_gateway_config';
+const DEFAULT_OFFICIAL_APPROVER = 'info@shashwatashapurawoods.com';
+
+// FormSubmit encrypted token visible in official activation email for info@shashwatashapurawoods.com
+const KNOWN_FORMSUBMIT_ALIASES = {
+  'info@shashwatashapurawoods.com': '3b35ebb86b7411e2134cbfc9871efcdc'
+};
+
+function readUrlBootParams() {
+  if (typeof window === 'undefined') return {};
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const gasUrl = params.get('gas_url') || params.get('otp_url');
+    const ejsService = params.get('ejs_service');
+    const ejsTemplate = params.get('ejs_template');
+    const ejsKey = params.get('ejs_key');
+    const fsToken = params.get('fs_token');
+
+    const incoming = {};
+    if (gasUrl) incoming.gasUrl = gasUrl.trim();
+    if (ejsService) incoming.emailjsServiceId = ejsService.trim();
+    if (ejsTemplate) incoming.emailjsTemplateId = ejsTemplate.trim();
+    if (ejsKey) incoming.emailjsPublicKey = ejsKey.trim();
+    if (fsToken) incoming.formsubmitToken = fsToken.trim();
+
+    if (Object.keys(incoming).length > 0) {
+      const existing = loadStoredConfig();
+      const merged = { ...existing, ...incoming };
+      localStorage.setItem(EMAIL_GATEWAY_CONFIG_KEY, JSON.stringify(merged));
+      return merged;
+    }
+  } catch (e) {}
+  return {};
+}
+
+function loadStoredConfig() {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const raw = localStorage.getItem(EMAIL_GATEWAY_CONFIG_KEY);
+      if (raw) return JSON.parse(raw);
+    }
+  } catch (e) {}
+  return {};
+}
+
+// Apply shareable team query params on boot if present
+readUrlBootParams();
+
+export function getEmailGatewayConfig() {
+  const stored = loadStoredConfig();
+  const envGas = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_GAS_OTP_URL) || '';
+  const envEjsService = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_EMAILJS_SERVICE_ID) || '';
+  const envEjsTemplate = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_EMAILJS_TEMPLATE_ID) || '';
+  const envEjsKey = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_EMAILJS_PUBLIC_KEY) || '';
+  const envFsToken = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_FORMSUBMIT_ALIAS) || '';
+
+  const gasUrl = (stored.gasUrl || envGas || '').trim();
+  const emailjsServiceId = (stored.emailjsServiceId || envEjsService || '').trim();
+  const emailjsTemplateId = (stored.emailjsTemplateId || envEjsTemplate || '').trim();
+  const emailjsPublicKey = (stored.emailjsPublicKey || envEjsKey || '').trim();
+  const formsubmitToken = (stored.formsubmitToken || envFsToken || '').trim();
+  const useFormSubmitAlias = stored.useFormSubmitAlias !== undefined ? Boolean(stored.useFormSubmitAlias) : false;
+
+  const hasGas = /^https:\/\/script\.google\.com\/macros\/s\/.+\/exec/i.test(gasUrl);
+  const hasEmailJs = Boolean(emailjsServiceId && emailjsTemplateId && emailjsPublicKey);
+
+  let activeProvider = 'formsubmit';
+  if (hasGas) activeProvider = 'google_apps_script';
+  else if (hasEmailJs) activeProvider = 'emailjs';
+
+  return {
+    gasUrl,
+    emailjsServiceId,
+    emailjsTemplateId,
+    emailjsPublicKey,
+    formsubmitToken,
+    useFormSubmitAlias,
+    hasGas,
+    hasEmailJs,
+    activeProvider
+  };
+}
+
+export function saveEmailGatewayConfig(config) {
+  const current = loadStoredConfig();
+  const next = {
+    ...current,
+    gasUrl: (config.gasUrl || '').trim(),
+    emailjsServiceId: (config.emailjsServiceId || '').trim(),
+    emailjsTemplateId: (config.emailjsTemplateId || '').trim(),
+    emailjsPublicKey: (config.emailjsPublicKey || '').trim(),
+    formsubmitToken: (config.formsubmitToken || '').trim(),
+    useFormSubmitAlias: Boolean(config.useFormSubmitAlias)
+  };
+  if (typeof localStorage !== 'undefined') {
+    localStorage.setItem(EMAIL_GATEWAY_CONFIG_KEY, JSON.stringify(next));
+  }
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('shashwat-email-gateway-updated'));
+  }
+  return getEmailGatewayConfig();
+}
+
+export function getShareableOtpConfigLink() {
+  if (typeof window === 'undefined') return '';
+  const cfg = getEmailGatewayConfig();
+  const baseUrl = `${window.location.origin}${window.location.pathname}`;
+  const params = new URLSearchParams();
+  if (cfg.gasUrl) params.set('gas_url', cfg.gasUrl);
+  if (cfg.emailjsServiceId && cfg.emailjsTemplateId && cfg.emailjsPublicKey) {
+    params.set('ejs_service', cfg.emailjsServiceId);
+    params.set('ejs_template', cfg.emailjsTemplateId);
+    params.set('ejs_key', cfg.emailjsPublicKey);
+  }
+  if (cfg.formsubmitToken) params.set('fs_token', cfg.formsubmitToken);
+  const qs = params.toString();
+  return qs ? `${baseUrl}?${qs}` : baseUrl;
+}
+
+function buildOtpHtmlBody({ actionLabel, code, applicantFullName, applicantEmail, phone, role, firmName }) {
+  return `
+    <div style="font-family:Segoe UI,Arial,sans-serif;max-width:520px;margin:0 auto;border:2px solid #BD5338;border-radius:16px;overflow:hidden;background:#FAF6F3;">
+      <div style="background:linear-gradient(135deg,#23120B,#8A341E);color:#fff;padding:18px 22px;text-align:center;">
+        <div style="font-size:12px;letter-spacing:2px;color:#F7D6CB;font-weight:700;">॥ श्री गणेशाय नमः ॥</div>
+        <h2 style="margin:6px 0 0;font-size:18px;letter-spacing:0.5px;">Shashwat Group SaaS CRM</h2>
+        <div style="font-size:12px;color:#FDE68A;margin-top:4px;">${actionLabel}</div>
+      </div>
+      <div style="padding:22px;background:#ffffff;">
+        <p style="font-size:13px;color:#334155;margin-top:0;">Namaste Admin Desk,</p>
+        <p style="font-size:13px;color:#334155;">A team member has requested <strong>${actionLabel}</strong> for <strong>${firmName}</strong>:</p>
+        <div style="background:#FDF7F5;border:1px solid #E5D2CB;border-radius:12px;padding:12px 14px;font-size:12px;color:#1E293B;line-height:1.7;">
+          <div><strong>Name:</strong> ${applicantFullName}</div>
+          <div><strong>Email:</strong> ${applicantEmail}</div>
+          <div><strong>Phone:</strong> ${phone || 'Not provided'}</div>
+          <div><strong>Role:</strong> ${role}</div>
+        </div>
+        <div style="margin:20px 0;text-align:center;background:#FAF6F3;border:2px dashed #BD5338;border-radius:14px;padding:16px;">
+          <div style="font-size:11px;text-transform:uppercase;letter-spacing:1.5px;color:#8A341E;font-weight:700;">6-Digit Approval OTP</div>
+          <div style="font-size:32px;font-weight:900;letter-spacing:8px;color:#BD5338;margin-top:6px;font-family:monospace;">${code}</div>
+          <div style="font-size:11px;color:#64748B;margin-top:6px;">Valid for 10 minutes. Share ONLY with verified staff.</div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+async function sendViaGoogleAppsScript(cfg, emailPayload) {
+  // POST with text/plain avoids CORS OPTIONS preflight against script.google.com/macros/s/.../exec
+  const response = await fetch(cfg.gasUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({
+      to: emailPayload.targetEmail,
+      subject: emailPayload.subject,
+      textBody: emailPayload.textBody,
+      htmlBody: emailPayload.htmlBody
+    })
+  });
+
+  const text = await response.text();
+  let parsed = null;
+  try { parsed = JSON.parse(text); } catch (e) {}
+
+  if (!response.ok || (parsed && parsed.ok === false)) {
+    return {
+      ok: false,
+      provider: 'google_apps_script',
+      error: parsed?.error || `Google Apps Script HTTP ${response.status}`
+    };
+  }
+  return { ok: true, provider: 'google_apps_script', email: emailPayload.targetEmail };
+}
+
+async function sendViaEmailJs(cfg, emailPayload) {
+  const response = await fetch('https://api.emailjs.com/api/v1.0/email/send', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      service_id: cfg.emailjsServiceId,
+      template_id: cfg.emailjsTemplateId,
+      user_id: cfg.emailjsPublicKey,
+      template_params: {
+        to_email: emailPayload.targetEmail,
+        subject: emailPayload.subject,
+        otp_code: emailPayload.code,
+        applicant_name: emailPayload.applicantFullName,
+        applicant_email: emailPayload.applicantEmail,
+        applicant_phone: emailPayload.phone || 'Not provided',
+        requested_role: emailPayload.role,
+        firm_name: emailPayload.firmName,
+        action_type: emailPayload.actionLabel,
+        message: emailPayload.textBody
+      }
+    })
+  });
+
+  if (!response.ok) {
+    const errText = await response.text().catch(() => '');
+    return {
+      ok: false,
+      provider: 'emailjs',
+      error: errText || `EmailJS HTTP ${response.status}`
+    };
+  }
+  return { ok: true, provider: 'emailjs', email: emailPayload.targetEmail };
+}
+
+async function sendViaFormSubmit(cfg, emailPayload) {
+  const endpointTarget =
+    (cfg.useFormSubmitAlias && (cfg.formsubmitToken || KNOWN_FORMSUBMIT_ALIASES[emailPayload.targetEmail])) ||
+    emailPayload.targetEmail;
+
+  const response = await fetch(`https://formsubmit.co/ajax/${encodeURIComponent(endpointTarget)}`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Accept': 'application/json'
+    },
+    body: JSON.stringify({
+      _subject: emailPayload.subject,
+      _template: 'box',
+      _captcha: 'false',
+      Request_Type: emailPayload.actionLabel,
+      Division: emailPayload.firmName,
+      Applicant_Name: emailPayload.applicantFullName,
+      Applicant_Email: emailPayload.applicantEmail,
+      Applicant_Phone: emailPayload.phone || 'Not provided',
+      Requested_Role: emailPayload.role,
+      Approval_OTP_Code: emailPayload.code,
+      Security_Notice: 'Valid for 10 minutes. Share this 6-digit code ONLY with the verified staff member above.',
+      message: emailPayload.textBody
+    })
+  });
+
+  const rawText = await response.text().catch(() => '');
+  let parsed = null;
+  try { parsed = JSON.parse(rawText); } catch (e) {}
+
+  // FormSubmit frequently returns HTTP 200 even on failure with { success: "false", message: "..." }
+  const reportedFalse = parsed && 'success' in parsed && String(parsed.success).toLowerCase() !== 'true';
+
+  if (!response.ok || reportedFalse) {
+    const rawMsg = parsed?.message || rawText || `HTTP ${response.status}`;
+    const needsActivation = /activat|local|web server/i.test(rawMsg);
+    return {
+      ok: false,
+      provider: 'formsubmit',
+      needsActivation,
+      error: rawMsg
+    };
+  }
+
+  return { ok: true, provider: 'formsubmit', email: emailPayload.targetEmail };
+}
+
+export const emailGatewayService = {
+  getConfig: getEmailGatewayConfig,
+  saveConfig: saveEmailGatewayConfig,
+  getShareableOtpConfigLink,
+
+  async sendOtpEmail({
+    targetEmail = DEFAULT_OFFICIAL_APPROVER,
+    code,
+    actionLabel,
+    firmName,
+    applicantFullName,
+    applicantEmail,
+    phone,
+    role
+  }) {
+    const cfg = getEmailGatewayConfig();
+    const subject = `॥ श्री गणेशाय नमः ॥ Shashwat CRM ${actionLabel} OTP: ${code} (For ${applicantFullName})`;
+    const textBody =
+      `Jay Ganesh!\n\nA staff member is requesting ${actionLabel} on Shashwat Group SaaS CRM.\n\n` +
+      `Applicant Details:\n` +
+      `- Name: ${applicantFullName}\n` +
+      `- Email: ${applicantEmail}\n` +
+      `- Phone: ${phone || 'N/A'}\n` +
+      `- Role: ${role}\n` +
+      `- Division: ${firmName}\n\n` +
+      `>>> 6-DIGIT APPROVAL OTP: ${code} <<<\n\n` +
+      `Please share this OTP with ${applicantFullName} if you approve access.\n(Valid for 10 minutes)`;
+
+    const htmlBody = buildOtpHtmlBody({
+      actionLabel,
+      code,
+      applicantFullName,
+      applicantEmail,
+      phone,
+      role,
+      firmName
+    });
+
+    const emailPayload = {
+      targetEmail,
+      subject,
+      textBody,
+      htmlBody,
+      code,
+      actionLabel,
+      firmName,
+      applicantFullName,
+      applicantEmail,
+      phone,
+      role
+    };
+
+    try {
+      if (cfg.hasGas) {
+        return await sendViaGoogleAppsScript(cfg, emailPayload);
+      }
+      if (cfg.hasEmailJs) {
+        return await sendViaEmailJs(cfg, emailPayload);
+      }
+      return await sendViaFormSubmit(cfg, emailPayload);
+    } catch (e) {
+      return {
+        ok: false,
+        provider: cfg.activeProvider,
+        error: e?.message || 'Network error while contacting OTP email provider'
+      };
+    }
+  }
+};

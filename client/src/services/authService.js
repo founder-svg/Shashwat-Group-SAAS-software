@@ -5,6 +5,7 @@
 // ==============================================================================
 import { supabase, isConfigured } from '../config/supabaseClient';
 import { OFFICIAL_APPROVER_EMAILS } from '../constants/firms';
+import { emailGatewayService } from './emailGatewayService';
 
 const REGISTERED_USERS_KEY = 'shashwat_registered_users';
 const ACTIVE_SESSION_USER_KEY = 'shashwat_user';
@@ -372,45 +373,44 @@ export const authService = {
     const applicantFullName = `${firstName} ${lastName}`.trim() || cleanApplicantEmail;
     const actionLabel = purpose === 'reset' ? 'Password Reset Approval' : 'New Account Sign-Up Approval';
 
-    // Dispatch HTTP POST via FormSubmit to each chosen official Shashwat Ashapura Woods email
+    // Dispatch OTP via configured Free Email Gateway (Google Apps Script -> EmailJS -> FormSubmit)
     let deliveredCount = 0;
     const deliveryResults = [];
 
     await Promise.all(
       targetEmails.map(async (targetEmail) => {
-        try {
-          const response = await fetch(`https://formsubmit.co/ajax/${encodeURIComponent(targetEmail)}`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'Accept': 'application/json'
-            },
-            body: JSON.stringify({
-              _subject: `॥ श्री गणेशाय नमः ॥ Shashwat CRM ${actionLabel} OTP: ${code} (For ${applicantFullName})`,
-              _template: 'box',
-              _captcha: 'false',
-              Request_Type: actionLabel,
-              Division: firmName,
-              Applicant_Name: applicantFullName,
-              Applicant_Email: cleanApplicantEmail,
-              Applicant_Phone: phone || 'Not provided',
-              Requested_Role: role,
-              Approval_OTP_Code: code,
-              Security_Notice: 'Valid for 10 minutes. Share this 6-digit code ONLY with the verified staff member above.',
-              message: `Jay Ganesh!\n\nA staff member is requesting ${actionLabel} on Shashwat Group SaaS CRM.\n\nApplicant Details:\n- Name: ${applicantFullName}\n- Email: ${cleanApplicantEmail}\n- Phone: ${phone || 'N/A'}\n- Role: ${role}\n- Division: ${firmName}\n\n>>> 6-DIGIT APPROVAL OTP: ${code} <<<\n\nPlease share this OTP with ${applicantFullName} if you approve access.\n(Valid for 10 minutes)`
-            })
-          });
-          if (response.ok) {
-            deliveredCount++;
-            deliveryResults.push({ email: targetEmail, ok: true });
-          } else {
-            deliveryResults.push({ email: targetEmail, ok: false, status: response.status });
-          }
-        } catch (e) {
-          deliveryResults.push({ email: targetEmail, ok: false, error: e.message });
+        const res = await emailGatewayService.sendOtpEmail({
+          targetEmail,
+          code,
+          actionLabel,
+          firmName,
+          applicantFullName,
+          applicantEmail: cleanApplicantEmail,
+          phone,
+          role
+        });
+        if (res.ok) {
+          deliveredCount++;
         }
+        deliveryResults.push({ ...res, email: targetEmail });
       })
     );
+
+    if (deliveredCount === 0) {
+      try {
+        sessionStorage.removeItem(PENDING_OTP_SESSION_KEY);
+      } catch (e) {}
+      const firstErr = deliveryResults[0] || {};
+      const detail = firstErr.error || 'Email gateway did not accept the OTP request.';
+      if (firstErr.needsActivation) {
+        throw new Error(
+          `OTP not sent (${detail}). Either click "ACTIVATE FORM" in ${primaryApprover}'s Gmail inbox for this URL, OR click "Setup Free Email OTP Relay" below to connect Google Apps Script / EmailJS (recommended for localhost & Windows App).`
+        );
+      }
+      throw new Error(
+        `OTP email failed to deliver (${detail}). Click "Setup Free Email OTP Relay" below to configure Google Apps Script or EmailJS.`
+      );
+    }
 
     // Safe non-OTP WhatsApp notification link so worker can ping Manan Sir to check his inbox (ZERO OTP digits exposed!)
     const whatsappPingText = encodeURIComponent(
@@ -422,6 +422,7 @@ export const authService = {
       success: true,
       applicantEmail: cleanApplicantEmail,
       targetEmails,
+      provider: deliveryResults[0]?.provider || 'email_gateway',
       apiDelivered: deliveredCount > 0,
       deliveryResults,
       whatsappNotifyUrl

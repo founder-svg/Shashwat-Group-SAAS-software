@@ -8,12 +8,16 @@ import { authService } from '../services/authService';
 import { SHASHWAT_WOODS_LOGO, SHASHWAT_ASHAPURA_WOODS_LOGO, SHASHWAT_GROUP_LOGO } from '../constants/firmLogos';
 import { EMPLOYEE_ROLES, OFFICIAL_APPROVER_EMAILS } from '../constants/firms';
 import { isConfigured } from '../config/supabaseClient';
+import { getEmailGatewayConfig } from '../services/emailGatewayService';
 import CloudSyncModal from './CloudSyncModal';
+import EmailGatewayModal from './EmailGatewayModal';
 
 export default function AuthScreen({ firm, onBackToFirms, onLoginSuccess, initialMode = 'login' }) {
   // Mode: 'login' | 'signup' | 'otp_signup' | 'forgot_password' | 'otp_reset'
   const [mode, setMode] = useState(initialMode || 'login');
   const [showSyncModal, setShowSyncModal] = useState(false);
+  const [showEmailGatewayModal, setShowEmailGatewayModal] = useState(false);
+  const [emailGatewayCfg, setEmailGatewayCfg] = useState(() => getEmailGatewayConfig());
 
   useEffect(() => {
     if (initialMode) {
@@ -628,9 +632,20 @@ export default function AuthScreen({ firm, onBackToFirms, onLoginSuccess, initia
 
               {/* Single Verified Official Company Email for 6-Digit Approval OTP */}
               <div className="p-3 rounded-2xl bg-[#FDF7F5] border border-[#E5D2CB] space-y-1.5">
-                <label className="block text-[11px] font-black text-[#8A341E] uppercase tracking-wider">
-                  Official Approval OTP Email:
-                </label>
+                <div className="flex items-center justify-between gap-2">
+                  <label className="block text-[11px] font-black text-[#8A341E] uppercase tracking-wider">
+                    Official Approval OTP Email:
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setShowEmailGatewayModal(true)}
+                    className="text-[10px] font-bold text-[#BD5338] hover:underline cursor-pointer"
+                  >
+                    {emailGatewayCfg.hasGas || emailGatewayCfg.hasEmailJs
+                      ? `✓ ${emailGatewayCfg.activeProvider.replace(/_/g, ' ').toUpperCase()}`
+                      : '⚙ Configure Free Relay'}
+                  </button>
+                </div>
                 <div className="flex items-center gap-2.5 p-2.5 rounded-xl border border-[#BD5338] bg-white shadow-2xs text-xs font-bold text-slate-900">
                   <ShieldCheck className="w-4 h-4 text-[#BD5338] shrink-0" />
                   <div className="min-w-0">
@@ -897,18 +912,35 @@ export default function AuthScreen({ firm, onBackToFirms, onLoginSuccess, initia
 
         </div>
 
-        {/* Shared Cross-Device Cloud Sync Link & Footer Notice */}
+        {/* Shared Cross-Device Cloud Sync + Free Email OTP Setup */}
         <div className="mt-4 text-center space-y-2">
-          <button
-            type="button"
-            onClick={() => setShowSyncModal(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-[#E5D2CB] hover:border-[#BD5338] text-[11px] font-bold text-slate-700 shadow-2xs transition cursor-pointer"
-          >
-            <Database className={`w-3.5 h-3.5 ${isConfigured ? 'text-emerald-600' : 'text-amber-600'}`} />
-            <span>
-              {isConfigured ? 'Shared Multi-Device Cloud DB Connected' : 'Connect Shared Multi-Device Cloud DB (Supabase)'}
-            </span>
-          </button>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowSyncModal(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-[#E5D2CB] hover:border-[#BD5338] text-[11px] font-bold text-slate-700 shadow-2xs transition cursor-pointer"
+            >
+              <Database className={`w-3.5 h-3.5 ${isConfigured ? 'text-emerald-600' : 'text-amber-600'}`} />
+              <span>
+                {isConfigured ? 'Cloud DB Connected' : 'Connect Shared Cloud DB'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowEmailGatewayModal(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-[#E5D2CB] hover:border-[#BD5338] text-[11px] font-bold text-slate-700 shadow-2xs transition cursor-pointer"
+            >
+              <Mail className={`w-3.5 h-3.5 ${emailGatewayCfg.hasGas || emailGatewayCfg.hasEmailJs ? 'text-emerald-600' : 'text-[#BD5338]'}`} />
+              <span>
+                {emailGatewayCfg.hasGas
+                  ? 'OTP Relay: Google Script'
+                  : emailGatewayCfg.hasEmailJs
+                    ? 'OTP Relay: EmailJS'
+                    : 'Setup Free Email OTP Relay'}
+              </span>
+            </button>
+          </div>
 
           <p className="text-[11px] text-slate-500 font-medium">
             Shashwat Group &bull; ISO Certified Timber &amp; Plywood Production &bull; 2026-27
@@ -917,6 +949,11 @@ export default function AuthScreen({ firm, onBackToFirms, onLoginSuccess, initia
       </div>
 
       <CloudSyncModal isOpen={showSyncModal} onClose={() => setShowSyncModal(false)} />
+      <EmailGatewayModal
+        isOpen={showEmailGatewayModal}
+        onClose={() => setShowEmailGatewayModal(false)}
+        onSaved={(cfg) => setEmailGatewayCfg(cfg)}
+      />
     </div>
   );
 }

@@ -730,7 +730,7 @@ export default function AuthScreen({ firm, onBackToFirms, onLoginSuccess, initia
                       className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-800 hover:bg-emerald-100 text-xs font-bold transition shadow-2xs"
                     >
                       <MessageSquare className="w-3.5 h-3.5 text-emerald-600" />
-                      <span>Notify Manan Sir on WhatsApp</span>
+                      <span>Notify Manan Sir (+91 91379 21191) on WhatsApp</span>
                       <ExternalLink className="w-3 h-3 text-emerald-500" />
                     </a>
                   )}
@@ -903,6 +903,21 @@ export default function AuthScreen({ firm, onBackToFirms, onLoginSuccess, initia
               >
                 Update Password &amp; Sign In
               </button>
+
+              {dispatchDetails?.whatsappNotifyUrl && (
+                <div className="text-center">
+                  <a
+                    href={dispatchDetails.whatsappNotifyUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-800 hover:bg-emerald-100 text-xs font-bold transition"
+                  >
+                    <MessageSquare className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>Notify Manan Sir (+91 91379 21191) on WhatsApp</span>
+                    <ExternalLink className="w-3 h-3 text-emerald-500" />
+                  </a>
+                </div>
+              )}
 
               <div className="text-center">
                 <button

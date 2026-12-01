@@ -483,7 +483,7 @@ export const authService = {
     const whatsappPingText = encodeURIComponent(
       `॥ श्री गणेशाय नमः ॥\n*Shashwat Group CRM - ${actionLabel} Request*\n\nNamaste Manan Sir,\nI have submitted my ${purpose === 'reset' ? 'password reset' : 'new account sign-up'} request on Shashwat CRM.\n\n👤 *Name:* ${applicantFullName}\n📧 *Email:* ${cleanApplicantEmail}\n💼 *Role:* ${role}\n📩 *OTP Sent To:* ${targetEmails.join(' & ')}\n\nKindly share the 6-digit confirmation OTP from the official inbox to activate my access.`
     );
-    const whatsappNotifyUrl = `https://api.whatsapp.com/send?text=${whatsappPingText}`;
+    const whatsappNotifyUrl = `https://api.whatsapp.com/send?phone=919137921191&text=${whatsappPingText}`;
 
     return {
       success: true,

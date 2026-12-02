@@ -26,7 +26,8 @@ import {
   Cloud,
   CloudOff,
   Crown,
-  UserMinus
+  UserMinus,
+  Menu
 } from 'lucide-react';
 import { isConfigured } from '../config/supabaseClient';
 import { authService } from '../services/authService';
@@ -47,7 +48,8 @@ export default function Navbar({
   inventory = [],
   vehicles = [],
   driveFiles = [],
-  setActiveTab
+  setActiveTab,
+  onToggleMobileMenu
 }) {
   const isAshapura = firm?.id === 'shashwat_ashapura_woods' || firm?.name?.toLowerCase().includes('ashapura');
 
@@ -164,7 +166,7 @@ export default function Navbar({
       if (!q) return true;
       const num = (v.vehicle_number || v.plate || '').toLowerCase();
       const driver = (v.driver_name || '').toLowerCase();
-      const type = (v.type || v.model || '').toLowerCase();
+      const type = (v.vehicle_type || v.type || v.model || '').toLowerCase();
       return num.includes(q) || driver.includes(q) || type.includes(q);
     });
 
@@ -187,9 +189,19 @@ export default function Navbar({
 
   return (
     <header className="no-print bg-white border-b border-[#E5D2CB] sticky top-0 z-30 shrink-0 px-4 sm:px-6 py-2.5 shadow-xs text-slate-800">
-      <div className="flex flex-col md:flex-row items-center justify-between gap-3">
-        {/* Top Left: Active Firm Division Identity & Quick Division Switcher */}
-        <div className="flex items-center space-x-3 self-start md:self-auto">
+      <div className="flex flex-wrap lg:flex-nowrap items-center justify-between gap-2.5">
+        {/* Top Left: Mobile Menu + Active Firm Division Identity */}
+        <div className="flex items-center space-x-2.5 sm:space-x-3 self-start md:self-auto">
+          {onToggleMobileMenu && (
+            <button
+              type="button"
+              onClick={onToggleMobileMenu}
+              className="lg:hidden p-2 rounded-xl border border-[#E5D2CB] bg-[#FAF6F3] text-slate-800 hover:bg-[#F5EBE5] transition cursor-pointer"
+              title="Toggle Navigation Menu"
+            >
+              <Menu className="w-4 h-4" />
+            </button>
+          )}
           {/* Circular Glowing Logo Frame */}
           <div className="relative group shrink-0">
             <div className="absolute -inset-1 bg-gradient-to-r from-[#BD5338] to-[#E87A50] rounded-full blur-xs opacity-70 group-hover:opacity-100 transition duration-300"></div>
@@ -280,7 +292,7 @@ export default function Navbar({
         </div>
 
         {/* Top Right: WhatsApp Summary, Order Confirmation & User Profile */}
-        <div className="flex items-center space-x-2 sm:space-x-3 self-end md:self-auto">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2.5 self-end md:self-auto">
           {/* Quick Order Confirmation (OC) Action Button */}
           {onOpenOrderConfirmation && (
             <button
@@ -425,7 +437,7 @@ export default function Navbar({
       {/* ===================================================================== */}
       {isSearchOpen && (
         <div 
-          className="fixed inset-0 z-50 flex items-start justify-center pt-14 sm:pt-20 px-3 sm:px-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200"
+          className="no-print fixed inset-0 z-50 flex items-start justify-center pt-14 sm:pt-20 px-3 sm:px-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200"
           onClick={() => setIsSearchOpen(false)}
         >
           <div 

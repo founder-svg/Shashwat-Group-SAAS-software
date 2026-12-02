@@ -89,26 +89,29 @@ export const excelExporter = {
   // =========================================================================
   exportProductsToExcel(products = [], firm = {}) {
     const wb = XLSX.utils.book_new();
-    const rows = products.map((p, idx) => ({
-      'Sr. No.': idx + 1,
-      'SKU / Code': p.sku || 'N/A',
-      'Item Name': p.name || 'Unnamed Product',
-      'Category': p.category || 'Timber',
-      'Material Type': p.type || 'wood',
-      'Dimensions': p.dimensions || (p.length && p.width ? `${p.length}ft × ${p.width}"` : 'Standard'),
-      'Length (ft)': p.length || 0,
-      'Width (in)': p.width || 0,
-      'Thickness (in)': p.thickness || (p.height ? p.height : 0),
-      'Pieces / Pcs': p.peace || p.pcs || 1,
-      'Sq. Ft': p.sqft || (p.sq_ft ? p.sq_ft : 0),
-      'CFT Volume': p.cft || 0,
-      'Unit': p.unit || 'CFT',
-      'Cost Price (₹)': Number(p.cost_price || 0),
-      'Selling Price (₹)': Number(p.selling_price || 0),
-      'Current Stock': Number(p.current_stock || 0),
-      'Storage Drive': (p.storage_drive || p.drive_id || 'Drive A').toUpperCase(),
-      'Description / Specifics': p.description || p.specifics || 'N/A'
-    }));
+    const rows = products.map((p, idx) => {
+      const price = Number(p.selling_price ?? p.unit_price ?? p.sheet_price ?? 0);
+      return {
+        'Sr. No.': idx + 1,
+        'SKU / Code': p.sku || 'N/A',
+        'Item Name': p.name || 'Unnamed Product',
+        'Category': p.category || 'Timber',
+        'Material Type': p.item_type || p.type || 'wood',
+        'Dimensions': p.dimensions || (p.length && p.width ? `${p.length}ft × ${p.width}"` : 'Standard'),
+        'Length (ft)': p.length || 0,
+        'Width (in)': p.width || 0,
+        'Thickness (in)': p.thickness ?? p.height ?? 0,
+        'Pieces / Pcs': p.peace ?? p.pieces ?? p.pcs ?? 1,
+        'Sq. Ft': p.sqft ?? p.sq_ft ?? 0,
+        'CFT Volume': p.cft || 0,
+        'Unit': p.unit || 'CFT',
+        'Cost Price (₹)': Number(p.cost_price || 0),
+        'Selling Price (₹)': price,
+        'Current Stock': Number(p.current_stock || 0),
+        'Storage Drive': (p.drive_id || p.storage_drive || 'Drive A').toUpperCase(),
+        'Description / Specifics': p.description || p.specifics || 'N/A'
+      };
+    });
 
     const ws = createBrandedJsonSheet(rows, firm, 'PRODUCT CATALOG MASTER REGISTER');
     XLSX.utils.book_append_sheet(wb, ws, 'Product Catalog');
@@ -125,18 +128,18 @@ export const excelExporter = {
       ['SKU Code', product.sku || 'N/A'],
       ['Item Name', product.name || 'N/A'],
       ['Category', product.category || 'N/A'],
-      ['Material Type', product.type || 'wood'],
+      ['Material Type', product.item_type || product.type || 'wood'],
       ['Dimensions', product.dimensions || 'Standard'],
       ['Length', `${product.length || 0} ft`],
       ['Width', `${product.width || 0} in`],
-      ['Thickness', `${product.thickness || product.height || 0} in`],
-      ['Peace / Pcs', product.peace || 1],
-      ['Sq. Ft', product.sqft || 0],
+      ['Thickness', `${product.thickness ?? product.height ?? 0} in`],
+      ['Peace / Pcs', product.peace ?? product.pieces ?? product.pcs ?? 1],
+      ['Sq. Ft', product.sqft ?? product.sq_ft ?? 0],
       ['CFT Volume', product.cft || 0],
-      ['Selling Price (₹)', Number(product.selling_price || 0)],
+      ['Selling Price (₹)', Number(product.selling_price ?? product.unit_price ?? product.sheet_price ?? 0)],
       ['Cost Price (₹)', Number(product.cost_price || 0)],
       ['Current Stock', `${product.current_stock || 0} ${product.unit || 'CFT'}`],
-      ['Assigned Cloud Drive', (product.storage_drive || 'Drive A').toUpperCase()],
+      ['Assigned Cloud Drive', (product.drive_id || product.storage_drive || 'Drive A').toUpperCase()],
       ['Description', product.description || 'N/A'],
       ['Specifics', product.specifics || 'N/A']
     ];
@@ -165,8 +168,11 @@ export const excelExporter = {
       let secCft = 0;
 
       (sec.rows || []).forEach((r, rIdx) => {
-        const pcs = parseFloat(r.peace || r.pcs) || 0;
-        const sqft = parseFloat(r.sqft || r.sq_ft) || 0;
+        const len = parseFloat(r.length ?? r.size) || 0;
+        const wid = parseFloat(r.width ?? sec.width) || 0;
+        const pcs = parseFloat(r.peace ?? r.pcs) || 0;
+        const computedSqft = (len > 0 && wid > 0 && pcs > 0) ? (len * wid * pcs) / 144 : 0;
+        const sqft = parseFloat(r.sqft || r.sq_ft) || computedSqft;
         const cft = parseFloat(r.cft) || 0;
 
         secPcs += pcs;
@@ -176,9 +182,9 @@ export const excelExporter = {
         rows.push([
           secThickness,
           rIdx + 1,
-          r.vehicle_no || r.vechile_no || 'GJ-12-BW-4821',
-          r.length || 0,
-          r.width || 0,
+          r.vehicle_no || r.vechile_no || '-',
+          len,
+          wid,
           pcs,
           sqft.toFixed(2),
           cft.toFixed(2),
@@ -232,15 +238,15 @@ export const excelExporter = {
     const rows = invoices.map((inv, idx) => ({
       'Sr. No.': idx + 1,
       'Invoice No.': inv.invoice_number || inv.id || 'N/A',
-      'Date': formatDate(inv.created_at || inv.date),
+      'Date': formatDate(inv.invoice_date || inv.created_at || inv.date),
       'Customer Name': inv.customer_name || 'Cash Customer',
       'Customer Phone': inv.customer_phone || 'N/A',
       'Vehicle No': inv.vehicle_number || inv.vehicle_no || 'N/A',
       'Subtotal (₹)': Number(inv.subtotal || 0),
       'Tax / GST (₹)': Number(inv.tax_amount || inv.gst_amount || 0),
-      'Discount (₹)': Number(inv.discount || 0),
+      'Discount (₹)': Number(inv.discount_amount ?? inv.discount ?? 0),
       'Total Amount (₹)': Number(inv.total_amount || 0),
-      'Payment Status': (inv.payment_status || 'PAID').toUpperCase(),
+      'Payment Status': (inv.status || inv.payment_status || 'PAID').toUpperCase(),
       'Storage Drive': (inv.drive_id || 'Drive A').toUpperCase(),
       'Items Count': Array.isArray(inv.items) ? inv.items.length : 1
     }));
@@ -254,11 +260,11 @@ export const excelExporter = {
     const wb = XLSX.utils.book_new();
     const rows = [
       ['INVOICE NO:', invoice.invoice_number || invoice.id || 'N/A'],
-      ['DATE:', formatDate(invoice.created_at || invoice.date)],
+      ['DATE:', formatDate(invoice.invoice_date || invoice.created_at || invoice.date)],
       ['CUSTOMER:', invoice.customer_name || 'Cash Customer'],
       ['PHONE:', invoice.customer_phone || 'N/A'],
       ['VEHICLE NO:', invoice.vehicle_number || invoice.vehicle_no || 'N/A'],
-      ['PAYMENT STATUS:', (invoice.payment_status || 'PAID').toUpperCase()],
+      ['PAYMENT STATUS:', (invoice.status || invoice.payment_status || 'PAID').toUpperCase()],
       ['STORED IN DRIVE:', (invoice.drive_id || 'Drive A').toUpperCase()],
       [],
       ['Sr.', 'Item Description', 'Size / Dimensions', 'Pieces (Pcs)', 'CFT / Sq.Ft', 'Rate / Unit (₹)', 'Amount (₹)']
@@ -267,15 +273,19 @@ export const excelExporter = {
     const items = invoice.items || [];
     let calcTotal = 0;
     items.forEach((it, idx) => {
-      const amt = Number(it.amount || (Number(it.quantity || 1) * Number(it.rate || it.price || 0)));
+      const pcs = Number(it.pieces ?? it.peace ?? it.quantity ?? 1);
+      const sqft = Number(it.sqft ?? it.total_cft ?? it.totalCft ?? it.cft ?? 0);
+      const rate = Number(it.unit_price ?? it.unitPrice ?? it.rate ?? it.price ?? 0);
+      const amt = Number(it.total_price ?? it.totalPrice ?? it.total ?? it.amount ?? (sqft > 0 ? sqft * rate : pcs * rate));
+      const sizeStr = (it.length && it.width) ? `${it.length}ft × ${it.width}"` : (it.size || it.dimensions || 'Standard');
       calcTotal += amt;
       rows.push([
         idx + 1,
-        it.item_name || it.name || 'Material Item',
-        it.size || it.dimensions || 'Standard',
-        it.quantity || it.peace || 1,
-        it.cft || it.sqft || 0,
-        Number(it.rate || it.price || 0),
+        it.item_name || it.itemName || it.name || 'Material Item',
+        sizeStr,
+        pcs,
+        sqft,
+        rate,
         amt
       ]);
     });
@@ -298,16 +308,16 @@ export const excelExporter = {
     const wb = XLSX.utils.book_new();
     const rows = vehicles.map((v, idx) => ({
       'Sr. No.': idx + 1,
-      'Vehicle Number': v.registration_number || v.vehicle_no || 'N/A',
-      'Model / Brand': v.model || 'Commercial Truck',
-      'Vehicle Type': v.type || 'Heavy Carrier',
+      'Vehicle Number': v.vehicle_number || v.registration_number || v.vehicle_no || 'N/A',
+      'Model / Brand': v.model || v.vehicle_type || 'Commercial Truck',
+      'Vehicle Type': v.vehicle_type || v.type || 'Heavy Carrier',
       'Driver Name': v.driver_name || 'Designated Driver',
       'Driver Phone': v.driver_phone || 'N/A',
-      'Capacity (Tons)': v.capacity_tons || v.capacity || 0,
+      'Capacity (kg / Tons)': v.capacity_kg ? `${v.capacity_kg} kg` : (v.capacity_tons || v.capacity || 0),
       'Capacity (CFT)': v.capacity_cft || 0,
       'Current Status': (v.status || 'AVAILABLE').toUpperCase(),
       'Current Destination': v.current_destination || 'Central Yard',
-      'Assigned Storage Drive': (v.assigned_drive || v.drive_id || 'Drive C').toUpperCase(),
+      'Assigned Storage Drive': (v.drive_id || v.assigned_drive || 'Drive C').toUpperCase(),
       'Last Maintenance': formatDate(v.last_service_date),
       'Insurance Expiry': formatDate(v.insurance_expiry)
     }));
@@ -319,25 +329,26 @@ export const excelExporter = {
 
   exportSingleVehiclePassToExcel(vehicle = {}, firm = {}) {
     const wb = XLSX.utils.book_new();
+    const vNo = vehicle.vehicle_number || vehicle.registration_number || vehicle.vehicle_no || 'N/A';
     const data = [
       ['PROPERTY', 'DETAILS'],
-      ['Vehicle Number', vehicle.registration_number || vehicle.vehicle_no || 'N/A'],
-      ['Model / Make', vehicle.model || 'Heavy Hauler'],
-      ['Vehicle Type', vehicle.type || 'Commercial Fleet'],
+      ['Vehicle Number', vNo],
+      ['Model / Make', vehicle.model || vehicle.vehicle_type || 'Heavy Hauler'],
+      ['Vehicle Type', vehicle.vehicle_type || vehicle.type || 'Commercial Fleet'],
       ['Driver Name', vehicle.driver_name || 'Designated Driver'],
       ['Driver Phone', vehicle.driver_phone || 'N/A'],
-      ['Payload Capacity', `${vehicle.capacity_tons || 15} Tons / ${vehicle.capacity_cft || 800} CFT`],
+      ['Payload Capacity', vehicle.capacity_kg ? `${vehicle.capacity_kg} kg` : `${vehicle.capacity_tons || 15} Tons`],
       ['Current Status', (vehicle.status || 'AVAILABLE').toUpperCase()],
       ['Current Route / Yard', vehicle.current_destination || 'Central Timber Yard'],
-      ['Assigned Cloud Drive', (vehicle.assigned_drive || vehicle.drive_id || 'Drive C').toUpperCase()],
+      ['Assigned Cloud Drive', (vehicle.drive_id || vehicle.assigned_drive || 'Drive C').toUpperCase()],
       ['Last Service Date', formatDate(vehicle.last_service_date)],
       ['Insurance Validity', formatDate(vehicle.insurance_expiry)]
     ];
 
-    const ws = createBrandedAoaSheet(data, firm, `VEHICLE LOGISTICS GATE PASS: ${vehicle.registration_number || vehicle.vehicle_no || 'FLEET'}`);
+    const ws = createBrandedAoaSheet(data, firm, `VEHICLE LOGISTICS GATE PASS: ${vNo}`);
     XLSX.utils.book_append_sheet(wb, ws, 'Gate Pass');
-    const vno = (vehicle.registration_number || vehicle.vehicle_no || 'FLEET').replace(/[^a-zA-Z0-9_-]/g, '_');
-    saveWorkbook(wb, `Vehicle_Pass_${vno}.xlsx`);
+    const cleanVno = vNo.replace(/[^a-zA-Z0-9_-]/g, '_');
+    saveWorkbook(wb, `Vehicle_Pass_${cleanVno}.xlsx`);
   },
 
   // =========================================================================
@@ -345,21 +356,26 @@ export const excelExporter = {
   // =========================================================================
   exportInventoryToExcel(items = [], firm = {}) {
     const wb = XLSX.utils.book_new();
-    const rows = items.map((it, idx) => ({
-      'Sr. No.': idx + 1,
-      'SKU / Code': it.sku || 'N/A',
-      'Material Name': it.name || 'Stock Item',
-      'Category': it.category || 'Timber',
-      'Current Stock': Number(it.current_stock || 0),
-      'Unit': it.unit || 'CFT',
-      'Min Stock Alert': Number(it.min_stock || 10),
-      'Stock Health': Number(it.current_stock || 0) <= Number(it.min_stock || 10) ? 'LOW STOCK' : 'HEALTHY',
-      'Cost Price (₹)': Number(it.cost_price || 0),
-      'Selling Price (₹)': Number(it.selling_price || 0),
-      'Total Value (₹)': Number(it.current_stock || 0) * Number(it.selling_price || 0),
-      'Storage Drive': (it.storage_drive || it.drive_id || 'Drive A').toUpperCase(),
-      'Last Restocked': formatDate(it.last_restocked || it.updated_at)
-    }));
+    const rows = items.map((it, idx) => {
+      const reorderLvl = Number(it.min_reorder_level ?? it.min_stock ?? 10);
+      const sellPrice = Number(it.selling_price ?? it.unit_price ?? it.sheet_price ?? 0);
+      const curStock = Number(it.current_stock || 0);
+      return {
+        'Sr. No.': idx + 1,
+        'SKU / Code': it.sku || 'N/A',
+        'Material Name': it.name || 'Stock Item',
+        'Category': it.category || 'Timber',
+        'Current Stock': curStock,
+        'Unit': it.unit || 'CFT',
+        'Min Stock Alert': reorderLvl,
+        'Stock Health': curStock <= reorderLvl ? 'LOW STOCK' : 'HEALTHY',
+        'Cost Price (₹)': Number(it.cost_price || 0),
+        'Selling Price (₹)': sellPrice,
+        'Total Value (₹)': curStock * sellPrice,
+        'Storage Drive': (it.drive_id || it.storage_drive || 'Drive A').toUpperCase(),
+        'Last Restocked': formatDate(it.last_restocked || it.updated_at)
+      };
+    });
 
     const ws = createBrandedJsonSheet(rows, firm, 'WAREHOUSE MASTER INVENTORY REGISTER');
     XLSX.utils.book_append_sheet(wb, ws, 'Master Inventory');
@@ -369,31 +385,50 @@ export const excelExporter = {
   exportStockSheetToExcel({ item, transactions = [], inventory = [], firm }) {
     const wb = XLSX.utils.book_new();
     const title = item ? `STOCK LEDGER: ${item.name} (${item.sku})` : 'WAREHOUSE MASTER STOCK LEDGER';
-    const header = [];
 
-    if (item) {
-      header.push(['Item SKU:', item.sku, 'Current Balance:', `${item.current_stock} ${item.unit || 'CFT'}`]);
-      header.push(['Category:', item.category, 'Selling Rate:', `₹${item.selling_price}`]);
-      header.push([]);
+    if (!item && Array.isArray(inventory) && inventory.length > 0 && transactions.length === 0) {
+      return this.exportInventoryToExcel(inventory, firm);
     }
 
-    const rows = (transactions || []).map((t, idx) => ({
-      'Sr.': idx + 1,
-      'Date': formatDate(t.created_at || t.date),
-      'Transaction Ref': t.reference_number || t.ref_id || 'N/A',
-      'Movement Type': (t.type || 'IN').toUpperCase(),
-      'Material': t.item_name || (item?.name || 'Stock'),
-      'Quantity': Number(t.quantity || 0),
-      'Unit': t.unit || item?.unit || 'CFT',
-      'Party / Vendor / Customer': t.party_name || 'Internal Warehouse',
-      'Vehicle No': t.vehicle_no || 'N/A',
-      'Storage Drive': (t.drive_id || 'Drive B').toUpperCase(),
-      'Notes': t.notes || 'Routine Entry'
-    }));
+    const filteredTrans = item
+      ? (transactions || []).filter(t =>
+          (t.item_id && t.item_id === item.id) ||
+          (t.item_name && t.item_name.toLowerCase() === (item.name || '').toLowerCase()) ||
+          (t.sku && t.sku === item.sku)
+        )
+      : (transactions || []);
 
-    const ws = createBrandedJsonSheet(rows, firm, title);
+    const aoa = [];
+    if (item) {
+      const sellPrice = Number(item.selling_price ?? item.unit_price ?? item.sheet_price ?? 0);
+      aoa.push(['Item SKU:', item.sku || 'N/A', 'Current Balance:', `${item.current_stock ?? 0} ${item.unit || 'pcs'}`]);
+      aoa.push(['Category:', item.category || 'Timber', 'Selling Rate:', `₹${sellPrice.toFixed(2)}`]);
+      aoa.push([]);
+    } else if (Array.isArray(inventory) && inventory.length > 0) {
+      aoa.push(['Total Catalog Items:', inventory.length, 'Total Transactions:', filteredTrans.length]);
+      aoa.push([]);
+    }
+    aoa.push(['Sr.', 'Date', 'Transaction Ref', 'Movement Type', 'Material', 'Quantity', 'Unit', 'Party / Vendor / Customer', 'Vehicle No', 'Storage Drive', 'Notes']);
+    filteredTrans.forEach((t, idx) => {
+      const mv = (t.transaction_type || t.type || 'STOCK_IN').toUpperCase();
+      aoa.push([
+        idx + 1,
+        formatDate(t.transaction_date || t.created_at || t.date),
+        t.reference_number || t.ref_id || 'N/A',
+        mv === 'STOCK_IN' || mv === 'IN' ? 'STOCK IN (+)' : 'STOCK OUT (-)',
+        t.item_name || item?.name || 'Stock',
+        Number(t.quantity || 0),
+        t.unit || item?.unit || 'CFT',
+        t.party_name || 'Internal Warehouse',
+        t.vehicle_no || 'N/A',
+        (t.drive_id || 'Drive B').toUpperCase(),
+        t.notes || 'Routine Entry'
+      ]);
+    });
+
+    const ws = createBrandedAoaSheet(aoa, firm, title);
     XLSX.utils.book_append_sheet(wb, ws, 'Stock Ledger');
-    const name = item ? item.sku : 'Master';
+    const name = item ? (item.sku || item.name || 'Item') : 'Master';
     saveWorkbook(wb, `Stock_Ledger_${name}_${Date.now()}.xlsx`);
   },
 
@@ -402,19 +437,23 @@ export const excelExporter = {
   // =========================================================================
   exportTransactionsToExcel(transactions = [], firm = {}) {
     const wb = XLSX.utils.book_new();
-    const rows = transactions.map((t, idx) => ({
-      'Sr. No.': idx + 1,
-      'Voucher / Ref No': t.reference_number || t.ref_id || `TXN-${idx + 100}`,
-      'Date & Time': formatDate(t.created_at || t.date),
-      'Movement Type': (t.type || 'IN').toUpperCase() === 'IN' ? 'STOCK INWARD (+)' : 'STOCK OUTWARD (-)',
-      'Material Name': t.item_name || 'Timber Stock',
-      'Quantity': Number(t.quantity || 0),
-      'Unit': t.unit || 'CFT',
-      'Party / Contact': t.party_name || 'Warehouse Operations',
-      'Vehicle Number': t.vehicle_no || 'N/A',
-      'Cloud Storage Drive': (t.drive_id || 'Drive B').toUpperCase(),
-      'Remarks / Notes': t.notes || 'Logged Entry'
-    }));
+    const rows = transactions.map((t, idx) => {
+      const mv = (t.transaction_type || t.type || 'STOCK_IN').toUpperCase();
+      const isIn = mv === 'STOCK_IN' || mv === 'IN';
+      return {
+        'Sr. No.': idx + 1,
+        'Voucher / Ref No': t.reference_number || t.ref_id || `TXN-${idx + 100}`,
+        'Date & Time': formatDate(t.transaction_date || t.created_at || t.date),
+        'Movement Type': isIn ? 'STOCK INWARD (+)' : 'STOCK OUTWARD (-)',
+        'Material Name': t.item_name || 'Timber Stock',
+        'Quantity': Number(t.quantity || 0),
+        'Unit': t.unit || 'CFT',
+        'Party / Contact': t.party_name || 'Warehouse Operations',
+        'Vehicle Number': t.vehicle_no || 'N/A',
+        'Cloud Storage Drive': (t.drive_id || 'Drive B').toUpperCase(),
+        'Remarks / Notes': t.notes || 'Logged Entry'
+      };
+    });
 
     const ws = createBrandedJsonSheet(rows, firm, 'STOCK TRANSACTIONS & AUDIT HISTORY VAULT');
     XLSX.utils.book_append_sheet(wb, ws, 'Audit History');
@@ -423,12 +462,14 @@ export const excelExporter = {
 
   exportSingleTransactionVoucherToExcel(t = {}, firm = {}) {
     const wb = XLSX.utils.book_new();
+    const mv = (t.transaction_type || t.type || 'STOCK_IN').toUpperCase();
+    const isIn = mv === 'STOCK_IN' || mv === 'IN';
     const data = [
       ['VOUCHER NO:', t.reference_number || t.ref_id || 'TXN-001'],
-      ['DATE:', formatDate(t.created_at || t.date)],
+      ['DATE:', formatDate(t.transaction_date || t.created_at || t.date)],
       [],
       ['PROPERTY', 'VOUCHER DETAIL'],
-      ['Movement Type', (t.type || 'IN').toUpperCase() === 'IN' ? 'STOCK INWARD (+)' : 'STOCK OUTWARD (-)'],
+      ['Movement Type', isIn ? 'STOCK INWARD (+)' : 'STOCK OUTWARD (-)'],
       ['Material Name', t.item_name || 'Timber'],
       ['Quantity', Number(t.quantity || 0)],
       ['Unit of Measurement', t.unit || 'CFT'],
@@ -454,11 +495,11 @@ export const excelExporter = {
     const stockRows = challans.map((c, idx) => ({
       'Sr.': idx + 1,
       'Challan No': c.challan_number,
-      'Date': c.date,
-      'Movement': c.movement_type === 'IN' ? 'Stock In (+)' : 'Stock Out (-)',
+      'Date': c.challan_date || c.date || formatDate(c.created_at),
+      'Movement': (c.movement_type === 'STOCK_INPUT' || c.movement_type === 'IN') ? 'Stock In (+)' : 'Stock Out (-)',
       'Party / Supplier': c.party_name,
       'Material': c.item_name,
-      'Pieces (Pcs)': c.peace || 1,
+      'Pieces (Pcs)': c.peace ?? c.pieces ?? 1,
       'CFT Volume': c.cft || 0,
       'Vehicle No': c.vehicle_no || 'N/A',
       'Assigned Drive': (c.drive_id || 'Drive A').toUpperCase(),
@@ -474,8 +515,8 @@ export const excelExporter = {
       'Date': a.date,
       'Material': a.item_name,
       'Weighted Value': Number(a.weighted_value || 0),
-      'CFT Volume': Number(a.cft_volume || 0),
-      'Calculated AVG (Weighted / CFT)': Number(a.calculated_avg || 0),
+      'CFT Volume': Number(a.cft ?? a.cft_volume ?? 0),
+      'Calculated AVG (Weighted / CFT)': Number(a.avg ?? a.calculated_avg ?? 0),
       'Unit': a.unit || '₹ / CFT',
       'Storage Drive': (a.drive_id || 'Drive A').toUpperCase(),
       'Notes': a.notes || ''
@@ -511,13 +552,13 @@ export const excelExporter = {
     const rows = challans.map((c, idx) => ({
       'Sr. No.': idx + 1,
       'Challan No': c.challan_number,
-      'Challan Date': c.date,
-      'Movement': c.movement_type === 'IN' ? 'STOCK IN (INWARD +)' : 'STOCK OUT (OUTWARD -)',
+      'Challan Date': c.challan_date || c.date || formatDate(c.created_at),
+      'Movement': (c.movement_type === 'STOCK_INPUT' || c.movement_type === 'IN') ? 'STOCK IN (INWARD +)' : 'STOCK OUT (OUTWARD -)',
       'Party / Consignee': c.party_name,
       'Vehicle Number': c.vehicle_no || 'N/A',
       'Material Name': c.item_name,
       'Dimensions': c.dimensions || `${c.length || 0}ft × ${c.width || 0}"`,
-      'Pieces (Pcs)': c.peace || 1,
+      'Pieces (Pcs)': c.peace ?? c.pieces ?? 1,
       'Sq. Ft': c.sqft || 0,
       'CFT Volume': c.cft || 0,
       'Storage Drive': (c.drive_id || 'Drive A').toUpperCase(),
@@ -532,19 +573,20 @@ export const excelExporter = {
 
   exportSingleChallanToExcel({ challan = {}, firm = {} }) {
     const wb = XLSX.utils.book_new();
+    const isIn = challan.movement_type === 'STOCK_INPUT' || challan.movement_type === 'IN';
     const rows = [
       ['CHALLAN NO:', challan.challan_number || 'N/A'],
-      ['DATE:', challan.date || new Date().toLocaleDateString('en-IN')],
+      ['DATE:', challan.challan_date || challan.date || new Date().toLocaleDateString('en-IN')],
       ['PARTY NAME:', challan.party_name || 'N/A'],
       ['VEHICLE NO:', challan.vehicle_no || 'N/A'],
-      ['MOVEMENT:', challan.movement_type === 'IN' ? 'Stock In (+)' : 'Stock Out (-)'],
+      ['MOVEMENT:', isIn ? 'Stock In (+)' : 'Stock Out (-)'],
       ['STORAGE DRIVE:', (challan.drive_id || 'Drive A').toUpperCase()],
       [],
       ['Material Name', 'Dimensions', 'Pieces (Pcs)', 'Sq. Ft', 'CFT Volume', 'Notes'],
       [
         challan.item_name || 'Timber Planks',
         challan.dimensions || `${challan.length || 0}ft × ${challan.width || 0}"`,
-        challan.peace || 1,
+        challan.peace ?? challan.pieces ?? 1,
         challan.sqft || 0,
         challan.cft || 0,
         challan.notes || 'Routine Challan'
@@ -561,9 +603,9 @@ export const excelExporter = {
           rows.push([
             sec.thickness || `Section ${sIdx + 1}`,
             rIdx + 1,
-            r.length || 0,
-            r.width || 0,
-            r.peace || 0,
+            r.length ?? r.size ?? 0,
+            r.width ?? sec.width ?? 0,
+            r.peace ?? r.pcs ?? 0,
             r.sqft || 0,
             r.cft || 0,
             r.description || ''
@@ -572,7 +614,7 @@ export const excelExporter = {
       });
     }
 
-    const ws = createBrandedAoaSheet(rows, firm, `STOCK ${challan.movement_type === 'IN' ? 'INWARD' : 'OUTWARD'} CHALLAN: ${challan.challan_number || 'DOC'}`);
+    const ws = createBrandedAoaSheet(rows, firm, `STOCK ${isIn ? 'INWARD' : 'OUTWARD'} CHALLAN: ${challan.challan_number || 'DOC'}`);
     XLSX.utils.book_append_sheet(wb, ws, 'Challan');
     const cno = (challan.challan_number || 'CHALLAN').replace(/[^a-zA-Z0-9_-]/g, '_');
     saveWorkbook(wb, `Challan_${cno}.xlsx`);
@@ -587,8 +629,8 @@ export const excelExporter = {
       'Material / Product': a.item_name,
       'Formula Applied': 'AVG = Weighted / CFT',
       'Weighted Value': Number(a.weighted_value || 0),
-      'Total CFT Volume': Number(a.cft_volume || 0),
-      'Calculated AVG Rate': Number(a.calculated_avg || 0),
+      'Total CFT Volume': Number(a.cft ?? a.cft_volume ?? 0),
+      'Calculated AVG Rate': Number(a.avg ?? a.calculated_avg ?? 0),
       'Measurement Unit': a.unit || '₹ / CFT',
       'Storage Drive': (a.drive_id || 'Drive A').toUpperCase(),
       'Remarks': a.notes || ''
@@ -609,8 +651,8 @@ export const excelExporter = {
       ['Material Name', entry.item_name || 'Timber Stock'],
       ['Mathematical Formula', 'AVG = Weighted / CFT'],
       ['Weighted Value (Numerator)', Number(entry.weighted_value || 0)],
-      ['Total CFT Volume (Denominator)', Number(entry.cft_volume || 0)],
-      ['Calculated Average Rate (AVG)', Number(entry.calculated_avg || 0)],
+      ['Total CFT Volume (Denominator)', Number(entry.cft ?? entry.cft_volume ?? 0)],
+      ['Calculated Average Rate (AVG)', Number(entry.avg ?? entry.calculated_avg ?? 0)],
       ['Unit of Calculation', entry.unit || '₹ / CFT'],
       ['Storage Cloud Drive', (entry.drive_id || 'Drive A').toUpperCase()],
       ['Calculation Notes', entry.notes || 'Verified Formula Average']
@@ -711,11 +753,11 @@ export const excelExporter = {
       'Sr. No.': idx + 1,
       'File Name': f.file_name || f.name || 'document.pdf',
       'Assigned Drive': (f.drive_id || 'Drive A').toUpperCase(),
-      'Module / Category': f.category || f.module || 'General',
+      'Module / Category': f.folder_category || f.category || f.module || 'General',
       'File Type': f.file_type || 'PDF',
-      'File Size': f.file_size_display || `${(f.size / 1024).toFixed(1)} KB`,
-      'Uploaded At': formatDate(f.created_at || f.date),
-      'Is Recycled': f.is_recycled ? 'YES (Drive E)' : 'NO (Active Drive)'
+      'File Size': f.file_size_display || (f.file_size_kb !== undefined ? `${Number(f.file_size_kb).toFixed(1)} KB` : (f.size ? `${(Number(f.size) / 1024).toFixed(1)} KB` : '5.0 KB')),
+      'Uploaded At': formatDate(f.uploaded_at || f.created_at || f.date),
+      'Is Recycled': (f.is_deleted || f.is_recycled || f.drive_id === 'recycle_bin') ? 'YES (Drive E)' : 'NO (Active Drive)'
     }));
     const wsFiles = createBrandedJsonSheet(fileRows, firm, 'CLOUD DATA STORAGE MANIFEST & FILE VAULT');
     XLSX.utils.book_append_sheet(wb, wsFiles, 'Files Manifest');
@@ -742,9 +784,14 @@ export const excelExporter = {
     const wb = XLSX.utils.book_new();
 
     const totalBilled = invoices.reduce((sum, inv) => sum + Number(inv.total_amount || 0), 0);
-    const paidInvoices = invoices.filter(inv => inv.payment_status === 'paid');
-    const totalCash = paidInvoices.reduce((sum, inv) => sum + Number(inv.total_amount || 0), 0);
-    const balanceDue = totalBilled - totalCash;
+    const totalCash = invoices.reduce((sum, inv) => {
+      const st = (inv.status || inv.payment_status || '').toUpperCase();
+      if (inv.amount_paid !== undefined && inv.amount_paid !== null) {
+        return sum + Number(inv.amount_paid || 0);
+      }
+      return sum + (st === 'PAID' ? Number(inv.total_amount || 0) : 0);
+    }, 0);
+    const balanceDue = Math.max(0, totalBilled - totalCash);
 
     const summaryData = [
       ['EXECUTIVE METRIC', 'VALUE'],
@@ -840,7 +887,7 @@ export const excelExporter = {
 
     aoaData.push([]); // blank line
     aoaData.push([`Our Bank Details: ${ocData.bankDetails || 'HDFC BANK LTD. A/c - 50200043298367 IFSC - HDFC0000216'}`]);
-    aoaData.push(['Authorised Signatory - Shashwat Group']);
+    aoaData.push([`Authorised Signatory - ${firm?.name || 'Shashwat Group'}`]);
 
     const ws = createBrandedAoaSheet(aoaData, firm, 'ORDER CONFIRMATION');
     XLSX.utils.book_append_sheet(wb, ws, 'Order Confirmation');

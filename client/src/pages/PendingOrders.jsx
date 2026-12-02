@@ -56,10 +56,39 @@ export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfi
   // Stock In / Out view filter: 'ALL' | 'STOCK_INPUT' | 'STOCK_OUTPUT'
   const [stockViewMode, setStockViewMode] = useState('ALL');
 
-  // Data states
-  const [challans, setChallans] = useState(() => pendingOrdersService.getChallans());
-  const [vendorOrders, setVendorOrders] = useState(() => pendingOrdersService.getVendorOrders());
-  const [avgEntries, setAvgEntries] = useState(() => pendingOrdersService.getAvgEntries());
+  // Data states (kept in sync with cloud sync / factory reset / demo reload)
+  const [rawChallans, setRawChallans] = useState(() => pendingOrdersService.getChallans());
+  const [rawVendorOrders, setRawVendorOrders] = useState(() => pendingOrdersService.getVendorOrders());
+  const [rawAvgEntries, setRawAvgEntries] = useState(() => pendingOrdersService.getAvgEntries());
+
+  const refreshPendingState = () => {
+    setRawChallans(pendingOrdersService.getChallans());
+    setRawVendorOrders(pendingOrdersService.getVendorOrders());
+    setRawAvgEntries(pendingOrdersService.getAvgEntries());
+  };
+
+  useEffect(() => {
+    refreshPendingState();
+    const onSyncEvent = () => refreshPendingState();
+    window.addEventListener('shashwat-work-logs-updated', onSyncEvent);
+    window.addEventListener('shashwat-cloud-config-updated', onSyncEvent);
+    window.addEventListener('focus', onSyncEvent);
+    return () => {
+      window.removeEventListener('shashwat-work-logs-updated', onSyncEvent);
+      window.removeEventListener('shashwat-cloud-config-updated', onSyncEvent);
+      window.removeEventListener('focus', onSyncEvent);
+    };
+  }, [firm?.id]);
+
+  // Firm isolation: keep Shashwat Woods and Shashwat Ashapura Woods strictly separate
+  const challans = useMemo(() => rawChallans.filter(c => !firm?.id || !c.firm_id || c.firm_id === firm.id), [rawChallans, firm?.id]);
+  const vendorOrders = useMemo(() => rawVendorOrders.filter(o => !firm?.id || !o.firm_id || o.firm_id === firm.id), [rawVendorOrders, firm?.id]);
+  const avgEntries = useMemo(() => rawAvgEntries.filter(a => !firm?.id || !a.firm_id || a.firm_id === firm.id), [rawAvgEntries, firm?.id]);
+  const [voManualTotal, setVoManualTotal] = useState(false);
+
+  const setChallans = (list) => setRawChallans(list);
+  const setVendorOrders = (list) => setRawVendorOrders(list);
+  const setAvgEntries = (list) => setRawAvgEntries(list);
 
   // Search & Filter state
   const [searchTerm, setSearchTerm] = useState('');
@@ -148,24 +177,47 @@ export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfi
     const l = parseFloat(chLength) || 0;
     const w = parseFloat(chWidth) || 0;
     const t = parseFloat(chThickness) || 0;
-    const p = parseFloat(chPeace) || 1;
-    if (l && w) {
+    const p = chPeace !== '' ? (parseFloat(chPeace) ?? 0) : 1;
+    if (l > 0 && w > 0) {
       setChSqft(((l * (w / 12)) * p).toFixed(2));
+    } else {
+      setChSqft('');
     }
-    if (l && w && t) {
+    if (l > 0 && w > 0 && t > 0) {
       setChCft((((l * w * t) / 144) * p).toFixed(3));
+    } else {
+      setChCft('');
     }
   }, [chLength, chWidth, chThickness, chPeace]);
 
-  // Auto-calculate valuation for Vendor Orders
+  // Auto-calculate Sq.Ft and CFT for Vendor Orders
   useEffect(() => {
-    const p = parseFloat(voPeace) || 0;
-    const r = parseFloat(voRate) || 0;
-    const total = p * r;
-    if (total > 0 && !voTotalAmount) {
-      setVoTotalAmount(total.toString());
+    const l = parseFloat(voLength) || 0;
+    const w = parseFloat(voWidth) || 0;
+    const t = parseFloat(voThickness) || 0;
+    const p = voPeace !== '' ? (parseFloat(voPeace) ?? 0) : 1;
+    if (l > 0 && w > 0) {
+      setVoSqft(((l * (w / 12)) * p).toFixed(2));
+    } else {
+      setVoSqft('');
     }
-  }, [voPeace, voRate]);
+    if (l > 0 && w > 0 && t > 0) {
+      setVoCft((((l * w * t) / 144) * p).toFixed(3));
+    } else {
+      setVoCft('');
+    }
+  }, [voLength, voWidth, voThickness, voPeace]);
+
+  // Auto-calculate valuation for Vendor Orders (updates cleanly until user manually overrides total)
+  useEffect(() => {
+    if (voManualTotal) return;
+    const p = parseFloat(voPeace) || 0;
+    const cftNum = parseFloat(voCft) || 0;
+    const r = parseFloat(voRate) || 0;
+    const qtyBasis = cftNum > 0 ? cftNum : p;
+    const total = Math.round(qtyBasis * r);
+    setVoTotalAmount(total > 0 ? String(total) : '');
+  }, [voPeace, voCft, voRate, voManualTotal]);
 
   // Real-time calculation of AVG = weighted / cft
   useEffect(() => {
@@ -192,12 +244,13 @@ export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfi
 
     const pendingPOs = vendorOrders.filter(o => o.status === 'PENDING' || o.status === 'PARTIALLY_RECEIVED');
     const totalPoAmount = vendorOrders.reduce((s, o) => s + (Number(o.total_amount) || 0), 0);
+    const pendingPoAmount = pendingPOs.reduce((s, o) => s + (Number(o.total_amount) || 0), 0);
     const totalBalanceDue = vendorOrders.reduce((s, o) => s + (Number(o.balance_due) || 0), 0);
     const totalPoPcs = pendingPOs.reduce((s, o) => s + (Number(o.peace) || 0), 0);
     const totalPoCft = pendingPOs.reduce((s, o) => s + (Number(o.cft) || 0), 0);
 
-    // Dynamic Average Calculations: Formula AVG = weighted / cft
-    const avgVendorRate = totalPoCft > 0 ? (totalPoAmount / totalPoCft).toFixed(2) : '0.00';
+    // Dynamic Average Calculations: matched population for pending POs
+    const avgVendorRate = totalPoCft > 0 ? (pendingPoAmount / totalPoCft).toFixed(2) : '0.00';
     const overallAvgResult = (avgEntries.length > 0)
       ? (avgEntries.reduce((s, a) => s + (Number(a.avg) || 0), 0) / avgEntries.length).toFixed(2)
       : '0.00';
@@ -308,7 +361,7 @@ export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfi
     e.preventDefault();
     const w = parseFloat(avgWeighted);
     const c = parseFloat(avgCft);
-    if (!w || !c || c === 0) {
+    if (!w || !c || c <= 0) {
       alert('Please enter valid Weighted Value and CFT (> 0) to calculate AVG = weighted / cft.');
       return;
     }
@@ -438,8 +491,16 @@ export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfi
     // Reset form
     setVoPoNumber('');
     setVoVendorName('');
+    setVoContactPerson('');
     setVoVendorPhone('');
+    setVoVendorAddress('');
+    setVoVendorGstin('');
     setVoItemName('');
+    setVoRate('');
+    setVoTotalAmount('');
+    setVoAdvancePaid('');
+    setVoNotes('');
+    setVoManualTotal(false);
     setVoTallySections([]);
   };
 
@@ -683,7 +744,7 @@ export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfi
                 {kpis.totalPoCft} <span className="text-xs font-normal text-slate-500">CFT</span>
               </span>
               <span className="text-[10px] text-blue-600 font-medium block mt-0.5">
-                Across {kpis.vendorOrdersCount} vendor orders
+                Across {kpis.pendingPOsCount} pending orders
               </span>
             </div>
 
@@ -1119,8 +1180,8 @@ export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfi
                                 onClick={() => onOpenOrderConfirmation && onOpenOrderConfirmation({
                                   firmName,
                                   ocNumber: `OC/26-27/${c.challan_number || '0129'}`,
-                                  customerName: c.party_name || 'Shashwat Woods',
-                                  phone: c.contact_phone || '+91 9825363210',
+                                  customerName: c.party_name || firmName,
+                                  phone: c.party_phone || c.driver_phone || c.contact_phone || '+91 9825363210',
                                   deliveryDays: '7 days',
                                   paymentTerms: '45 days from the date of dispatch',
                                   driveId: c.drive_id || 'drive_a',
@@ -1129,7 +1190,7 @@ export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfi
                                     width: c.width ? `${c.width}"` : '4.0"',
                                     thickness: c.thickness ? `${c.thickness}"` : '1.0"',
                                     length: c.length ? `${c.length}'` : "16.0'",
-                                    pcs: Number(c.pieces || 100),
+                                    pcs: Number(c.peace ?? c.pieces ?? 100),
                                     cft: Number(c.cft || 0),
                                     rate: 700
                                   }]
@@ -1734,20 +1795,20 @@ export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfi
                               type="button"
                               onClick={() => onOpenOrderConfirmation && onOpenOrderConfirmation({
                                 firmName,
-                                ocNumber: `OC/26-27/${o.order_number || '0129'}`,
-                                customerName: o.vendor_name || 'Shashwat Woods',
+                                ocNumber: `OC/26-27/${o.po_number || o.order_number || '0129'}`,
+                                customerName: o.vendor_name || firmName,
                                 phone: o.vendor_phone || '+91 9825363210',
-                                deliveryDays: o.expected_delivery ? `${o.expected_delivery}` : '7 days',
+                                deliveryDays: o.expected_delivery_date || o.expected_delivery || '7 days',
                                 paymentTerms: o.payment_terms || '45 days from the date of dispatch',
                                 driveId: o.drive_id || 'drive_a',
                                 items: [{
-                                  species: o.wood_species || o.item_name || 'Nz/pine',
-                                  width: o.dimensions?.split('x')[0] || '4.0"',
-                                  thickness: '1.0"',
-                                  length: o.dimensions?.split('x')[1] || "16.0'",
-                                  pcs: Number(o.quantity_pieces || 100),
-                                  cft: Number(o.cft_volume || 0),
-                                  rate: Number(o.unit_price || 700)
+                                  species: o.item_name || o.wood_species || 'Nz/pine',
+                                  width: o.width ? `${o.width}"` : '4.0"',
+                                  thickness: o.thickness ? `${o.thickness}"` : '1.0"',
+                                  length: o.length ? `${o.length}'` : "16.0'",
+                                  pcs: Number(o.peace ?? o.pieces ?? o.quantity_pieces ?? 100),
+                                  cft: Number(o.cft ?? o.cft_volume ?? 0),
+                                  rate: Number(o.rate || o.unit_price || (Number(o.total_amount) && Number(o.cft) ? (Number(o.total_amount) / Number(o.cft)).toFixed(0) : 700))
                                 }]
                               })}
                               className="px-2 py-0.5 rounded-md bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-800 text-[10px] font-black transition cursor-pointer"
@@ -2081,7 +2142,10 @@ export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfi
                       type="number"
                       placeholder="e.g. 550"
                       value={voRate}
-                      onChange={(e) => setVoRate(e.target.value)}
+                      onChange={(e) => {
+                        setVoManualTotal(false);
+                        setVoRate(e.target.value);
+                      }}
                       className="w-full text-xs px-2 py-1.5 border border-slate-300 rounded-lg font-mono font-bold"
                     />
                   </div>
@@ -2091,7 +2155,10 @@ export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfi
                       type="number"
                       placeholder="e.g. 275000"
                       value={voTotalAmount}
-                      onChange={(e) => setVoTotalAmount(e.target.value)}
+                      onChange={(e) => {
+                        setVoManualTotal(e.target.value.trim() !== '');
+                        setVoTotalAmount(e.target.value);
+                      }}
                       className="w-full text-xs px-2 py-1.5 border border-slate-300 rounded-lg font-mono font-bold"
                     />
                   </div>

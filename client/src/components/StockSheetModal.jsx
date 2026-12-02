@@ -185,7 +185,7 @@ export default function StockSheetModal({
 
             {/* 4. Excel Download */}
             <button
-              onClick={() => excelExporter.exportStockSheetToExcel({ item, transactions, inventory, firm })}
+              onClick={() => excelExporter.exportStockSheetToExcel({ item, transactions: item && singleStats ? singleStats.transactions : transactions, inventory, firm })}
               type="button"
               className="flex items-center space-x-1.5 px-3 py-1.5 bg-emerald-700 hover:bg-emerald-600 text-white rounded-lg text-xs font-bold transition shadow-sm cursor-pointer"
               title="Download Stock Sheet as Excel (.xlsx)"

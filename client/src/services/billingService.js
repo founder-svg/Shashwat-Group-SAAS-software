@@ -3,31 +3,22 @@ import { inventoryService } from './inventoryService';
 import { vehicleService } from './vehicleService';
 import { getDemoInvoices } from '../data/demoData';
 import { getActiveUserActor } from './workActivityService';
+import { readCachedList, isUuid, trackDeletedSyncId, getDeletedSyncIds } from '../utils/cacheHelpers';
 
 const LOCAL_INVOICE_KEY = 'shashwat_invoices_cache';
+const DELETED_INVOICE_KEY = 'shashwat_deleted_invoice_ids';
 
 function getCachedInvoices() {
-  if (typeof window !== 'undefined' && localStorage.getItem('shashwat_factory_reset_done') === 'true') {
-    const cached = localStorage.getItem(LOCAL_INVOICE_KEY);
-    return cached ? JSON.parse(cached) : [];
-  }
-  const cached = localStorage.getItem(LOCAL_INVOICE_KEY);
-  if (cached) {
-    try { 
-      const parsed = JSON.parse(cached);
-      const filtered = (parsed || []).filter(i => 
-        i && 
-        i.customer_name !== 'Patel Enterprises' && 
-        i.customer_name !== 'Patel Timber Mart' && 
-        i.invoice_number !== 'INV-2026-001' &&
-        !['inv-1', 'inv-demo', '10000000-0000-0000-0000-000000000001'].includes(i.id)
-      );
-      if (filtered.length > 0) return filtered;
-    } catch (e) {}
-  }
-  const demo = getDemoInvoices();
-  saveCachedInvoices(demo);
-  return demo;
+  return readCachedList({
+    key: LOCAL_INVOICE_KEY,
+    seedFn: getDemoInvoices,
+    legacyFilter: (i) =>
+      i &&
+      i.customer_name !== 'Patel Enterprises' &&
+      i.customer_name !== 'Patel Timber Mart' &&
+      i.invoice_number !== 'INV-2026-001' &&
+      !['inv-1', 'inv-demo', '10000000-0000-0000-0000-000000000001'].includes(i.id)
+  });
 }
 
 function saveCachedInvoices(invoices) {
@@ -97,7 +88,9 @@ export const billingService = {
       const invoiceMap = new Map();
       cached.forEach(i => invoiceMap.set(i.invoice_number || i.id, i));
       
+      const deletedIds = getDeletedSyncIds(DELETED_INVOICE_KEY);
       cleanList.forEach(remoteInv => {
+        if (deletedIds.has(String(remoteInv.id)) || deletedIds.has(String(remoteInv.invoice_number))) return;
         const key = remoteInv.invoice_number || remoteInv.id;
         const cachedInv = invoiceMap.get(key);
 
@@ -325,7 +318,7 @@ export const billingService = {
             total_price: Number((it.total_price || 0).toFixed(2))
           }));
 
-          await supabase.from('invoice_items').insert(lineItemRows).catch(() => {});
+          await supabase.from('invoice_items').insert(lineItemRows);
         } else if (invErr) {
           console.warn('Supabase insert notice (stored locally):', invErr.message);
         }
@@ -364,7 +357,7 @@ export const billingService = {
       updatedInv = invoices[idx];
     }
 
-    if (isConfigured && supabase) {
+    if (isConfigured && supabase && isUuid(invoiceId)) {
       try {
         await supabase
           .from('invoices')
@@ -392,7 +385,7 @@ export const billingService = {
       updatedInv = invoices[idx];
     }
 
-    if (isConfigured && supabase) {
+    if (isConfigured && supabase && isUuid(invoiceId)) {
       try {
         await supabase
           .from('invoices')
@@ -406,10 +399,13 @@ export const billingService = {
 
   async deleteInvoice(invoiceId) {
     let invoices = getCachedInvoices();
+    const removed = invoices.find(i => i.id === invoiceId || i.invoice_number === invoiceId);
     invoices = invoices.filter(i => i.id !== invoiceId && i.invoice_number !== invoiceId);
     saveCachedInvoices(invoices);
+    trackDeletedSyncId(DELETED_INVOICE_KEY, invoiceId);
+    if (removed?.invoice_number) trackDeletedSyncId(DELETED_INVOICE_KEY, removed.invoice_number);
 
-    if (isConfigured && supabase) {
+    if (isConfigured && supabase && isUuid(invoiceId)) {
       try {
         await supabase.from('invoice_items').delete().eq('invoice_id', invoiceId);
         await supabase.from('invoices').delete().eq('id', invoiceId);

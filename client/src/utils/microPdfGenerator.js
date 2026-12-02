@@ -11,8 +11,15 @@ import { DEMO_SIZE_PCS_CFT_SECTIONS, DEMO_TALLY_DATE } from '../data/tallyDemoDa
 
 class ClientMicroPdfGenerator {
   escapePdfText(text) {
-    if (!text) return '';
+    if (text === null || text === undefined) return '';
     return String(text)
+      .replace(/₹/g, 'Rs. ')
+      .replace(/×/g, 'x')
+      .replace(/[—–]/g, '-')
+      .replace(/[•·]/g, '*')
+      .replace(/…/g, '...')
+      .replace(/\r?\n/g, ' ')
+      .replace(/[^\x20-\x7E]/g, '')
       .replace(/\\/g, '\\\\')
       .replace(/\(/g, '\\(')
       .replace(/\)/g, '\\)');
@@ -57,14 +64,14 @@ class ClientMicroPdfGenerator {
     const cPhone = invoice.customer_phone || invoice.customerPhone || '';
     const cAddr = invoice.customer_address || invoice.customerAddress || '';
     streamCommands.push(`${grayColor} rg`);
-    streamCommands.push(`BT /F1 8 Tf 40 712 Td (Phone: ${this.escapePdfText(cPhone)} | Address: ${this.escapePdfText(cAddr.slice(0, 45))}) Tj ET`);
+    streamCommands.push(`BT /F1 8 Tf 40 712 Td (Phone: ${this.escapePdfText(cPhone)} | Addr: ${this.escapePdfText(cAddr.slice(0, 32))}) Tj ET`);
 
     // DATE & INVOICE NO Row (Matching client table)
     const vehNo = invoice.vehicle_no || invoice.vehicleNo || 'GJ-18-BW-7236';
     streamCommands.push(`0 0 0 rg`);
     streamCommands.push(`BT /F2 9 Tf 360 740 Td (DATE: ${this.escapePdfText(invoice.invoice_date || invoice.invoiceDate)}) Tj ET`);
     streamCommands.push(`BT /F2 9 Tf 360 726 Td (INVOICE NO: ${this.escapePdfText(invoice.invoice_number || invoice.invoiceNumber)}) Tj ET`);
-    streamCommands.push(`BT /F1 8 Tf 360 712 Td (Vehicle No: ${this.escapePdfText(vehNo)} | Transport: ${this.escapePdfText(invoice.transport || 'ARRANGE')}) Tj ET`);
+    streamCommands.push(`BT /F1 8 Tf 360 712 Td (Veh: ${this.escapePdfText(String(vehNo).slice(0, 14))} | ${this.escapePdfText(String(invoice.transport || 'ARRANGE').slice(0, 14))}) Tj ET`);
 
     // 9-Column Table Header Box per client screenshot
     // Sr.no | vechile no | length | width | peace | sq.ft | description | specific | Total
@@ -107,34 +114,35 @@ class ClientMicroPdfGenerator {
       }];
     }
 
-    items.forEach((item, index) => {
+    items.slice(0, 19).forEach((item, index) => {
       streamCommands.push(`0 0 0 rg`);
       streamCommands.push(`BT /F1 7.5 Tf 47 ${currentY} Td (${index + 1}) Tj ET`);
 
       const rowVeh = item.vehicle_no || item.vehicleNo || vehNo;
-      streamCommands.push(`BT /F1 7.5 Tf 75 ${currentY} Td (${this.escapePdfText(rowVeh.slice(0, 12))}) Tj ET`);
+      streamCommands.push(`BT /F1 7.5 Tf 75 ${currentY} Td (${this.escapePdfText(String(rowVeh).slice(0, 12))}) Tj ET`);
 
-      const len = item.length || '-';
-      const wid = item.width || '-';
-      const pcs = item.pieces || (item.total_cft ? item.quantity : item.quantity) || 1;
+      const len = this.escapePdfText(item.length || '-');
+      const wid = this.escapePdfText(item.width || '-');
+      const pcsVal = item.pieces ?? item.peace ?? (item.total_cft ? item.quantity : item.quantity) ?? 1;
+      const pcs = this.escapePdfText(pcsVal);
       streamCommands.push(`BT /F1 7.5 Tf 147 ${currentY} Td (${len}) Tj ET`);
       streamCommands.push(`BT /F1 7.5 Tf 187 ${currentY} Td (${wid}) Tj ET`);
       streamCommands.push(`BT /F2 7.5 Tf 227 ${currentY} Td (${pcs}) Tj ET`);
 
       // Calculation: length * width * peace / 144
-      const sqftVal = (item.length && item.width && pcs)
-        ? ((Number(item.length) * Number(item.width) * Number(pcs)) / 144)
+      const sqftVal = (item.length && item.width && pcsVal)
+        ? ((Number(item.length) * Number(item.width) * Number(pcsVal)) / 144)
         : (Number(item.sqft || item.total_cft || item.totalCft || 0));
 
       streamCommands.push(`BT /F2 7.5 Tf 265 ${currentY} Td (${sqftVal > 0 ? sqftVal.toFixed(2) : '-'}) Tj ET`);
 
       const desc = item.item_name || item.itemName || 'Timber Plank';
-      streamCommands.push(`BT /F1 7.5 Tf 315 ${currentY} Td (${this.escapePdfText(desc.slice(0, 22))}) Tj ET`);
+      streamCommands.push(`BT /F1 7.5 Tf 315 ${currentY} Td (${this.escapePdfText(String(desc).slice(0, 20))}) Tj ET`);
 
-      const spec = item.item_description || item.itemDescription || item.specific || '-';
-      streamCommands.push(`BT /F1 7.5 Tf 425 ${currentY} Td (${this.escapePdfText(spec.slice(0, 16))}) Tj ET`);
+      const spec = item.item_description || item.itemDescription || item.description || item.specific || '-';
+      streamCommands.push(`BT /F1 7.5 Tf 425 ${currentY} Td (${this.escapePdfText(String(spec).slice(0, 15))}) Tj ET`);
 
-      const rowTot = Number(item.total_price || item.totalPrice || 0);
+      const rowTot = Number(item.total_price ?? item.totalPrice ?? item.total ?? 0);
       streamCommands.push(`BT /F2 7.5 Tf 505 ${currentY} Td (Rs.${rowTot.toFixed(0)}) Tj ET`);
 
       // Grid line
@@ -144,41 +152,60 @@ class ClientMicroPdfGenerator {
       currentY -= 19;
     });
 
-    // Summary Box
+    // Summary Box (each label & value uses its own BT...ET block so coordinates stay absolute!)
     const taxRate = Number(invoice.tax_rate ?? invoice.taxRate ?? 0);
-    const boxHeight = taxRate > 0 ? 95 : 80;
-    const summaryY = Math.max(currentY - 15, 250);
+    const discountAmt = Number(invoice.discount_amount ?? invoice.discount ?? 0);
+    const boxHeight = (taxRate > 0 ? 110 : 94) + (discountAmt > 0 ? 14 : 0);
+    const summaryY = Math.max(currentY - 12, 240);
 
     streamCommands.push(`${lightBg} rg`);
-    streamCommands.push(`350 ${summaryY - boxHeight} 205 ${boxHeight} re f`);
+    streamCommands.push(`345 ${summaryY - boxHeight} 210 ${boxHeight} re f`);
     streamCommands.push(`${borderColor} RG 1 w`);
-    streamCommands.push(`350 ${summaryY - boxHeight} 205 ${boxHeight} re S`);
+    streamCommands.push(`345 ${summaryY - boxHeight} 210 ${boxHeight} re S`);
 
-    const subtotal = Number(invoice.subtotal || 0).toFixed(2);
-    const taxAmount = Number(invoice.tax_amount || invoice.taxAmount || 0).toFixed(2);
-    const grandTotal = Number(invoice.total_amount || invoice.totalAmount || 0).toFixed(2);
-    const amountPaid = Number(invoice.amount_paid || invoice.amountPaid || 0).toFixed(2);
-    const balanceDue = Number(invoice.balance_due || (grandTotal - amountPaid)).toFixed(2);
+    const subtotalNum = Number(invoice.subtotal || 0);
+    const taxNum = Number(invoice.tax_amount ?? invoice.taxAmount ?? 0);
+    const grandNum = Number(invoice.total_amount ?? invoice.totalAmount ?? 0);
+    const paidNum = Number(invoice.amount_paid ?? invoice.amountPaid ?? 0);
+    const balNum = invoice.balance_due !== undefined && invoice.balance_due !== null
+      ? Number(invoice.balance_due)
+      : Math.max(0, grandNum - paidNum);
 
-    let lineOffset = 12;
+    const subtotal = subtotalNum.toFixed(2);
+    const taxAmount = taxNum.toFixed(2);
+    const grandTotal = grandNum.toFixed(2);
+    const amountPaid = paidNum.toFixed(2);
+    const balanceDue = balNum.toFixed(2);
+
+    let lineOffset = 15;
     streamCommands.push(`0 0 0 rg`);
-    streamCommands.push(`BT /F1 9 Tf 360 ${summaryY - lineOffset} Td (Subtotal:) Tj 480 ${summaryY - lineOffset} Td (Rs. ${subtotal}) Tj ET`);
+    streamCommands.push(`BT /F1 8.5 Tf 355 ${summaryY - lineOffset} Td (Subtotal:) Tj ET`);
+    streamCommands.push(`BT /F1 8.5 Tf 462 ${summaryY - lineOffset} Td (Rs. ${subtotal}) Tj ET`);
 
-    // Conditional GST row: Only included when taxRate > 0
     if (taxRate > 0) {
-      lineOffset += 16;
-      streamCommands.push(`BT /F1 9 Tf 360 ${summaryY - lineOffset} Td (GST (${taxRate}%):) Tj 480 ${summaryY - lineOffset} Td (Rs. ${taxAmount}) Tj ET`);
+      lineOffset += 15;
+      streamCommands.push(`BT /F1 8.5 Tf 355 ${summaryY - lineOffset} Td (GST (${taxRate}%):) Tj ET`);
+      streamCommands.push(`BT /F1 8.5 Tf 462 ${summaryY - lineOffset} Td (Rs. ${taxAmount}) Tj ET`);
+    }
+
+    if (discountAmt > 0) {
+      lineOffset += 15;
+      streamCommands.push(`BT /F1 8.5 Tf 355 ${summaryY - lineOffset} Td (Discount:) Tj ET`);
+      streamCommands.push(`BT /F1 8.5 Tf 462 ${summaryY - lineOffset} Td (-Rs. ${discountAmt.toFixed(2)}) Tj ET`);
     }
 
     lineOffset += 18;
-    streamCommands.push(`BT /F2 11 Tf 360 ${summaryY - lineOffset} Td (Grand Total:) Tj 470 ${summaryY - lineOffset} Td (Rs. ${grandTotal}) Tj ET`);
+    streamCommands.push(`BT /F2 10 Tf 355 ${summaryY - lineOffset} Td (Grand Total:) Tj ET`);
+    streamCommands.push(`BT /F2 10 Tf 462 ${summaryY - lineOffset} Td (Rs. ${grandTotal}) Tj ET`);
 
     lineOffset += 16;
-    streamCommands.push(`BT /F1 8 Tf 360 ${summaryY - lineOffset} Td (Amount Paid:) Tj 480 ${summaryY - lineOffset} Td (Rs. ${amountPaid}) Tj ET`);
+    streamCommands.push(`BT /F1 8 Tf 355 ${summaryY - lineOffset} Td (Amount Paid:) Tj ET`);
+    streamCommands.push(`BT /F1 8 Tf 462 ${summaryY - lineOffset} Td (Rs. ${amountPaid}) Tj ET`);
 
-    lineOffset += 14;
+    lineOffset += 15;
     streamCommands.push(`0.8 0.1 0.1 rg`);
-    streamCommands.push(`BT /F2 9 Tf 360 ${summaryY - lineOffset} Td (Balance Due:) Tj 475 ${summaryY - lineOffset} Td (Rs. ${balanceDue}) Tj ET`);
+    streamCommands.push(`BT /F2 8.5 Tf 355 ${summaryY - lineOffset} Td (Balance Due:) Tj ET`);
+    streamCommands.push(`BT /F2 8.5 Tf 462 ${summaryY - lineOffset} Td (Rs. ${balanceDue}) Tj ET`);
 
     // Bottom notes & Signature
     streamCommands.push(`${grayColor} rg`);
@@ -364,8 +391,8 @@ class ClientMicroPdfGenerator {
     streamCommands.push(`BT /F2 15 Tf 50 792 Td (${this.escapePdfText(firmName)}) Tj ET`);
     streamCommands.push(`BT /F2 8 Tf 50 779 Td (${this.escapePdfText(division)}) Tj ET`);
     streamCommands.push(`BT /F1 7.5 Tf 50 766 Td (PLOT NO-163-164, SHOP 1-3, SN-138 NR. VENUS SOCIETY, GANDHIDHAM KUTCH GUJARAT-370205) Tj ET`);
-    streamCommands.push(`BT /F2 8.5 Tf 390 790 Td (STOCK LEDGER & INVENTORY SHEET) Tj ET`);
-    streamCommands.push(`BT /F1 7.5 Tf 390 774 Td (Date: ${today} | Verified Audit Record) Tj ET`);
+    streamCommands.push(`BT /F2 8.5 Tf 372 790 Td (STOCK LEDGER & INVENTORY SHEET) Tj ET`);
+    streamCommands.push(`BT /F1 7.5 Tf 372 774 Td (Date: ${today} | Verified Audit Record) Tj ET`);
 
     if (item) {
       // Single Item Ledger
@@ -450,13 +477,14 @@ class ClientMicroPdfGenerator {
 
       let currentY = 660;
       inventory.slice(0, 20).forEach(it => {
+        if (!it) return;
         streamCommands.push(`0.2 0.2 0.2 rg`);
-        streamCommands.push(`BT /F2 8 Tf 45 ${currentY} Td (${this.escapePdfText(it.sku)}) Tj ET`);
-        streamCommands.push(`BT /F1 8 Tf 130 ${currentY} Td (${this.escapePdfText(it.name.slice(0, 26))}) Tj ET`);
-        streamCommands.push(`BT /F1 8 Tf 280 ${currentY} Td (${this.escapePdfText((it.category || '').slice(0, 20))}) Tj ET`);
-        streamCommands.push(`BT /F1 8 Tf 410 ${currentY} Td (Rs. ${Number(it.cost_price || 0).toFixed(0)}) Tj ET`);
-        streamCommands.push(`BT /F2 8 Tf 460 ${currentY} Td (Rs. ${Number(it.selling_price || 0).toFixed(0)}) Tj ET`);
-        streamCommands.push(`BT /F2 8 Tf 510 ${currentY} Td (${it.current_stock} ${this.escapePdfText(it.unit || 'pcs')}) Tj ET`);
+        streamCommands.push(`BT /F2 8 Tf 45 ${currentY} Td (${this.escapePdfText(it.sku || '-')}) Tj ET`);
+        streamCommands.push(`BT /F1 8 Tf 130 ${currentY} Td (${this.escapePdfText(String(it.name || 'Item').slice(0, 24))}) Tj ET`);
+        streamCommands.push(`BT /F1 8 Tf 280 ${currentY} Td (${this.escapePdfText(String(it.category || '').slice(0, 18))}) Tj ET`);
+        streamCommands.push(`BT /F1 8 Tf 405 ${currentY} Td (Rs. ${Number(it.cost_price || 0).toFixed(0)}) Tj ET`);
+        streamCommands.push(`BT /F2 8 Tf 455 ${currentY} Td (Rs. ${Number(it.selling_price ?? it.unit_price ?? it.sheet_price ?? 0).toFixed(0)}) Tj ET`);
+        streamCommands.push(`BT /F2 8 Tf 500 ${currentY} Td (${Number(it.current_stock || 0)} ${this.escapePdfText(String(it.unit || 'pcs').slice(0, 6))}) Tj ET`);
         currentY -= 16;
       });
     }
@@ -988,7 +1016,7 @@ class ClientMicroPdfGenerator {
     streamCommands.push(`BT /F2 8.5 Tf 55 515 Td (Remarks / Instructions:) Tj ET`);
     streamCommands.push(`BT /F1 8 Tf 55 500 Td (${this.escapePdfText(challan.description || 'Verified delivery as per timber measurement lot standards.')}) Tj ET`);
 
-    streamCommands.push(`BT /F2 8.5 Tf 55 460 Td (Receiver Signature &amp; Stamp) Tj ET`);
+    streamCommands.push(`BT /F2 8.5 Tf 55 460 Td (Receiver Signature & Stamp) Tj ET`);
     streamCommands.push(`BT /F2 8.5 Tf 380 460 Td (For ${this.escapePdfText(firmName)}) Tj ET`);
 
     // Bottom Bar
@@ -1147,16 +1175,16 @@ class ClientMicroPdfGenerator {
     streamCommands.push(`BT /F2 8.5 Tf 340 790 Td (AVERAGE ANALYSIS CERTIFICATE) Tj ET`);
     streamCommands.push(`BT /F1 7.5 Tf 340 774 Td (Formula: AVG = WEIGHTED / CFT) Tj ET`);
 
-    // Document Details Box
+    // Document Details Box (positioned cleanly below 760..810 header banner)
     streamCommands.push(`0.95 0.97 1 rg`);
-    streamCommands.push(`40 700 515 65 re f`);
+    streamCommands.push(`40 685 515 65 re f`);
     streamCommands.push(`0.8 0.85 0.95 RG 1 w`);
-    streamCommands.push(`40 700 515 65 re s`);
+    streamCommands.push(`40 685 515 65 re s`);
 
     streamCommands.push(`0 0 0 rg`);
-    streamCommands.push(`BT /F2 10.5 Tf 55 745 Td (Analysis Ref: ${this.escapePdfText(entry.batch_ref || 'AVG-REF')}) Tj ET`);
-    streamCommands.push(`BT /F1 9 Tf 55 728 Td (Date: ${this.escapePdfText(entry.date || 'Today')}   |   Storage Drive: ${this.escapePdfText(driveName)}) Tj ET`);
-    streamCommands.push(`BT /F1 9 Tf 55 711 Td (Material / Lot: ${this.escapePdfText(entry.item_name || 'Timber & Plywood Consignment')}) Tj ET`);
+    streamCommands.push(`BT /F2 10.5 Tf 55 732 Td (Analysis Ref: ${this.escapePdfText(entry.batch_ref || 'AVG-REF')}) Tj ET`);
+    streamCommands.push(`BT /F1 9 Tf 55 715 Td (Date: ${this.escapePdfText(entry.date || 'Today')}   |   Storage Drive: ${this.escapePdfText(driveName)}) Tj ET`);
+    streamCommands.push(`BT /F1 9 Tf 55 698 Td (Material / Lot: ${this.escapePdfText(entry.item_name || 'Timber & Plywood Consignment')}) Tj ET`);
 
     // Formula Callout Card
     streamCommands.push(`0.9 0.94 1 rg`);
@@ -1236,8 +1264,8 @@ class ClientMicroPdfGenerator {
     streamCommands.push(`BT /F2 15 Tf 50 792 Td (${this.escapePdfText(firmName)}) Tj ET`);
     streamCommands.push(`BT /F2 8 Tf 50 779 Td (${this.escapePdfText(division)}) Tj ET`);
     streamCommands.push(`BT /F1 7.5 Tf 50 766 Td (PLOT NO-163-164, GANDHIDHAM KUTCH GUJARAT | Mo: +91-9137921191, +91-9998255525) Tj ET`);
-    streamCommands.push(`BT /F2 10 Tf 395 788 Td (ORDER CONFIRMATION) Tj ET`);
-    streamCommands.push(`BT /F1 8 Tf 395 772 Td (OC NO: ${this.escapePdfText(ocNo)} | Date: ${this.escapePdfText(ocDate)}) Tj ET`);
+    streamCommands.push(`BT /F2 10 Tf 378 788 Td (ORDER CONFIRMATION) Tj ET`);
+    streamCommands.push(`BT /F1 8 Tf 378 772 Td (OC NO: ${this.escapePdfText(ocNo)} | ${this.escapePdfText(ocDate)}) Tj ET`);
 
     // Party & OC Details Box
     streamCommands.push(`0.96 0.97 0.98 rg`);

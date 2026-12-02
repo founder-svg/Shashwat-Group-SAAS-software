@@ -64,15 +64,19 @@ export default function OrderConfirmationModal({
     }
   ]);
 
-  // Synchronize on modal open with incoming initialData
+  // Track open transition so parent re-renders NEVER wipe active edits or increment OC sequence
+  const wasOpenRef = useRef(false);
+
+  // Synchronize ONLY when modal transitions from closed -> open
   useEffect(() => {
-    if (isOpen) {
+    if (isOpen && !wasOpenRef.current) {
+      wasOpenRef.current = true;
       const generatedNo = initialData.ocNumber || orderConfirmationEngine.generateOcNumber();
       const todayStr = initialData.ocDate || new Date().toISOString().split('T')[0];
       setOcNumber(generatedNo);
       setOcDate(todayStr);
       setDeliveryDays(initialData.deliveryDays || '7 days');
-      setCustomerName(initialData.customerName || initialData.customer || initialData.vendorName || initialData.client || 'Shashwat Woods');
+      setCustomerName(initialData.customerName || initialData.customer || initialData.vendorName || initialData.client || firmName);
       setStateName(initialData.state || 'Gujarat');
       setAgainstQuote(initialData.againstQuote || orderConfirmationEngine.generateQuoteReference(generatedNo, todayStr));
       setCustomerPhone(initialData.phone || initialData.customerPhone || initialData.vendorPhone || '+91 9825363210');
@@ -80,6 +84,7 @@ export default function OrderConfirmationModal({
       setBankDetails(initialData.bankDetails || 'HDFC BANK LTD. A/c - 50200043298367 IFSC - HDFC0000216');
       setSelectedDrive(initialData.driveId || initialData.storage_drive || 'drive_a');
       setSaveSuccessMsg('');
+      setIsEditing(false);
 
       // If initialData contains item rows (from bill, pending order or inventory)
       if (initialData.items && Array.isArray(initialData.items) && initialData.items.length > 0) {
@@ -94,17 +99,24 @@ export default function OrderConfirmationModal({
           amount: Number(it.amount || 0)
         })));
       }
+    } else if (!isOpen) {
+      wasOpenRef.current = false;
     }
-  }, [isOpen, initialData]);
+  }, [isOpen, initialData, firmName]);
 
-  // Mark body for print stylesheet ONLY when modal is actively open
+  // Mark body for print stylesheet + Escape key close ONLY when modal is actively open
   useEffect(() => {
     if (!isOpen) return;
     document.body.classList.add('modal-printable-active');
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
     return () => {
       document.body.classList.remove('modal-printable-active');
+      window.removeEventListener('keydown', onKeyDown);
     };
-  }, [isOpen]);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -186,7 +198,12 @@ export default function OrderConfirmationModal({
   };
 
   return createPortal(
-    <div className="printable-modal-overlay fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-900/80 backdrop-blur-xs overflow-y-auto">
+    <div
+      className="printable-modal-overlay fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-900/80 backdrop-blur-xs overflow-y-auto"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
       <div className="printable-modal-card relative w-full max-w-4xl bg-white rounded-3xl shadow-2xl border-2 border-[#E5D2CB] flex flex-col max-h-[96vh] overflow-hidden my-auto animate-in fade-in duration-200">
 
         {/* ================================================================= */}
@@ -610,12 +627,12 @@ export default function OrderConfirmationModal({
               </div>
 
               <div className="flex justify-between py-1.5 px-3 border-b border-slate-200">
-                <span className="text-slate-600">CGST (9%):</span>
+                <span className="text-slate-600">CGST ({taxRate / 2}%):</span>
                 <span className="font-mono font-bold">{totals.cgst.toLocaleString('en-IN')}</span>
               </div>
 
               <div className="flex justify-between py-1.5 px-3 border-b border-slate-200">
-                <span className="text-slate-600">SGST (9%):</span>
+                <span className="text-slate-600">SGST ({taxRate / 2}%):</span>
                 <span className="font-mono font-bold">{totals.sgst.toLocaleString('en-IN')}</span>
               </div>
 

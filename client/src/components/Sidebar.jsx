@@ -9,12 +9,14 @@ import {
   Building2,
   ExternalLink,
   Sparkles,
-  Clock
+  Clock,
+  Menu,
+  X
 } from 'lucide-react';
 import { SHASHWAT_WOODS_LOGO, SHASHWAT_ASHAPURA_WOODS_LOGO } from '../constants/firmLogos';
 import wixfoxLogo from '../assets/wixfox-logo.png';
 
-export default function Sidebar({ activeTab, setActiveTab, firm }) {
+export default function Sidebar({ activeTab, setActiveTab, firm, mobileOpen = false, onCloseMobile }) {
   // Modules per client specification: Invoice & Billing replaced with Pending Orders.
   const modules = [
     { id: 'dashboard', number: '1', label: 'Dashboard', icon: LayoutDashboard },
@@ -26,8 +28,22 @@ export default function Sidebar({ activeTab, setActiveTab, firm }) {
     { id: 'history', number: '7', label: 'History', icon: History },
   ];
 
+  const handleNavClick = (id) => {
+    setActiveTab(id);
+    if (onCloseMobile) onCloseMobile();
+  };
+
   return (
-    <aside className="no-print w-64 bg-[#23120B] text-slate-300 flex flex-col justify-between shrink-0 shadow-2xl h-full overflow-y-auto border-r border-[#3E2115]">
+    <>
+      {mobileOpen && (
+        <div
+          className="no-print fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-xs lg:hidden"
+          onClick={onCloseMobile}
+        />
+      )}
+      <aside className={`no-print fixed inset-y-0 left-0 z-50 w-64 bg-[#23120B] text-slate-300 flex flex-col justify-between shrink-0 shadow-2xl h-full overflow-y-auto border-r border-[#3E2115] transform transition-transform duration-200 lg:static lg:translate-x-0 ${
+        mobileOpen ? 'translate-x-0' : '-translate-x-full'
+      }`}>
       <div>
         {/* Top Left: Active Division / Firm Branding */}
         <div className="p-4 border-b border-[#3E2115] bg-[#1A0C07]/80">
@@ -75,7 +91,7 @@ export default function Sidebar({ activeTab, setActiveTab, firm }) {
             return (
               <button
                 key={item.id}
-                onClick={() => setActiveTab(item.id)}
+                onClick={() => handleNavClick(item.id)}
                 className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold transition-all duration-150 group cursor-pointer ${
                   isActive
                     ? 'bg-gradient-to-r from-[#BD5338] to-[#8A341E] text-white shadow-lg shadow-[#BD5338]/30'
@@ -141,5 +157,6 @@ export default function Sidebar({ activeTab, setActiveTab, firm }) {
         </a>
       </div>
     </aside>
+    </>
   );
 }

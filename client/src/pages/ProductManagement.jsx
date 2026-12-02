@@ -182,11 +182,27 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
       }
 
       setEditCostPrice(editingItem.cost_price !== undefined ? editingItem.cost_price.toString() : '');
-      setEditSellingPrice(editingItem.selling_price !== undefined ? editingItem.selling_price.toString() : '');
+      const resolvedEditSell = editingItem.selling_price ?? editingItem.unit_price ?? editingItem.sheet_price ?? '';
+      setEditSellingPrice(resolvedEditSell !== '' ? resolvedEditSell.toString() : '');
+      setEditRatePerSqFt('');
+      setEditCustomCategoryMode(false);
       setEditMinReorderLevel(editingItem.min_reorder_level !== undefined ? editingItem.min_reorder_level.toString() : '10');
       setEditTallySections(editingItem.tally_sections || []);
     }
   }, [editingItem]);
+
+  // Helper to recalculate edit specs ONLY on explicit dimension input change (never clobbering saved tally totals on open)
+  const recalcEditWoodSpecs = (nextL, nextW, nextT, nextP) => {
+    const pCount = parseFloat(nextP) || 1;
+    if (nextL && nextW && nextT) {
+      const computed = calculateCft(nextL, nextW, nextT) * pCount;
+      setEditCft(computed > 0 ? computed.toFixed(3) : '');
+    }
+    if (nextL && nextW) {
+      const computedSq = (parseFloat(nextL) * (parseFloat(nextW) / 12) * pCount);
+      setEditSqft(computedSq > 0 ? computedSq.toFixed(2) : '');
+    }
+  };
 
   // --------------------------------------------------------------------------
   // DYNAMIC CALCULATIONS: WOOD CFT & SQ.FT
@@ -210,19 +226,12 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
     }
   }, [length, width, thickness, peace, isManualCft, productNature]);
 
+  // Recalculate Edit wood metrics only when editingItem lacks saved tally_sections
   useEffect(() => {
-    if (editingItem && editProductNature === 'wood') {
-      const pCount = parseFloat(editPeace) || 1;
-      if (editLength && editWidth && editThickness) {
-        const computed = calculateCft(editLength, editWidth, editThickness) * pCount;
-        setEditCft(computed > 0 ? (computed).toFixed(3) : '');
-      }
-      if (editLength && editWidth) {
-        const computedSq = (parseFloat(editLength) * (parseFloat(editWidth) / 12) * pCount);
-        setEditSqft(computedSq > 0 ? computedSq.toFixed(2) : '');
-      }
+    if (editingItem && editProductNature === 'wood' && (!editingItem.tally_sections || editingItem.tally_sections.length === 0)) {
+      recalcEditWoodSpecs(editLength, editWidth, editThickness, editPeace);
     }
-  }, [editLength, editWidth, editThickness, editPeace, editProductNature, editingItem]);
+  }, [editLength, editWidth, editThickness, editPeace, editProductNature]);
 
   // --------------------------------------------------------------------------
   // DYNAMIC CALCULATIONS: PLYWOOD SQFT & SHEET PRICE
@@ -242,7 +251,7 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
   }, [plyLength, plyWidth, peace, ratePerSqFt, productNature]);
 
   useEffect(() => {
-    if (editingItem && editProductNature === 'plywood') {
+    if (editingItem && editProductNature === 'plywood' && (!editingItem.tally_sections || editingItem.tally_sections.length === 0)) {
       const pCount = parseFloat(editPeace) || 1;
       const singleSqft = calculatePlywoodSqFt(editPlyLength, editPlyWidth);
       const totalSqFt = singleSqft * pCount;
@@ -253,7 +262,7 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
         setEditSellingPrice(sheetPrice.toString());
       }
     }
-  }, [editPlyLength, editPlyWidth, editPeace, editRatePerSqFt, editProductNature, editingItem]);
+  }, [editPlyLength, editPlyWidth, editPeace, editRatePerSqFt, editProductNature]);
 
   // Plywood Preset Selection Handler
   const handlePlywoodPresetSelect = (preset) => {
@@ -279,13 +288,14 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
   // --------------------------------------------------------------------------
   // FILTERING LOGIC
   // --------------------------------------------------------------------------
-  const filteredProducts = inventory.filter((item) => {
+  const firmInventory = inventory.filter((item) => {
+    if (firm?.id && item.firm_id && item.firm_id !== firm.id) return false;
+    if (!isAshapura && isPlywoodItem(item)) return false;
+    return true;
+  });
+
+  const filteredProducts = firmInventory.filter((item) => {
     const isPly = isPlywoodItem(item);
-    
-    // For Shashwat Woods, only display wood items
-    if (!isAshapura && isPly) {
-      return false;
-    }
 
     const matchesSearch = 
       item.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -325,6 +335,7 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
     let finalCft = 0;
     let finalUnit = unit;
     let finalCategory = category;
+    let peaceCount = parseFloat(peace) || 1;
 
     if (productNature === 'plywood') {
       finalLength = parseFloat(plyLength) || 8;
@@ -337,29 +348,28 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
       finalLength = parseFloat(length) || 0;
       finalWidth = parseFloat(width) || 0;
       finalThickness = parseFloat(thickness) || 0;
-      finalCft = parseFloat(cft) || calculateCft(finalLength, finalWidth, finalThickness);
+      finalCft = parseFloat(cft) || (calculateCft(finalLength, finalWidth, finalThickness) * peaceCount);
       finalUnit = unit || 'Peace';
-      finalCategory = category || 'Teak Wood';
+      finalCategory = category || 'Teak Wood (Sagwan)';
     }
 
-    let peaceCount = parseFloat(peace) || 1;
     let finalSqFt = parseFloat(sqft) || (productNature === 'plywood' ? (finalLength * finalWidth * peaceCount) : ((finalLength * (finalWidth / 12)) * peaceCount));
     const finalSpecifics = (specifics || (productNature === 'plywood' ? coreType : 'Grade A Kiln Seasoned')).trim();
 
-    // Assemble rich specification note if coreType or details present
-    let extraSpecs = '';
-    if (productNature === 'plywood' && coreType) {
-      extraSpecs = `[Plywood: ${coreType} | ${finalLength}ft × ${finalWidth}ft × ${finalThickness}mm | ${finalSqFt} Sq.Ft | ${peaceCount} Peace] `;
-    } else if (finalLength && finalWidth && finalThickness) {
-      extraSpecs = `[Specs: ${finalLength}ft × ${finalWidth}" × ${finalThickness}" | ${finalSqFt} Sq.Ft | ${finalCft} CFT | ${peaceCount} Peace] `;
-    }
-
-    // If multi-size tally sheet breakdown is entered, compute grand totals
+    // Compute multi-size tally sheet breakdown FIRST so specs & totals match
     let finalTallySections = tallySections;
     if (tallySections && tallySections.length > 0) {
       const grand = computeGrandTotals(tallySections);
       if (grand.grandPcs > 0) peaceCount = grand.grandPcs;
       if (grand.grandCft > 0) finalCft = grand.grandCft;
+    }
+
+    // Assemble rich specification note after final totals resolve
+    let extraSpecs = '';
+    if (productNature === 'plywood' && coreType) {
+      extraSpecs = `[Plywood: ${coreType} | ${finalLength}ft × ${finalWidth}ft × ${finalThickness}mm | ${finalSqFt} Sq.Ft | ${peaceCount} Peace] `;
+    } else if (finalLength && finalWidth && finalThickness) {
+      extraSpecs = `[Specs: ${finalLength}ft × ${finalWidth}" × ${finalThickness}" | ${finalSqFt} Sq.Ft | ${finalCft} CFT | ${peaceCount} Peace] `;
     }
 
     // Ensure wood type/category is saved to shared Wood Types registry (synced with Inventory)
@@ -368,6 +378,7 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
     onAddItem({
       sku: finalSku,
       name: name.trim(),
+      firm_id: firm?.id || 'shashwat_woods',
       description: (extraSpecs + description).trim(),
       specifics: finalSpecifics,
       length: finalLength,
@@ -391,6 +402,7 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
     });
 
     setCustomCategoryMode(false);
+    setIsManualCft(false);
 
     // Reset Form
     setShowAddModal(false);
@@ -547,7 +559,7 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
             type="button"
             onClick={() => onOpenOrderConfirmation && onOpenOrderConfirmation({
               firmName,
-              customerName: 'Shashwat Woods',
+              customerName: firmName,
               state: 'Gujarat',
               deliveryDays: '7 days',
               paymentTerms: '45 days from the date of dispatch',
@@ -556,9 +568,9 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
                 width: p.width ? `${p.width}"` : '4.0"',
                 thickness: p.thickness ? `${p.thickness}"` : '1.0"',
                 length: p.length ? `${p.length}'` : "16.0'",
-                pcs: Number(p.peace || p.pcs || 500),
+                pcs: Number(p.peace ?? p.pieces ?? p.pcs ?? 500),
                 cft: Number(p.cft || 100),
-                rate: Number(p.selling_price || 700)
+                rate: Number(p.selling_price ?? p.unit_price ?? p.sheet_price ?? 700)
               }))
             })}
             className="flex items-center space-x-1.5 px-3.5 py-2.5 bg-[#BD5338] hover:bg-[#A74229] text-white rounded-xl text-xs font-black transition shadow-sm cursor-pointer"
@@ -613,19 +625,19 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
             <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs">
               <span className="text-[10px] font-bold text-amber-700 uppercase tracking-wider">🪵 Plywoods &amp; Sheets</span>
               <p className="text-lg font-black text-slate-900 mt-0.5">
-                {inventory.filter(i => isPlywoodItem(i)).length}
+                {firmInventory.filter(i => isPlywoodItem(i)).length}
               </p>
             </div>
             <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs">
               <span className="text-[10px] font-bold text-emerald-700 uppercase tracking-wider">🌲 Sawn Timber &amp; Woods</span>
               <p className="text-lg font-black text-slate-900 mt-0.5">
-                {inventory.filter(i => !isPlywoodItem(i)).length}
+                {firmInventory.filter(i => !isPlywoodItem(i)).length}
               </p>
             </div>
             <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs">
               <span className="text-[10px] font-bold text-blue-700 uppercase tracking-wider">🚪 Doors &amp; Blockboards</span>
               <p className="text-lg font-black text-slate-900 mt-0.5">
-                {inventory.filter(i => i.category?.toLowerCase().includes('door') || i.category?.toLowerCase().includes('blockboard')).length}
+                {firmInventory.filter(i => i.category?.toLowerCase().includes('door') || i.category?.toLowerCase().includes('blockboard')).length}
               </p>
             </div>
           </>
@@ -634,19 +646,19 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
             <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs">
               <span className="text-[10px] font-bold text-emerald-600 uppercase tracking-wider">Sawn Finished Timber</span>
               <p className="text-lg font-black text-slate-900 mt-0.5">
-                {inventory.filter(i => i.item_type === 'finished_good' && !isPlywoodItem(i)).length}
+                {firmInventory.filter(i => i.item_type === 'finished_good' || (i.name || '').toLowerCase().includes('sawn')).length}
               </p>
             </div>
             <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs">
               <span className="text-[10px] font-bold text-blue-600 uppercase tracking-wider">Raw Timber &amp; Logs</span>
               <p className="text-lg font-black text-slate-900 mt-0.5">
-                {inventory.filter(i => i.item_type === 'raw_material' && !isPlywoodItem(i)).length}
+                {firmInventory.filter(i => i.item_type === 'raw_material' || (i.name || '').toLowerCase().includes('log') || (i.name || '').toLowerCase().includes('beam')).length}
               </p>
             </div>
             <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs">
               <span className="text-[10px] font-bold text-amber-600 uppercase tracking-wider">Wood Planks &amp; Battens</span>
               <p className="text-lg font-black text-slate-900 mt-0.5">
-                {inventory.filter(i => i.name?.toLowerCase().includes('plank') || i.name?.toLowerCase().includes('batten')).length}
+                {firmInventory.filter(i => !isPlywoodItem(i) && (i.name?.toLowerCase().includes('plank') || i.name?.toLowerCase().includes('batten'))).length}
               </p>
             </div>
           </>
@@ -739,7 +751,7 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
                 filteredProducts.map((p) => {
                   const isPly = isPlywoodItem(p);
                   const cost = Number(p.cost_price || 0);
-                  const selling = Number(p.selling_price || 0);
+                  const selling = Number(p.selling_price ?? p.unit_price ?? p.sheet_price ?? 0);
                   const itemVolume = p.cft || (isPly ? calculatePlywoodSqFt(p.length, p.width) : calculateCft(p.length, p.width, p.thickness));
 
                   return (
@@ -864,7 +876,7 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
                               type="button"
                               onClick={() => onOpenOrderConfirmation && onOpenOrderConfirmation({
                                 firmName,
-                                customerName: 'Shashwat Woods',
+                                customerName: firmName,
                                 state: 'Gujarat',
                                 deliveryDays: '7 days',
                                 paymentTerms: '45 days from the date of dispatch',
@@ -873,9 +885,9 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
                                   width: p.width ? `${p.width}"` : '4.0"',
                                   thickness: p.thickness ? `${p.thickness}"` : '1.0"',
                                   length: p.length ? `${p.length}'` : "16.0'",
-                                  pcs: Number(p.peace || p.pcs || 500),
+                                  pcs: Number(p.peace ?? p.pieces ?? p.pcs ?? 500),
                                   cft: Number(p.cft || 100),
-                                  rate: Number(p.selling_price || 700)
+                                  rate: Number(p.selling_price ?? p.unit_price ?? p.sheet_price ?? 700)
                                 }]
                               })}
                               className="inline-flex items-center justify-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-black text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-300 shadow-2xs transition cursor-pointer w-full"

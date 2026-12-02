@@ -259,9 +259,10 @@ CONFIDENTIAL & PROPRIETARY &copy; SHASHWAT GROUP ENTERPRISE SAAS
       if (Array.isArray(data.invoices)) {
         localStorage.setItem('shashwat_invoices_cache', JSON.stringify(data.invoices));
       }
-      // Restore Inventory
-      if (Array.isArray(data.inventory)) {
-        localStorage.setItem('shashwat_inventory_cache', JSON.stringify(data.inventory));
+      // Restore Inventory (fallback to data.products if inventory omitted)
+      const invToRestore = Array.isArray(data.inventory) ? data.inventory : (Array.isArray(data.products) ? data.products : null);
+      if (invToRestore) {
+        localStorage.setItem('shashwat_inventory_cache', JSON.stringify(invToRestore));
       }
       // Restore Stock Transactions
       if (Array.isArray(data.transactions)) {
@@ -288,8 +289,22 @@ CONFIDENTIAL & PROPRIETARY &copy; SHASHWAT GROUP ENTERPRISE SAAS
         }
       }
 
-      // Reset factory wipe flag
-      localStorage.removeItem('shashwat_factory_reset_done');
+      // Preserve factory-reset state if all restored collections are empty; otherwise clear it
+      const hasAnyRecords = (
+        (data.invoices?.length || 0) +
+        (invToRestore?.length || 0) +
+        (data.transactions?.length || 0) +
+        (data.vehicles?.length || 0) +
+        (data.driveFiles?.length || 0) +
+        (data.pendingOrders?.challans?.length || 0) +
+        (data.pendingOrders?.avgEntries?.length || 0) +
+        (data.pendingOrders?.vendorOrders?.length || 0)
+      ) > 0;
+      if (hasAnyRecords) {
+        localStorage.removeItem('shashwat_factory_reset_done');
+      } else {
+        localStorage.setItem('shashwat_factory_reset_done', 'true');
+      }
 
       return {
         success: true,

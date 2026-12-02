@@ -13,6 +13,20 @@ export default function StockMovementModal({ isOpen, onClose, onSave, inventoryI
   const [notes, setNotes] = useState('');
   const [movementDriveId, setMovementDriveId] = useState(() => driveService.getDefaultTargetDrive());
 
+  // Sync mode & reset stale form inputs on every open
+  React.useEffect(() => {
+    if (isOpen) {
+      setType(initialType);
+      setItemId('');
+      setQuantity('');
+      setUnitCost('');
+      setReferenceNumber('');
+      setPartyName('');
+      setNotes('');
+      setMovementDriveId(driveService.getDefaultTargetDrive() || 'drive_a');
+    }
+  }, [isOpen, initialType]);
+
   // Close on Escape key press
   React.useEffect(() => {
     const handleKeyDown = (e) => {
@@ -50,7 +64,7 @@ export default function StockMovementModal({ isOpen, onClose, onSave, inventoryI
       type,
       itemId,
       quantity: qty,
-      unitCost: parseFloat(unitCost) || (selectedItem ? Number(selectedItem.cost_price) : 0),
+      unitCost: parseFloat(unitCost) || (selectedItem ? Number(isStockIn ? selectedItem.cost_price : (selectedItem.selling_price ?? selectedItem.unit_price ?? selectedItem.cost_price ?? 0)) : 0),
       referenceNumber: referenceNumber || (isStockIn ? `PO-${Date.now().toString().slice(-4)}` : `DISP-${Date.now().toString().slice(-4)}`),
       partyName: partyName || (isStockIn ? 'Supplier' : 'Customer'),
       driveId: movementDriveId || driveService.getDefaultTargetDrive(),
@@ -61,7 +75,12 @@ export default function StockMovementModal({ isOpen, onClose, onSave, inventoryI
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 overflow-y-auto">
+    <div
+      className="no-print fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 overflow-y-auto"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
       <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden">
         {/* Header with Type Switch */}
         <div className={`px-6 py-4 flex items-center justify-between text-white ${isStockIn ? 'bg-emerald-700' : 'bg-rose-700'}`}>

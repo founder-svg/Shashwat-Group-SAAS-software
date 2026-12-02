@@ -2,10 +2,12 @@ import { driveService } from './driveService';
 import { supabase, isConfigured } from '../config/supabaseClient';
 import { DEMO_SIZE_PCS_CFT_SECTIONS, DEMO_TALLY_DATE } from '../data/tallyDemoData';
 import { getActiveUserActor, workActivityService } from './workActivityService';
+import { readCachedList, trackDeletedSyncId, getDeletedSyncIds } from '../utils/cacheHelpers';
 
 const LOCAL_CHALLANS_KEY = 'shashwat_pending_challans_cache';
 const LOCAL_VENDOR_ORDERS_KEY = 'shashwat_pending_vendor_orders_cache';
 const LOCAL_AVG_ENTRIES_KEY = 'shashwat_pending_avg_entries_cache';
+const DELETED_PENDING_IDS_KEY = 'shashwat_deleted_pending_ids';
 
 function pushPendingSyncCloud(recordType, record) {
   if (!isConfigured || !supabase || !record?.id) return;
@@ -244,6 +246,7 @@ export function getInitialDemoAvgEntries() {
   return [
     {
       id: 'avg-01',
+      firm_id: 'shashwat_woods',
       date: '2026-11-21',
       batch_ref: 'BATCH-TK-2026-01',
       item_name: 'Teak Sawn Timber Planks (Grade A Lot)',
@@ -258,6 +261,7 @@ export function getInitialDemoAvgEntries() {
     },
     {
       id: 'avg-02',
+      firm_id: 'shashwat_woods',
       date: getTodayYMD(1),
       batch_ref: 'BATCH-PN-2026-08',
       item_name: 'Imported Pine Wood Sawn Planks',
@@ -272,6 +276,7 @@ export function getInitialDemoAvgEntries() {
     },
     {
       id: 'avg-03',
+      firm_id: 'shashwat_woods',
       date: getTodayYMD(2),
       batch_ref: 'BATCH-SAL-2026-12',
       item_name: 'Malaysian Sal Wood Beams',
@@ -303,11 +308,14 @@ export const pendingOrdersService = {
         .order('updated_at', { ascending: false });
 
       if (!error && Array.isArray(data) && data.length > 0) {
+        const deletedIds = getDeletedSyncIds(DELETED_PENDING_IDS_KEY);
         const mergeById = (localList, cloudRows, type) => {
           const map = new Map();
-          localList.forEach(item => map.set(String(item.id), item));
+          localList.forEach(item => {
+            if (!deletedIds.has(String(item.id))) map.set(String(item.id), item);
+          });
           cloudRows
-            .filter(r => r.record_type === type && r.payload)
+            .filter(r => r.record_type === type && r.payload && !deletedIds.has(String(r.id)))
             .forEach(r => map.set(String(r.id), r.payload));
           return Array.from(map.values());
         };
@@ -336,20 +344,10 @@ export const pendingOrdersService = {
   // STOCK IN / OUT
   // --------------------------------------------------------------------------
   getChallans() {
-    if (typeof window !== 'undefined' && localStorage.getItem('shashwat_factory_reset_done') === 'true') {
-      const cached = localStorage.getItem(LOCAL_CHALLANS_KEY);
-      return cached ? JSON.parse(cached) : [];
-    }
-    const cached = localStorage.getItem(LOCAL_CHALLANS_KEY);
-    if (cached) {
-      try {
-        const parsed = JSON.parse(cached);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      } catch (e) {}
-    }
-    const initial = getInitialDemoChallans();
-    this.saveChallans(initial);
-    return initial;
+    return readCachedList({
+      key: LOCAL_CHALLANS_KEY,
+      seedFn: getInitialDemoChallans
+    });
   },
 
   saveChallans(list) {
@@ -424,6 +422,7 @@ export const pendingOrdersService = {
     const existing = list.find(c => c.id === id);
     list = list.filter(c => c.id !== id);
     this.saveChallans(list);
+    trackDeletedSyncId(DELETED_PENDING_IDS_KEY, id);
     deletePendingSyncCloud(id);
     if (existing) {
       workActivityService.logActivity({
@@ -468,20 +467,10 @@ export const pendingOrdersService = {
   // PART 2: VENDOR PENDING ORDERS
   // --------------------------------------------------------------------------
   getVendorOrders() {
-    if (typeof window !== 'undefined' && localStorage.getItem('shashwat_factory_reset_done') === 'true') {
-      const cached = localStorage.getItem(LOCAL_VENDOR_ORDERS_KEY);
-      return cached ? JSON.parse(cached) : [];
-    }
-    const cached = localStorage.getItem(LOCAL_VENDOR_ORDERS_KEY);
-    if (cached) {
-      try {
-        const parsed = JSON.parse(cached);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      } catch (e) {}
-    }
-    const initial = getInitialDemoVendorOrders();
-    this.saveVendorOrders(initial);
-    return initial;
+    return readCachedList({
+      key: LOCAL_VENDOR_ORDERS_KEY,
+      seedFn: getInitialDemoVendorOrders
+    });
   },
 
   saveVendorOrders(list) {
@@ -557,6 +546,7 @@ export const pendingOrdersService = {
     const existing = list.find(o => o.id === id);
     list = list.filter(o => o.id !== id);
     this.saveVendorOrders(list);
+    trackDeletedSyncId(DELETED_PENDING_IDS_KEY, id);
     deletePendingSyncCloud(id);
     if (existing) {
       workActivityService.logActivity({
@@ -577,7 +567,7 @@ export const pendingOrdersService = {
       const historyItem = {
         id: `trans-vo-${order.id || Date.now()}`,
         firm_id: order.firm_id || 'shashwat_woods',
-        transaction_type: 'STOCK_IN',
+        transaction_type: 'ORDER_PO_LOG',
         item_name: order.item_name || 'Vendor Procurement Order',
         sku: order.sku || 'PO-ITEM',
         quantity: order.peace || order.pieces || 1,
@@ -608,20 +598,10 @@ export const pendingOrdersService = {
   },
 
   getAvgEntries() {
-    if (typeof window !== 'undefined' && localStorage.getItem('shashwat_factory_reset_done') === 'true') {
-      const cached = localStorage.getItem(LOCAL_AVG_ENTRIES_KEY);
-      return cached ? JSON.parse(cached) : [];
-    }
-    const cached = localStorage.getItem(LOCAL_AVG_ENTRIES_KEY);
-    if (cached) {
-      try {
-        const parsed = JSON.parse(cached);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      } catch (e) {}
-    }
-    const initial = getInitialDemoAvgEntries();
-    this.saveAvgEntries(initial);
-    return initial;
+    return readCachedList({
+      key: LOCAL_AVG_ENTRIES_KEY,
+      seedFn: getInitialDemoAvgEntries
+    });
   },
 
   saveAvgEntries(list) {
@@ -683,6 +663,7 @@ export const pendingOrdersService = {
     const existing = list.find(a => a.id === id);
     list = list.filter(a => a.id !== id);
     this.saveAvgEntries(list);
+    trackDeletedSyncId(DELETED_PENDING_IDS_KEY, id);
     deletePendingSyncCloud(id);
     if (existing) {
       workActivityService.logActivity({
@@ -703,7 +684,7 @@ export const pendingOrdersService = {
       const historyItem = {
         id: `trans-avg-${entry.id || Date.now()}`,
         firm_id: entry.firm_id || 'shashwat_woods',
-        transaction_type: 'STOCK_IN',
+        transaction_type: 'AVG_ANALYSIS_LOG',
         item_name: `AVG Analysis: ${entry.batch_ref || entry.item_name} (AVG: ${entry.avg} ${entry.unit || ''})`,
         sku: 'AVG-METRIC',
         quantity: Math.round(Number(entry.cft) || 1),

@@ -47,10 +47,11 @@ export default function Dashboard({
   // Multi-drive stats
   const driveStats = driveService.getMultiDriveStats();
 
-  // Filter transactions by firm
+  // Filter all records by active firm
   const cleanTransactions = transactions.filter(t => !firm?.id || !t.firm_id || t.firm_id === firm.id);
   const cleanVehicles = vehicles.filter(v => !firm?.id || !v.firm_id || v.firm_id === firm.id);
   const cleanInventory = inventory.filter(i => !firm?.id || !i.firm_id || i.firm_id === firm.id);
+  const cleanInvoices = invoices.filter(i => !firm?.id || !i.firm_id || i.firm_id === firm.id);
 
   // Stock movements
   const totalStockInQty = cleanTransactions
@@ -63,7 +64,10 @@ export default function Dashboard({
 
   const lowStockItems = cleanInventory.filter(i => Number(i.current_stock || i.quantity || 0) <= Number(i.min_reorder_level || 25));
   const availableVehicles = cleanVehicles.filter(v => (v.status || '').toLowerCase() === 'available');
-  const onRouteVehicles = cleanVehicles.filter(v => (v.status || '').toLowerCase().includes('route') || (v.status || '').toLowerCase().includes('transit'));
+  const onRouteVehicles = cleanVehicles.filter(v => {
+    const s = (v.status || '').toLowerCase();
+    return s === 'on_delivery' || s.includes('route') || s.includes('transit');
+  });
 
   return (
     <div className="space-y-6">
@@ -93,7 +97,7 @@ export default function Dashboard({
             type="button"
             onClick={() => onOpenOrderConfirmation && onOpenOrderConfirmation({
               firmName: firm?.name || 'Shashwat Woods',
-              customerName: 'Shashwat Woods',
+              customerName: firm?.name || 'Shashwat Woods',
               state: 'Gujarat',
               deliveryDays: '7 days',
               paymentTerms: '45 days from the date of dispatch'
@@ -107,7 +111,7 @@ export default function Dashboard({
 
           <button
             type="button"
-            onClick={() => excelExporter.exportDashboardToExcel({ firm, inventory, vehicles })}
+            onClick={() => excelExporter.exportDashboardToExcel({ firm, invoices: cleanInvoices, inventory: cleanInventory, vehicles: cleanVehicles })}
             className="flex items-center space-x-1.5 px-3.5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold transition shadow-sm cursor-pointer"
             title="Download Executive Operations Report as Excel Spreadsheet (.xlsx)"
           >
@@ -340,7 +344,7 @@ export default function Dashboard({
           firm={firm}
           data={{
             firm,
-            invoices,
+            invoices: cleanInvoices,
             totalStockInQty,
             totalStockOutQty,
             inventory: cleanInventory,

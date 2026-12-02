@@ -1,57 +1,43 @@
-import { supabase, isConfigured, initialDemoData } from '../config/supabaseClient';
+import { supabase, isConfigured } from '../config/supabaseClient';
 import { getDemoInventory, getDemoTransactions } from '../data/demoData';
 import { driveService } from './driveService';
 import { getActiveUserActor } from './workActivityService';
+import { readCachedList, isUuid, trackDeletedSyncId, getDeletedSyncIds } from '../utils/cacheHelpers';
+import { parseSpecsFromDescription, isPlywoodItem } from '../utils/woodCalculator';
 
 // Local storage cache for offline demo mode
 const LOCAL_STORAGE_KEY = 'shashwat_inventory_cache';
 const LOCAL_TRANS_KEY = 'shashwat_transactions_cache';
+const DELETED_ITEMS_KEY = 'shashwat_deleted_inventory_ids';
+const DELETED_TRANS_KEY = 'shashwat_deleted_transaction_ids';
 
 export function getCachedItems() {
-  if (typeof window !== 'undefined' && localStorage.getItem('shashwat_factory_reset_done') === 'true') {
-    const cached = localStorage.getItem(LOCAL_STORAGE_KEY);
-    return cached ? JSON.parse(cached) : [];
-  }
-  const cached = localStorage.getItem(LOCAL_STORAGE_KEY);
-  if (cached) {
-    try { 
-      const parsed = JSON.parse(cached);
-      const filtered = (parsed || []).filter(i => !['e1', 'e2', 'e3'].includes(i.id));
-      if (filtered.length > 0) return filtered;
-    } catch (e) {}
-  }
-  const demo = getDemoInventory();
-  saveCachedItems(demo);
-  return demo;
+  return readCachedList({
+    key: LOCAL_STORAGE_KEY,
+    seedFn: getDemoInventory,
+    legacyFilter: (i) => i && !['e1', 'e2', 'e3'].includes(i.id)
+  });
 }
 
 export function saveCachedItems(items) {
-  localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(items));
+  try {
+    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(items));
+  } catch (e) {}
 }
 
 export function getCachedTransactions() {
-  if (typeof window !== 'undefined' && localStorage.getItem('shashwat_factory_reset_done') === 'true') {
-    const cached = localStorage.getItem(LOCAL_TRANS_KEY);
-    return cached ? JSON.parse(cached) : [];
-  }
-  const cached = localStorage.getItem(LOCAL_TRANS_KEY);
-  if (cached) {
-    try { 
-      const parsed = JSON.parse(cached);
-      const filtered = (parsed || []).filter(t => !['t-1', 't-2'].includes(t.id));
-      if (filtered.length > 0) return filtered;
-    } catch (e) {}
-  }
-  const demo = getDemoTransactions();
-  saveCachedTransactions(demo);
-  return demo;
+  return readCachedList({
+    key: LOCAL_TRANS_KEY,
+    seedFn: getDemoTransactions,
+    legacyFilter: (t) => t && !['t-1', 't-2'].includes(t.id)
+  });
 }
 
 export function saveCachedTransactions(list) {
-  localStorage.setItem(LOCAL_TRANS_KEY, JSON.stringify(list));
+  try {
+    localStorage.setItem(LOCAL_TRANS_KEY, JSON.stringify(list));
+  } catch (e) {}
 }
-
-import { parseSpecsFromDescription } from '../utils/woodCalculator';
 
 function enrichItemWithWoodSpecs(item) {
   if (!item) return item;
@@ -59,7 +45,8 @@ function enrichItemWithWoodSpecs(item) {
   let wid = item.width;
   let thk = item.thickness;
   let cftVal = item.cft;
-  let peaceVal = item.peace || item.pieces || 1;
+  const rawPeace = item.peace ?? item.pieces;
+  const peaceVal = rawPeace !== undefined && rawPeace !== null && rawPeace !== '' ? Number(rawPeace) : 1;
   let sqftVal = item.sqft || item.sq_ft;
 
   if (!len || !cftVal) {
@@ -73,9 +60,8 @@ function enrichItemWithWoodSpecs(item) {
   }
 
   if (!sqftVal && len && wid) {
-    const isPly = (item.category || '').toLowerCase().includes('ply') || (item.name || '').toLowerCase().includes('ply');
-    if (isPly) {
-      sqftVal = (Number(len) * Number(wid) * Number(peaceVal)).toFixed(1);
+    if (isPlywoodItem(item)) {
+      sqftVal = (Number(len) * Number(wid) * Number(peaceVal)).toFixed(2);
     } else {
       sqftVal = ((Number(len) * (Number(wid) / 12)) * Number(peaceVal)).toFixed(2);
     }
@@ -110,9 +96,14 @@ export const inventoryService = {
         return { data: cached, error: null };
       }
 
+      const deletedIds = getDeletedSyncIds(DELETED_ITEMS_KEY);
       const itemMap = new Map();
       cached.forEach(i => itemMap.set(i.id || i.sku, i));
-      (data || []).forEach(i => itemMap.set(i.id || i.sku, enrichItemWithWoodSpecs(i)));
+      (data || []).forEach(i => {
+        if (!deletedIds.has(String(i.id))) {
+          itemMap.set(i.id || i.sku, enrichItemWithWoodSpecs(i));
+        }
+      });
 
       return { data: Array.from(itemMap.values()), error: null };
     } catch (e) {
@@ -186,90 +177,117 @@ export const inventoryService = {
 
   async stockIn({ itemId, quantity, unitCost, referenceNumber, partyName, notes, driveId }) {
     const qty = parseFloat(quantity);
-    const targetDrive = driveId || driveService.getDefaultTargetDrive();
+    if (isNaN(qty) || qty <= 0) {
+      return { error: { message: 'Please enter a valid positive quantity for Stock In.' } };
+    }
+    const targetDrive = driveId || driveService.getDefaultTargetDrive() || 'drive_a';
 
-    if (!isConfigured) {
-      const items = getCachedItems();
-      const item = items.find(i => i.id === itemId);
-      if (!item) return { error: { message: 'Item not found' } };
+    // Always update local cache first so demo, local, and cloud items stay in sync
+    const items = getCachedItems();
+    const item = items.find(i => i.id === itemId);
+    let newStock = 0;
+    let effectiveName = 'Inventory Item';
+    let effectiveUnit = 'pcs';
+    let effectiveSku = '';
+    let effectiveFirmId = 'shashwat_woods';
 
-      item.current_stock = Number(item.current_stock) + qty;
+    if (item) {
+      newStock = Number(item.current_stock || 0) + qty;
+      item.current_stock = newStock;
+      effectiveName = item.name;
+      effectiveUnit = item.unit || 'pcs';
+      effectiveSku = item.sku || '';
+      effectiveFirmId = item.firm_id || 'shashwat_woods';
       saveCachedItems(items);
-
-      const actor = getActiveUserActor();
-      const transList = getCachedTransactions();
-      const newTrans = {
-        id: `t-${Date.now()}`,
-        transaction_type: 'STOCK_IN',
-        item_name: item.name,
-        quantity: qty,
-        unit: item.unit,
-        balance_after: item.current_stock,
-        reference_number: referenceNumber || `IN-${Date.now().toString().slice(-4)}`,
-        party_name: partyName || 'Supplier',
-        notes: notes || '',
-        drive_id: targetDrive,
-        created_by_email: actor.user_email,
-        created_by_name: actor.user_name,
-        created_by_role: actor.user_role,
-        created_at: new Date().toISOString().replace('T', ' ').slice(0, 16),
-        voucher_size_kb: 3.6
-      };
-      transList.unshift(newTrans);
-      saveCachedTransactions(transList);
-
-      // Automatically sync cloud document record to the chosen drive
-      try {
-        driveService.syncCrmRecord({
-          fileName: `Stock_In_${newTrans.reference_number}.pdf`,
-          folderCategory: 'Operations',
-          fileSizeKB: 3.6,
-          driveId: targetDrive,
-          title: `Stock Inward Receipt: ${newTrans.item_name} (+${qty} ${item.unit || 'pcs'}) from ${newTrans.party_name}`
-        });
-      } catch (e) {}
-
-      return { data: { item, transaction: newTrans }, error: null };
+    } else if (!isConfigured || !supabase || !isUuid(itemId)) {
+      return { error: { message: 'Item not found' } };
     }
 
-    // Direct Supabase RPC or multi-table transaction
-    const { data: itemData, error: itemErr } = await supabase
-      .from('inventory_items')
-      .select('*')
-      .eq('id', itemId)
-      .single();
+    const actor = getActiveUserActor();
+    const transList = getCachedTransactions();
+    const newTrans = {
+      id: `t-${Date.now()}`,
+      firm_id: effectiveFirmId,
+      transaction_type: 'STOCK_IN',
+      item_id: itemId,
+      item_name: effectiveName,
+      sku: effectiveSku,
+      quantity: qty,
+      unit: effectiveUnit,
+      balance_after: newStock,
+      reference_number: referenceNumber || `IN-${Date.now().toString().slice(-4)}`,
+      party_name: partyName || 'Supplier',
+      notes: notes || '',
+      drive_id: targetDrive,
+      created_by_email: actor.user_email,
+      created_by_name: actor.user_name,
+      created_by_role: actor.user_role,
+      created_at: new Date().toISOString().replace('T', ' ').slice(0, 16),
+      voucher_size_kb: 3.6
+    };
+    transList.unshift(newTrans);
+    saveCachedTransactions(transList);
 
-    if (itemErr) return { error: itemErr };
+    try {
+      driveService.syncCrmRecord({
+        fileName: `Stock_In_${newTrans.reference_number}.pdf`,
+        folderCategory: 'Operations',
+        fileSizeKB: 3.6,
+        driveId: targetDrive,
+        title: `Stock Inward Receipt: ${newTrans.item_name} (+${qty} ${effectiveUnit}) from ${newTrans.party_name}`
+      });
+    } catch (e) {}
 
-    const newStock = Number(itemData.current_stock) + qty;
+    if (isConfigured && supabase && isUuid(itemId)) {
+      try {
+        const { data: itemData } = await supabase
+          .from('inventory_items')
+          .select('*')
+          .eq('id', itemId)
+          .single();
 
-    await supabase
-      .from('inventory_items')
-      .update({ current_stock: newStock, updated_at: new Date() })
-      .eq('id', itemId);
+        if (itemData) {
+          const remoteNewStock = Number(itemData.current_stock || 0) + qty;
+          await supabase
+            .from('inventory_items')
+            .update({ current_stock: remoteNewStock, updated_at: new Date() })
+            .eq('id', itemId);
 
-    const { data: transData, error: transErr } = await supabase
-      .from('stock_transactions')
-      .insert([{
-        item_id: itemId,
-        transaction_type: 'STOCK_IN',
-        quantity: qty,
-        unit_cost: unitCost || itemData.cost_price,
-        total_cost: qty * (unitCost || itemData.cost_price),
-        balance_after: newStock,
-        reference_number: referenceNumber,
-        party_name: partyName,
-        notes
-      }])
-      .select()
-      .single();
+          const { data: transData } = await supabase
+            .from('stock_transactions')
+            .insert([{
+              item_id: itemId,
+              transaction_type: 'STOCK_IN',
+              quantity: qty,
+              unit_cost: unitCost || itemData.cost_price,
+              total_cost: qty * (unitCost || itemData.cost_price || 0),
+              balance_after: remoteNewStock,
+              reference_number: newTrans.reference_number,
+              party_name: partyName,
+              notes
+            }])
+            .select()
+            .single();
 
-    return { data: { currentStock: newStock, transaction: transData }, error: transErr };
+          if (transData) {
+            newTrans.id = transData.id;
+            saveCachedTransactions(transList);
+          }
+        }
+      } catch (e) {
+        console.warn('Supabase stockIn sync notice (saved locally):', e);
+      }
+    }
+
+    return { data: { item: item || { id: itemId, current_stock: newStock }, transaction: newTrans }, error: null };
   },
 
-  async stockOut({ itemId, itemName, quantity, pieces, unit, vehicleNo, referenceNumber, partyName, notes, allowNegative = true, driveId }) {
-    const qty = parseFloat(quantity) || 1;
-    const targetDrive = driveId || driveService.getDefaultTargetDrive();
+  async stockOut({ itemId, itemName, quantity, pieces, unit, vehicleNo, referenceNumber, partyName, notes, allowNegative = false, driveId }) {
+    const qty = parseFloat(quantity);
+    if (isNaN(qty) || qty <= 0) {
+      return { error: { message: 'Please enter a valid positive quantity for Stock Out.' } };
+    }
+    const targetDrive = driveId || driveService.getDefaultTargetDrive() || 'drive_a';
 
     // 1. ALWAYS UPDATE LOCAL CACHE FIRST
     const items = getCachedItems();
@@ -384,101 +402,123 @@ export const inventoryService = {
       updated_at: new Date()
     };
 
-    if (!isConfigured) {
-      const items = getCachedItems();
-      const idx = items.findIndex(i => i.id === id);
-      if (idx !== -1) {
-        items[idx] = { ...items[idx], ...payload };
-        saveCachedItems(items);
-        return { data: items[idx], error: null };
-      }
-      return { error: { message: 'Item not found in cache' } };
+    const items = getCachedItems();
+    const idx = items.findIndex(i => i.id === id);
+    let updatedLocal = null;
+    if (idx !== -1) {
+      items[idx] = { ...items[idx], ...payload };
+      saveCachedItems(items);
+      updatedLocal = items[idx];
     }
 
-    // Try updating directly
-    let { data, error } = await supabase
-      .from('inventory_items')
-      .update(payload)
-      .eq('id', id)
-      .select()
-      .single();
+    if (!isConfigured || !supabase || !isUuid(id)) {
+      return updatedLocal ? { data: enrichItemWithWoodSpecs(updatedLocal), error: null } : { error: { message: 'Item not found in cache' } };
+    }
 
-    if (error && (error.message?.includes('column') || error.code === '42703')) {
-      const cleanPayload = {
-        sku: payload.sku,
-        name: payload.name,
-        description: payload.description,
-        category: payload.category || 'General',
-        item_type: payload.item_type || 'finished_good',
-        unit: payload.unit || 'CFT',
-        cost_price: payload.cost_price,
-        selling_price: payload.selling_price,
-        min_reorder_level: payload.min_reorder_level,
-        updated_at: new Date()
-      };
-
-      const fallbackRes = await supabase
+    // Try updating Supabase cleanly when item ID is a real cloud UUID
+    try {
+      let { data, error } = await supabase
         .from('inventory_items')
-        .update(cleanPayload)
+        .update(payload)
         .eq('id', id)
         .select()
         .single();
 
-      if (fallbackRes.data) {
-        return {
-          data: {
-            ...fallbackRes.data,
-            length: payload.length,
-            width: payload.width,
-            thickness: payload.thickness,
-            cft: payload.cft
-          },
-          error: null
+      if (error && (error.message?.includes('column') || error.code === '42703')) {
+        const cleanPayload = {
+          sku: payload.sku,
+          name: payload.name,
+          description: payload.description,
+          category: payload.category || 'General',
+          item_type: payload.item_type || 'finished_good',
+          unit: payload.unit || 'CFT',
+          cost_price: payload.cost_price,
+          selling_price: payload.selling_price,
+          current_stock: payload.current_stock,
+          min_reorder_level: payload.min_reorder_level,
+          updated_at: new Date()
         };
+
+        const fallbackRes = await supabase
+          .from('inventory_items')
+          .update(cleanPayload)
+          .eq('id', id)
+          .select()
+          .single();
+
+        if (fallbackRes.data) {
+          return { data: enrichItemWithWoodSpecs({ ...updatedLocal, ...fallbackRes.data }), error: null };
+        }
       }
-      return fallbackRes;
+      if (!error && data) {
+        return { data: enrichItemWithWoodSpecs({ ...updatedLocal, ...data }), error: null };
+      }
+    } catch (e) {
+      console.warn('Supabase updateItem sync notice (saved locally):', e);
     }
 
-    return { data: enrichItemWithWoodSpecs(data), error };
+    return { data: enrichItemWithWoodSpecs(updatedLocal || payload), error: null };
   },
 
   async deleteItem(id) {
-    if (!isConfigured) {
-      let items = getCachedItems();
-      items = items.filter(i => i.id !== id);
-      saveCachedItems(items);
-      return { data: { success: true }, error: null };
+    let items = getCachedItems();
+    items = items.filter(i => i.id !== id);
+    saveCachedItems(items);
+    trackDeletedSyncId(DELETED_ITEMS_KEY, id);
+
+    if (isConfigured && supabase && isUuid(id)) {
+      try {
+        await supabase.from('inventory_items').delete().eq('id', id);
+      } catch (e) {}
     }
-    const { data, error } = await supabase
-      .from('inventory_items')
-      .delete()
-      .eq('id', id);
-    return { data, error };
+    return { data: { success: true }, error: null };
   },
 
   async deleteTransaction(id) {
-    if (!isConfigured) {
-      let list = getCachedTransactions();
-      list = list.filter(t => t.id !== id);
-      saveCachedTransactions(list);
-      return { data: { success: true }, error: null };
+    let list = getCachedTransactions();
+    list = list.filter(t => t.id !== id);
+    saveCachedTransactions(list);
+    trackDeletedSyncId(DELETED_TRANS_KEY, id);
+
+    if (isConfigured && supabase && isUuid(id)) {
+      try {
+        await supabase.from('stock_transactions').delete().eq('id', id);
+      } catch (e) {}
     }
-    const { data, error } = await supabase
-      .from('stock_transactions')
-      .delete()
-      .eq('id', id);
-    return { data, error };
+    return { data: { success: true }, error: null };
   },
 
   async getTransactions() {
-    if (!isConfigured) {
-      return { data: getCachedTransactions(), error: null };
+    const cached = getCachedTransactions();
+    if (!isConfigured || !supabase) {
+      return { data: cached, error: null };
     }
-    const { data, error } = await supabase
-      .from('stock_transactions')
-      .select('*, inventory_items(name, sku, unit)')
-      .order('transaction_date', { ascending: false });
-    return { data, error };
+    try {
+      const { data, error } = await supabase
+        .from('stock_transactions')
+        .select('*, inventory_items(name, sku, unit)')
+        .order('transaction_date', { ascending: false });
+
+      if (error || !Array.isArray(data)) {
+        return { data: cached, error: null };
+      }
+      const deletedIds = getDeletedSyncIds(DELETED_TRANS_KEY);
+      const map = new Map();
+      cached.forEach(t => map.set(t.id, t));
+      data.forEach(t => {
+        if (!deletedIds.has(String(t.id))) {
+          map.set(t.id, {
+            ...t,
+            item_name: t.item_name || t.inventory_items?.name || 'Stock Item',
+            sku: t.sku || t.inventory_items?.sku || '',
+            unit: t.unit || t.inventory_items?.unit || 'pcs'
+          });
+        }
+      });
+      return { data: Array.from(map.values()), error: null };
+    } catch (e) {
+      return { data: cached, error: null };
+    }
   },
 
   getCachedItems,

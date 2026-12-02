@@ -182,7 +182,12 @@ export default function ProductPreviewModal({
   };
 
   return createPortal(
-    <div className="printable-modal-overlay fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 overflow-y-auto">
+    <div
+      className="printable-modal-overlay fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 overflow-y-auto"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
       <div className="printable-modal-card bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-3xl overflow-hidden my-8 animate-in fade-in zoom-in-95 duration-150">
         
         {/* Modal Header */}
@@ -255,13 +260,13 @@ export default function ProductPreviewModal({
 
         {/* Drive Saved Toast Banner */}
         {driveSavedStatus && (
-          <div className="bg-emerald-50 border-b border-emerald-200 px-6 py-2.5 flex items-center justify-between text-xs text-emerald-900 font-bold animate-in fade-in slide-in-from-top-2">
+          <div className="no-print print:hidden bg-emerald-50 border-b border-emerald-200 px-6 py-2.5 flex items-center justify-between text-xs text-emerald-900 font-bold animate-in fade-in slide-in-from-top-2">
             <span className="flex items-center gap-1.5">
               <CheckCircle2 className="w-4 h-4 text-emerald-600" />
               {driveSavedStatus} &bull; File registered in CRM Data Vault.
             </span>
             <span className="text-[10px] text-emerald-700 font-mono">
-              size_pcs_cft_total_cft_21-11-2026.pdf
+              {pdfFileName}
             </span>
           </div>
         )}
@@ -449,7 +454,7 @@ export default function ProductPreviewModal({
         </div>
 
         {/* Modal Footer Controls */}
-        <div className="bg-slate-50 px-6 py-3.5 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+        <div className="no-print print:hidden bg-slate-50 px-6 py-3.5 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center space-x-2">
             <button
               type="button"

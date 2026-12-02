@@ -279,9 +279,10 @@ export default function StockTransactions({
     });
   }, [cleanInvoices, searchTerm, dateFilter, selectedCustomDate, selectedDriveFilter, todayYMD, yesterdayYMD]);
 
-  // 3. FILTERED VEHICLES & LOGGED DISPATCHES (Filtered by date & search)
+  // 3. FILTERED VEHICLES & LOGGED DISPATCHES (Filtered by firm, date & search)
   const filteredVehicles = useMemo(() => {
     return vehicles.filter(v => {
+      if (firm?.id && v.firm_id && v.firm_id !== firm.id) return false;
       const q = searchTerm.toLowerCase();
       const driveMatch = selectedDriveFilter === 'ALL' || (v.drive_id || 'drive_a') === selectedDriveFilter;
       if (!driveMatch) return false;
@@ -311,7 +312,7 @@ export default function StockTransactions({
       );
 
       // Check if vehicle had a stock dispatch on this date
-      const hasTransactionOnDate = transactions.some(t =>
+      const hasTransactionOnDate = cleanTransactions.some(t =>
         t.vehicle_no &&
         t.vehicle_no.trim().toUpperCase() === v.vehicle_number?.trim().toUpperCase() &&
         isWithinDateFilter(t.created_at || t.transaction_date)

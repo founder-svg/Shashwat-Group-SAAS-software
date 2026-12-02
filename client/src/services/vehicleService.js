@@ -2,25 +2,17 @@ import { supabase, isConfigured } from '../config/supabaseClient';
 import { getDemoVehicles } from '../data/demoData';
 import { driveService } from './driveService';
 import { getActiveUserActor } from './workActivityService';
+import { readCachedList, isUuid, trackDeletedSyncId, getDeletedSyncIds } from '../utils/cacheHelpers';
 
 const LOCAL_VEHICLE_KEY = 'shashwat_vehicles_cache';
+const DELETED_VEHICLE_KEY = 'shashwat_deleted_vehicle_ids';
 
 export function getCachedVehicles() {
-  if (typeof window !== 'undefined' && localStorage.getItem('shashwat_factory_reset_done') === 'true') {
-    const cached = localStorage.getItem(LOCAL_VEHICLE_KEY);
-    return cached ? JSON.parse(cached) : [];
-  }
-  const cached = localStorage.getItem(LOCAL_VEHICLE_KEY);
-  if (cached) {
-    try { 
-      const parsed = JSON.parse(cached);
-      const filtered = (parsed || []).filter(v => !['v-1', 'v-2'].includes(v.id));
-      if (filtered.length > 0) return filtered;
-    } catch (e) {}
-  }
-  const demo = getDemoVehicles();
-  saveCachedVehicles(demo);
-  return demo;
+  return readCachedList({
+    key: LOCAL_VEHICLE_KEY,
+    seedFn: getDemoVehicles,
+    legacyFilter: (v) => v && !['v-1', 'v-2'].includes(v.id)
+  });
 }
 
 export function saveCachedVehicles(list) {
@@ -45,9 +37,14 @@ export const vehicleService = {
         return { data: cached, error: null };
       }
 
+      const deletedIds = getDeletedSyncIds(DELETED_VEHICLE_KEY);
       const map = new Map();
       cached.forEach(v => map.set(v.id || v.vehicle_number, v));
-      (data || []).forEach(v => map.set(v.id || v.vehicle_number, v));
+      (data || []).forEach(v => {
+        if (!deletedIds.has(String(v.id))) {
+          map.set(v.id || v.vehicle_number, v);
+        }
+      });
 
       return { data: Array.from(map.values()), error: null };
     } catch (e) {
@@ -111,7 +108,7 @@ export const vehicleService = {
       saveCachedVehicles(list);
     }
 
-    if (isConfigured && supabase) {
+    if (isConfigured && supabase && isUuid(id)) {
       try {
         await supabase
           .from('vehicles')
@@ -133,7 +130,7 @@ export const vehicleService = {
       updatedV = list[idx];
     }
 
-    if (isConfigured && supabase) {
+    if (isConfigured && supabase && isUuid(id)) {
       try {
         await supabase
           .from('vehicles')
@@ -149,8 +146,9 @@ export const vehicleService = {
     let list = getCachedVehicles();
     list = list.filter(v => v.id !== id && v.vehicle_number !== id);
     saveCachedVehicles(list);
+    trackDeletedSyncId(DELETED_VEHICLE_KEY, id);
 
-    if (isConfigured && supabase) {
+    if (isConfigured && supabase && isUuid(id)) {
       try {
         await supabase.from('vehicles').delete().eq('id', id);
       } catch (e) {}

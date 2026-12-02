@@ -116,7 +116,8 @@ export default function Inventory({
     setEditItemType(item.item_type || 'raw_material');
     setEditUnit(item.unit || 'pcs');
     setEditCost(item.cost_price !== undefined ? item.cost_price.toString() : '0');
-    setEditSelling(item.selling_price !== undefined ? item.selling_price.toString() : '0');
+    const resolvedSell = item.selling_price ?? item.unit_price ?? item.sheet_price ?? 0;
+    setEditSelling(resolvedSell.toString());
     setEditStock(item.current_stock !== undefined ? item.current_stock.toString() : '0');
     setEditMinReorder(item.min_reorder_level !== undefined ? item.min_reorder_level.toString() : '10');
     setEditLength(item.length !== undefined ? item.length.toString() : '');
@@ -129,16 +130,19 @@ export default function Inventory({
     setEditTallySections(item.tally_sections || []);
   };
 
+  const firmInventory = inventory.filter(i => {
+    if (firm?.id && i.firm_id && i.firm_id !== firm.id) return false;
+    if (!isAshapura && isPlywoodItem(i)) return false;
+    return true;
+  });
+  const firmTransactions = (transactions || []).filter(t => !firm?.id || !t.firm_id || t.firm_id === firm.id);
+
   const selectableWoodCategories = woodCategoryService.getSelectOptions({ isAshapura }).map(c => c.name);
   const keptFilterTabs = woodCategoryService.getFilterTabs({ isAshapura }).map(c => c.name);
-  const inventoryItemCats = inventory.filter(i => isAshapura || !isPlywoodItem(i)).map(i => i.category).filter(Boolean);
+  const inventoryItemCats = firmInventory.map(i => i.category).filter(Boolean);
   const categories = ['ALL', ...Array.from(new Set([...keptFilterTabs, ...inventoryItemCats]))];
 
-  const filteredInventory = inventory.filter((item) => {
-    // If firm is Shashwat Woods, strictly show only wood items
-    if (!isAshapura && isPlywoodItem(item)) {
-      return false;
-    }
+  const filteredInventory = firmInventory.filter((item) => {
     const matchesSearch =
       item.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
       item.sku?.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -147,9 +151,9 @@ export default function Inventory({
     return matchesSearch && matchesCat;
   });
 
-  // Calculate Inward and Outward movements for an item from transactions
+  // Calculate Inward and Outward movements for an item from firm-filtered transactions
   const getItemMovements = (item) => {
-    const itemTrans = (transactions || []).filter(t => 
+    const itemTrans = firmTransactions.filter(t => 
       (t.item_id && t.item_id === item.id) || 
       (t.item_name && t.item_name.toLowerCase() === (item.name || '').toLowerCase()) ||
       (t.sku && t.sku === item.sku)
@@ -173,12 +177,15 @@ export default function Inventory({
       return;
     }
 
+    const finalCat = (category || 'Teak Wood (Sagwan)').trim();
+    const isPlyCat = isPlywoodItem({ category: finalCat, name, unit });
+
     let pCount = parseFloat(peace) || 1;
     const lVal = parseFloat(length) || 0;
     const wVal = parseFloat(width) || 0;
     const tVal = parseFloat(thickness) || 0;
-    let computedSq = parseFloat(sqft) || (lVal && wVal ? (lVal * (wVal / 12) * pCount) : 0);
-    let finalCft = null;
+    let computedSq = parseFloat(sqft) || (lVal && wVal ? (isPlyCat ? (lVal * wVal * pCount) : (lVal * (wVal / 12) * pCount)) : 0);
+    let finalCft = !isPlyCat && lVal && wVal && tVal ? (calculateCft(lVal, wVal, tVal) * pCount).toFixed(3) : null;
 
     let finalTally = tallySections;
     if (tallySections && tallySections.length > 0) {
@@ -187,13 +194,16 @@ export default function Inventory({
       if (grand.grandCft > 0) finalCft = grand.grandCft.toFixed(3);
     }
 
-    const finalCat = (category || 'Teak Wood (Sagwan)').trim();
-    const isPlyCat = finalCat.toLowerCase().includes('ply') || finalCat.toLowerCase().includes('door') || finalCat.toLowerCase().includes('board');
     woodCategoryService.ensureCategoryExists(finalCat, isPlyCat ? 'plywood' : 'wood');
+
+    const parsedInitStock = initialStock !== '' && initialStock !== null && initialStock !== undefined
+      ? (parseFloat(initialStock) || 0)
+      : pCount;
 
     onAddItem({
       sku,
       name,
+      firm_id: firm?.id || 'shashwat_woods',
       category: finalCat,
       item_type: itemType,
       unit: unit || 'Peace',
@@ -207,8 +217,8 @@ export default function Inventory({
       specifics: specifics.trim(),
       cost_price: parseFloat(costPrice) || 0,
       selling_price: parseFloat(sellingPrice) || 0,
-      current_stock: parseFloat(initialStock) || pCount || 0,
-      initial_stock: parseFloat(initialStock) || pCount || 0,
+      current_stock: parsedInitStock,
+      initial_stock: parsedInitStock,
       min_reorder_level: parseFloat(minReorderLevel) || 10,
       drive_id: itemDriveId || driveService.getDefaultTargetDrive(),
       tally_sections: finalTally,
@@ -241,12 +251,17 @@ export default function Inventory({
       return;
     }
 
+    const finalEditCat = (editCategory || 'Teak Wood (Sagwan)').trim();
+    const isPlyEditCat = isPlywoodItem({ category: finalEditCat, name: editName, unit: editUnit });
+
     let editPCount = parseFloat(editPeace) || 1;
     const editLVal = parseFloat(editLength) || 0;
     const editWVal = parseFloat(editWidth) || 0;
     const editTVal = parseFloat(editThickness) || 0;
-    let editComputedSq = parseFloat(editSqft) || (editLVal && editWVal ? (editLVal * (editWVal / 12) * editPCount) : 0);
-    let editFinalCft = editingItem.cft;
+    let editComputedSq = parseFloat(editSqft) || (editLVal && editWVal ? (isPlyEditCat ? (editLVal * editWVal * editPCount) : (editLVal * (editWVal / 12) * editPCount)) : 0);
+    let editFinalCft = (!isPlyEditCat && editLVal && editWVal && editTVal)
+      ? (calculateCft(editLVal, editWVal, editTVal) * editPCount).toFixed(3)
+      : editingItem.cft;
 
     let finalEditTally = editTallySections;
     if (editTallySections && editTallySections.length > 0) {
@@ -255,8 +270,6 @@ export default function Inventory({
       if (grand.grandCft > 0) editFinalCft = grand.grandCft.toFixed(3);
     }
 
-    const finalEditCat = (editCategory || 'Teak Wood (Sagwan)').trim();
-    const isPlyEditCat = finalEditCat.toLowerCase().includes('ply') || finalEditCat.toLowerCase().includes('door') || finalEditCat.toLowerCase().includes('board');
     woodCategoryService.ensureCategoryExists(finalEditCat, isPlyEditCat ? 'plywood' : 'wood');
 
     onUpdateItem(editingItem.id, {
@@ -544,12 +557,12 @@ export default function Inventory({
 
                       {/* Cost Price */}
                       <td className="py-3 px-3 text-right text-slate-600 whitespace-nowrap">
-                        ₹{Number(item.cost_price).toFixed(2)}
+                        ₹{Number(item.cost_price || 0).toFixed(2)}
                       </td>
 
                       {/* Selling Price */}
                       <td className="py-3 px-3 text-right font-bold text-slate-900 whitespace-nowrap">
-                        ₹{Number(item.selling_price).toFixed(2)}
+                        ₹{Number(item.selling_price ?? item.unit_price ?? item.sheet_price ?? 0).toFixed(2)}
                       </td>
 
                       {/* Status */}
@@ -655,8 +668,8 @@ export default function Inventory({
         }}
         autoPrint={autoPrintStockSheet}
         item={stockSheetItem}
-        inventory={inventory}
-        transactions={transactions}
+        inventory={firmInventory}
+        transactions={firmTransactions}
         firm={firm}
         onOpenWhatsAppModal={(payload) => setWhatsAppTarget(payload)}
       />
@@ -786,6 +799,8 @@ export default function Inventory({
                     onChange={(e) => setEditUnit(e.target.value)}
                     className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg bg-white"
                   >
+                    <option value="Peace">Peace</option>
+                    <option value="Sheet">Sheet</option>
                     <option value="pcs">Pieces (pcs)</option>
                     <option value="CFT">Cubic Feet (CFT)</option>
                     <option value="sq.ft">Square Feet (sq.ft)</option>
@@ -1075,6 +1090,8 @@ export default function Inventory({
                     onChange={(e) => setUnit(e.target.value)}
                     className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg bg-white"
                   >
+                    <option value="Peace">Peace</option>
+                    <option value="Sheet">Sheet</option>
                     <option value="pcs">Pieces (pcs)</option>
                     <option value="CFT">Cubic Feet (CFT)</option>
                     <option value="sq.ft">Square Feet (sq.ft)</option>

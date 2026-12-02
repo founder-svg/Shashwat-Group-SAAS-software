@@ -2,6 +2,7 @@ import { supabase, isConfigured } from '../config/supabaseClient';
 import { getDemoDriveFiles } from '../data/demoData';
 import { getActiveUserActor } from './workActivityService';
 import { emailGatewayService } from './emailGatewayService';
+import { readCachedList } from '../utils/cacheHelpers';
 
 const LOCAL_DRIVE_KEY = 'shashwat_drive_cache';
 const LOCAL_DRIVES_CONFIG_KEY = 'shashwat_multi_drives_config';
@@ -61,51 +62,41 @@ export const MULTI_DRIVES = [
 ];
 
 function getCachedFiles() {
-  if (typeof window !== 'undefined' && localStorage.getItem('shashwat_factory_reset_done') === 'true') {
-    const cached = localStorage.getItem(LOCAL_DRIVE_KEY);
-    return cached ? JSON.parse(cached) : [];
-  }
-  const cached = localStorage.getItem(LOCAL_DRIVE_KEY);
-  if (cached) {
-    try { 
-      const parsed = JSON.parse(cached);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-    } catch (e) {}
-  }
+  return readCachedList({
+    key: LOCAL_DRIVE_KEY,
+    seedFn: () => {
+      const demo = getDemoDriveFiles().map((f, idx) => {
+        let driveId = 'drive_a';
+        if (idx === 1) driveId = 'drive_b';
+        if (idx === 2) driveId = 'drive_c';
+        if (idx === 3) driveId = 'drive_d';
+        return {
+          ...f,
+          drive_id: f.drive_id || driveId,
+          is_deleted: f.is_deleted || false,
+          folder_category: f.folder_category || f.category || 'Operations'
+        };
+      });
 
-  // Initial seed distributed across Drive A, Drive B, Drive C, Drive D, and Recycle Bin
-  const demo = getDemoDriveFiles().map((f, idx) => {
-    let driveId = 'drive_a';
-    if (idx === 1) driveId = 'drive_b';
-    if (idx === 2) driveId = 'drive_c';
-    if (idx === 3) driveId = 'drive_d';
-    return {
-      ...f,
-      drive_id: f.drive_id || driveId,
-      is_deleted: f.is_deleted || false,
-      folder_category: f.folder_category || f.category || 'Operations'
-    };
+      demo.push({
+        id: 'df-recycle-demo',
+        firm_id: 'shashwat_woods',
+        title: 'Archived Antarjal Sawmill Maintenance Log (Q1)',
+        file_name: 'Sawmill_Antarjal_Maintenance_Q1.pdf',
+        folder_category: 'Operations',
+        file_size_kb: 195,
+        uploaded_by: 'Maintenance Team',
+        uploaded_at: '2026-11-20',
+        drive_id: 'recycle_bin',
+        original_drive: 'drive_a',
+        is_deleted: true,
+        deleted_at: '2026-11-26 14:30',
+        web_view_link: 'https://drive.google.com'
+      });
+
+      return demo;
+    }
   });
-
-  // Sample deleted file in Recycle Bin (Drive E)
-  demo.push({
-    id: 'df-recycle-demo',
-    firm_id: 'shashwat_woods',
-    title: 'Archived Antarjal Sawmill Maintenance Log (Q1)',
-    file_name: 'Sawmill_Antarjal_Maintenance_Q1.pdf',
-    folder_category: 'Operations',
-    file_size_kb: 195,
-    uploaded_by: 'Maintenance Team',
-    uploaded_at: '2026-11-20',
-    drive_id: 'recycle_bin',
-    original_drive: 'drive_a',
-    is_deleted: true,
-    deleted_at: '2026-11-26 14:30',
-    web_view_link: 'https://drive.google.com'
-  });
-
-  saveCachedFiles(demo);
-  return demo;
 }
 
 function saveCachedFiles(files) {

@@ -96,6 +96,7 @@ export default function VehicleManagement({
     }
 
     onAddVehicle({
+      firm_id: firm?.id || 'shashwat_woods',
       vehicle_number: vehicleNumber.trim().toUpperCase(),
       vehicle_type: vehicleType,
       driver_name: driverName.trim() || 'Unassigned',

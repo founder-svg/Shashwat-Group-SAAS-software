@@ -163,7 +163,7 @@ export default function InvoiceModal({
       setTransport(invoiceToEdit.transport || 'ARRANGE');
       setInvoiceDate(invoiceToEdit.invoice_date || invoiceToEdit.invoiceDate || new Date().toISOString().split('T')[0]);
       setDueDate(invoiceToEdit.due_date || invoiceToEdit.dueDate || '');
-      setPaymentMethod(invoiceToEdit.payment_method || invoiceToEdit.paymentMethod || 'Bank Transfer');
+      setPaymentMethod(invoiceToEdit.payment_method || invoiceToEdit.paymentMethod || 'Bank Transfer (NEFT/RTGS)');
 
       const invTaxRate = Number(invoiceToEdit.tax_rate ?? invoiceToEdit.taxRate ?? 0);
       if (invTaxRate > 0) {
@@ -178,17 +178,21 @@ export default function InvoiceModal({
       setNotes(invoiceToEdit.notes || '');
 
       if (invoiceToEdit.items && invoiceToEdit.items.length > 0) {
-        setItems(invoiceToEdit.items.map(it => ({
-          itemId: it.item_id || it.itemId || '',
-          vehicleNo: it.vehicle_no || it.vehicleNo || invoiceToEdit.vehicle_no || '',
-          length: it.length || '',
-          width: it.width || '',
-          pieces: it.pieces || it.quantity || 1,
-          sqft: it.sqft || it.total_cft || it.totalCft || calculateSqFtFormula(it.length, it.width, it.pieces || 1),
-          itemName: it.item_name || it.itemName || '',
-          itemDescription: it.item_description || it.itemDescription || it.specific || '',
-          unitPrice: Number(it.unit_price || it.unitPrice || 0)
-        })));
+        setItems(invoiceToEdit.items.map(it => {
+          const pcsVal = it.pieces ?? it.peace ?? it.quantity ?? 1;
+          return {
+            itemId: it.item_id || it.itemId || '',
+            vehicleNo: it.vehicle_no || it.vehicleNo || invoiceToEdit.vehicle_no || '',
+            length: it.length || '',
+            width: it.width || '',
+            pieces: pcsVal,
+            sqft: it.sqft ?? it.total_cft ?? it.totalCft ?? calculateSqFtFormula(it.length, it.width, pcsVal),
+            itemName: it.item_name || it.itemName || it.description || '',
+            itemDescription: it.item_description || it.itemDescription || it.description || '',
+            specific: it.specific || '',
+            unitPrice: Number(it.unit_price ?? it.unitPrice ?? it.rate ?? 0)
+          };
+        }));
       }
     } else {
       // Reset form for fresh invoice
@@ -201,7 +205,7 @@ export default function InvoiceModal({
       setTransport('ARRANGE');
       setInvoiceDate(new Date().toISOString().split('T')[0]);
       setDueDate('');
-      setPaymentMethod('Bank Transfer');
+      setPaymentMethod('Bank Transfer (NEFT/RTGS)');
       setApplyGst(false);
       setTaxRate(18);
       setDiscountAmount(0);
@@ -216,6 +220,7 @@ export default function InvoiceModal({
           sqft: 0,
           itemName: '',
           itemDescription: '',
+          specific: '',
           unitPrice: 0
         }
       ]);
@@ -237,8 +242,8 @@ export default function InvoiceModal({
   function calculateSqFtFormula(len, wid, pcs) {
     const l = parseFloat(len) || 0;
     const w = parseFloat(wid) || 0;
-    const p = parseFloat(pcs) || 1;
-    if (l <= 0 || w <= 0) return 0;
+    const p = (pcs !== '' && pcs !== null && pcs !== undefined) ? parseFloat(pcs) : 1;
+    if (l <= 0 || w <= 0 || !p || p <= 0) return 0;
     return (l * w * p) / 144;
   }
 
@@ -255,21 +260,27 @@ export default function InvoiceModal({
     const row = { ...updated[index] };
     row[field] = value;
 
+    // Clear stale inventory link when user manually types a different product name
+    if (field === 'itemName') {
+      row.itemId = '';
+    }
+
     // If itemId selected from catalog, auto-fill dimensions, description and rates
     if (field === 'itemId' && value) {
       const selectedProduct = inventoryItems.find(p => p.id === value);
       if (selectedProduct) {
         row.itemName = selectedProduct.name || '';
         row.itemDescription = selectedProduct.description || '';
+        row.specific = selectedProduct.specifics || '';
         row.length = selectedProduct.length || '';
         row.width = selectedProduct.width || '';
-        row.unitPrice = Number(selectedProduct.selling_price) || 0;
+        row.unitPrice = Number(selectedProduct.selling_price ?? selectedProduct.unit_price ?? selectedProduct.sheet_price ?? 0);
       }
     }
 
     // Auto calculate sq.ft when length, width, or pieces (peace) change
     if (field === 'length' || field === 'width' || field === 'pieces' || field === 'itemId') {
-      row.sqft = calculateSqFtFormula(row.length, row.width, row.pieces || 1);
+      row.sqft = calculateSqFtFormula(row.length, row.width, row.pieces);
     }
 
     updated[index] = row;
@@ -342,7 +353,7 @@ export default function InvoiceModal({
       total_cft: parseFloat(it.sqft) || calculateSqFtFormula(it.length, it.width, it.pieces),
       itemName: it.itemName.trim(),
       itemDescription: (it.itemDescription || '').trim(),
-      specific: (it.itemDescription || '').trim(),
+      specific: (it.specific || it.itemDescription || '').trim(),
       quantity: parseFloat(it.sqft) > 0 ? parseFloat(it.sqft) : parseFloat(it.pieces),
       unitPrice: Number(it.unitPrice) || 0,
       totalPrice: getRowTotal(it)
@@ -372,6 +383,9 @@ export default function InvoiceModal({
     };
 
     if (invoiceToEdit && onUpdated) {
+      const existingPaid = Number(invoiceToEdit.amount_paid || 0);
+      const nextBalanceDue = Math.max(0, Number(invoicePayload.totalAmount || 0) - existingPaid);
+      const nextStatus = nextBalanceDue === 0 ? 'PAID' : (existingPaid > 0 ? 'PARTIALLY_PAID' : 'UNPAID');
       onUpdated(invoiceToEdit.id, {
         customer_name: invoicePayload.customerName,
         customer_phone: invoicePayload.customerPhone,
@@ -388,6 +402,8 @@ export default function InvoiceModal({
         subtotal: invoicePayload.subtotal,
         tax_amount: invoicePayload.taxAmount,
         total_amount: invoicePayload.totalAmount,
+        balance_due: nextBalanceDue,
+        status: nextStatus,
         notes: invoicePayload.notes,
         items: invoicePayload.items
       });
@@ -407,7 +423,7 @@ export default function InvoiceModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/80 backdrop-blur-sm flex justify-center items-start p-2 sm:p-6"
+      className="no-print fixed inset-0 z-50 overflow-y-auto bg-slate-950/80 backdrop-blur-sm flex justify-center items-start p-2 sm:p-6"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           onClose();

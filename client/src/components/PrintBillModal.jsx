@@ -14,7 +14,7 @@ export default function PrintBillModal({ isOpen, onClose, invoice, firm, onEdit 
     if (!isOpen || !invoice) return;
     document.body.classList.add('modal-printable-active');
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !showWhatsApp) {
         onClose();
       }
     };
@@ -23,7 +23,7 @@ export default function PrintBillModal({ isOpen, onClose, invoice, firm, onEdit 
       document.body.classList.remove('modal-printable-active');
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isOpen, invoice, onClose]);
+  }, [isOpen, invoice, onClose, showWhatsApp]);
 
   if (!isOpen || !invoice) return null;
 
@@ -43,7 +43,9 @@ export default function PrintBillModal({ isOpen, onClose, invoice, firm, onEdit 
   const taxAmount = Number(invoice.tax_amount || 0);
   const grandTotal = Number(invoice.total_amount || subtotal);
   const amountPaid = Number(invoice.amount_paid || 0);
-  const balanceDue = Number(invoice.balance_due || (grandTotal - amountPaid));
+  const balanceDue = invoice.balance_due !== undefined && invoice.balance_due !== null
+    ? Number(invoice.balance_due)
+    : Math.max(0, grandTotal - amountPaid);
 
   // --------------------------------------------------------------------------
   // ROBUST ITEMS EXTRACTION: Ensures bill data is NEVER blank
@@ -92,7 +94,7 @@ export default function PrintBillModal({ isOpen, onClose, invoice, firm, onEdit 
     }];
   }
 
-  const totalPcs = items.reduce((acc, it) => acc + (Number(it.pieces) || Number(it.quantity) || 1), 0);
+  const totalPcs = items.reduce((acc, it) => acc + Number(it.pieces ?? it.peace ?? it.quantity ?? 1), 0);
   const totalSqFt = items.reduce((acc, it) => {
     const val = Number(it.calculatedSqFt !== undefined ? it.calculatedSqFt : (it.sqft || it.total_cft || it.totalCft || 0));
     return acc + val;
@@ -287,7 +289,7 @@ export default function PrintBillModal({ isOpen, onClose, invoice, firm, onEdit 
                 </thead>
                 <tbody className="divide-y divide-slate-400">
                   {items.map((it, idx) => {
-                    const pcs = Number(it.pieces || it.quantity || 1);
+                    const pcs = Number(it.pieces ?? it.peace ?? it.quantity ?? 1);
                     const len = it.length !== undefined && it.length !== '' ? it.length : '';
                     const wid = it.width !== undefined && it.width !== '' ? it.width : '';
                     const rowVeh = it.vehicle_no || it.vehicleNo || invoice.vehicle_no || invoice.vehicleNo || '-';
@@ -295,11 +297,11 @@ export default function PrintBillModal({ isOpen, onClose, invoice, firm, onEdit 
                     // Calculation: length X width X peace / 144 = total sq.ft
                     const calculatedSqFt = (len && wid && pcs)
                       ? ((Number(len) * Number(wid) * Number(pcs)) / 144)
-                      : (Number(it.calculatedSqFt !== undefined ? it.calculatedSqFt : (it.sqft || it.total_cft || it.totalCft || 0)));
+                      : (Number(it.calculatedSqFt ?? it.sqft ?? it.total_cft ?? it.totalCft ?? 0));
 
-                    const desc = it.item_name || it.itemName || 'Timber Supply';
-                    const spec = it.item_description || it.itemDescription || it.specific || '-';
-                    const rowTot = Number(it.total_price !== undefined ? it.total_price : (it.totalPrice || 0));
+                    const desc = it.item_name || it.itemName || it.description || 'Timber Supply';
+                    const spec = it.specific || it.item_description || it.itemDescription || '-';
+                    const rowTot = Number(it.total_price ?? it.totalPrice ?? it.total ?? 0);
 
                     return (
                       <tr key={idx} className="hover:bg-slate-50/70">
@@ -467,12 +469,14 @@ export default function PrintBillModal({ isOpen, onClose, invoice, firm, onEdit 
 
       {/* WhatsApp PDF Dispatch Modal */}
       {showWhatsApp && (
-        <WhatsAppModal
-          isOpen={showWhatsApp}
-          onClose={() => setShowWhatsApp(false)}
-          invoice={invoice}
-          firm={firm}
-        />
+        <div className="no-print">
+          <WhatsAppModal
+            isOpen={showWhatsApp}
+            onClose={() => setShowWhatsApp(false)}
+            invoice={invoice}
+            firm={firm}
+          />
+        </div>
       )}
     </div>,
     document.body

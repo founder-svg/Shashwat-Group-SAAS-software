@@ -30,12 +30,12 @@ export function getBillDownloadUrl(invoice) {
       vehicleNo: it.vehicleNo || it.vehicle_no || '',
       length: it.length || 0,
       width: it.width || 0,
-      pieces: it.pieces || it.quantity || 1,
-      calculatedSqFt: it.calculatedSqFt !== undefined ? it.calculatedSqFt : it.total_cft || it.totalCft || 0,
-      itemDescription: it.itemDescription || it.item_description || it.specific || '',
+      pieces: it.pieces ?? it.peace ?? it.quantity ?? 1,
+      calculatedSqFt: it.calculatedSqFt ?? it.sqft ?? it.total_cft ?? it.totalCft ?? 0,
+      itemDescription: it.itemDescription || it.item_description || it.description || it.specific || '',
       specific: it.specific || '',
-      unitPrice: it.unitPrice || it.unit_price || 0,
-      totalPrice: it.totalPrice || it.total_price || 0
+      unitPrice: it.unitPrice ?? it.unit_price ?? it.rate ?? 0,
+      totalPrice: it.totalPrice ?? it.total_price ?? it.total ?? 0
     }))
   };
 
@@ -48,12 +48,13 @@ export function getBillDownloadUrl(invoice) {
   }
 }
 
-export function formatWhatsAppMessage(invoice, firmName = 'Shashwat Group') {
-  const invNo = invoice.invoice_number || invoice.invoiceNumber || 'INV-2026';
-  const custName = invoice.customer_name || invoice.customerName || 'Valued Client';
-  const total = Number(invoice.total_amount || invoice.totalAmount || 0).toFixed(2);
-  const date = invoice.invoice_date || invoice.invoiceDate || new Date().toISOString().split('T')[0];
-  const downloadUrl = getBillDownloadUrl(invoice);
+export function formatWhatsAppMessage(invoice = {}, firmName = 'Shashwat Group') {
+  const safeInv = invoice || {};
+  const invNo = safeInv.invoice_number || safeInv.invoiceNumber || 'INV-2026';
+  const custName = safeInv.customer_name || safeInv.customerName || 'Valued Client';
+  const total = Number(safeInv.total_amount || safeInv.totalAmount || 0).toFixed(2);
+  const date = safeInv.invoice_date || safeInv.invoiceDate || new Date().toISOString().split('T')[0];
+  const downloadUrl = getBillDownloadUrl(safeInv);
 
   return `📄 *TAX INVOICE & PACKING LIST: ${invNo}*
 🏢 *${firmName}*

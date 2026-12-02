@@ -120,12 +120,21 @@
     background: #ffffff !important;
   }
 
-  /* Make horizontal-scroll tables show cleanly in print */
+  /* Make horizontal-scroll tables show cleanly on A4 portrait print without right-edge clipping */
   .overflow-x-auto,
   .overflow-y-auto,
   .overflow-hidden {
     overflow: visible !important;
     max-height: none !important;
+  }
+
+  table {
+    table-layout: auto !important;
+    font-size: 9px !important;
+  }
+  th, td {
+    padding: 3px 4px !important;
+    word-break: break-word !important;
   }
 
   /* 5. Printable Area styling (crisp, vector, full width) */

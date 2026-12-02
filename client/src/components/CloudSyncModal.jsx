@@ -31,6 +31,15 @@ export default function CloudSyncModal({ isOpen, onClose, onSynced }) {
     }
   }, [isOpen]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   const handleSave = async (e) => {
@@ -40,11 +49,16 @@ export default function CloudSyncModal({ isOpen, onClose, onSynced }) {
     setTesting(true);
     try {
       saveSupabaseConfig(url, anonKey);
-      // Quick connectivity ping
       if (supabase) {
         const { error } = await supabase.from('inventory_items').select('id').limit(1);
-        if (error && !String(error.message || '').includes('does not exist')) {
-          setStatusMsg('Supabase keys saved! Run database/schema.sql in Supabase SQL Editor if tables are not created yet.');
+        if (error) {
+          const msg = String(error.message || '');
+          if (msg.toLowerCase().includes('does not exist') || error.code === '42P01') {
+            setStatusMsg('Supabase keys saved! Run database/schema.sql in Supabase SQL Editor if tables are not created yet.');
+          } else {
+            setErrorMsg(`Connection check failed: ${msg}`);
+            return;
+          }
         } else {
           setStatusMsg('Connected to Shared Multi-Device Supabase Database! All devices & users now share live data.');
         }

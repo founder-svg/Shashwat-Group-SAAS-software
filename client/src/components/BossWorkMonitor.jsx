@@ -112,7 +112,7 @@ export default function BossWorkMonitor({
     return workerSummaries.filter((w) => String(w.email || '').toLowerCase() === myEmail);
   }, [workerSummaries, isBoss, currentUser]);
 
-  const moduleList = ['ALL', 'Inventory', 'Billing', 'Pending Orders', 'Vehicles', 'Cloud Drives'];
+  const moduleList = ['ALL', 'Inventory', 'Billing', 'Pending Orders', 'Vehicles', 'Cloud Drives', 'Auth'];
 
   const formatTime = (iso) => {
     if (!iso) return 'No activity yet';
@@ -205,12 +205,12 @@ export default function BossWorkMonitor({
         </div>
       )}
 
-      {/* Top KPI Row */}
+      {/* Top KPI Row (scoped cleanly for worker vs boss view) */}
       <div className="p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 border-b border-slate-100 bg-slate-50/50">
         <div className="p-4 rounded-2xl bg-white border border-slate-200/80 flex items-center justify-between">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Authorized Team Accounts</p>
-            <p className="text-2xl font-black text-slate-900 mt-1">{users.length || workerSummaries.length}</p>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">{isBoss ? 'Authorized Team Accounts' : 'Active Account'}</p>
+            <p className="text-2xl font-black text-slate-900 mt-1">{isBoss ? (users.length || workerSummaries.length) : 1}</p>
             <p className="text-[11px] text-slate-500 mt-0.5">OTP Approved via HQ</p>
           </div>
           <div className="w-10 h-10 rounded-xl bg-[#FDF4EB] text-[#C86432] flex items-center justify-center">
@@ -220,8 +220,8 @@ export default function BossWorkMonitor({
 
         <div className="p-4 rounded-2xl bg-white border border-slate-200/80 flex items-center justify-between">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Total Attributed Entries</p>
-            <p className="text-2xl font-black text-slate-900 mt-1">{totalTeamEntries}</p>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">{isBoss ? 'Total Attributed Entries' : 'My Entries'}</p>
+            <p className="text-2xl font-black text-slate-900 mt-1">{isBoss ? totalTeamEntries : visibleSummaries.reduce((s, w) => s + (w.totalEntries || 0), 0)}</p>
             <p className="text-[11px] text-slate-500 mt-0.5">Across all CRM modules</p>
           </div>
           <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
@@ -232,7 +232,7 @@ export default function BossWorkMonitor({
         <div className="p-4 rounded-2xl bg-white border border-slate-200/80 flex items-center justify-between">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Logged Work Actions</p>
-            <p className="text-2xl font-black text-slate-900 mt-1">{(logs || []).length}</p>
+            <p className="text-2xl font-black text-slate-900 mt-1">{isBoss ? (logs || []).length : workerLogsCount.length}</p>
             <p className="text-[11px] text-slate-500 mt-0.5">Audit trail events recorded</p>
           </div>
           <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
@@ -304,7 +304,7 @@ export default function BossWorkMonitor({
                   return (
                     <tr
                       key={w.key}
-                      onClick={() => isBoss && setSelectedWorkerEmail(isSelected ? 'ALL' : w.email)}
+                      onClick={() => isBoss && w.email && w.email !== '-' && setSelectedWorkerEmail(isSelected ? 'ALL' : w.email)}
                       className={`transition-colors ${isBoss ? 'cursor-pointer hover:bg-amber-50/50' : ''} ${
                         isSelected ? 'bg-[#FDF4EB]' : ''
                       }`}
@@ -348,7 +348,11 @@ export default function BossWorkMonitor({
                       </td>
                       {isBoss && onDeleteUserAccount && (
                         <td className="px-3 py-3 text-center whitespace-nowrap">
-                          {String(w.email || '').toLowerCase() === 'info@shashwatashapurawoods.com' ? (
+                          {!w.email || w.email === '-' ? (
+                            <span className="text-[10px] font-bold text-slate-400 px-2 py-0.5 rounded bg-slate-100">
+                              System / Unlinked
+                            </span>
+                          ) : String(w.email || '').toLowerCase() === 'info@shashwatashapurawoods.com' ? (
                             <span className="text-[10px] font-bold text-slate-400 px-2 py-0.5 rounded bg-slate-100">
                               Primary HQ
                             </span>

@@ -140,6 +140,7 @@ export default function App() {
   // Order Confirmation (OC) Universal System
   const [isOrderConfirmationOpen, setIsOrderConfirmationOpen] = useState(false);
   const [orderConfirmationData, setOrderConfirmationData] = useState(null);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   const handleOpenOrderConfirmation = (data = {}) => {
     setOrderConfirmationData(data);
@@ -598,6 +599,12 @@ export default function App() {
       localStorage.setItem('shashwat_pending_vendor_orders_cache', '[]');
       localStorage.setItem('shashwat_pending_avg_entries_cache', '[]');
       localStorage.setItem('shashwat_work_activity_log', '[]');
+      localStorage.removeItem('shashwat_drive_chain_states');
+      localStorage.removeItem('shashwat_deleted_inventory_ids');
+      localStorage.removeItem('shashwat_deleted_transaction_ids');
+      localStorage.removeItem('shashwat_deleted_invoice_ids');
+      localStorage.removeItem('shashwat_deleted_vehicle_ids');
+      localStorage.removeItem('shashwat_deleted_pending_ids');
 
       // 2. If Supabase cloud database is connected, delete remote rows (preserving system config)
       if (isConfigured && supabase) {
@@ -645,6 +652,12 @@ export default function App() {
     localStorage.removeItem('shashwat_pending_vendor_orders_cache');
     localStorage.removeItem('shashwat_pending_avg_entries_cache');
     localStorage.removeItem('shashwat_work_activity_log');
+    localStorage.removeItem('shashwat_drive_chain_states');
+    localStorage.removeItem('shashwat_deleted_inventory_ids');
+    localStorage.removeItem('shashwat_deleted_transaction_ids');
+    localStorage.removeItem('shashwat_deleted_invoice_ids');
+    localStorage.removeItem('shashwat_deleted_vehicle_ids');
+    localStorage.removeItem('shashwat_deleted_pending_ids');
     loadAllData();
     alert('Shashwat Group Demo Data loaded successfully!\n\nProducts (Timber & Plywoods), registered fleet vehicles, stock inward/outward records, and commercial bills are now active.');
   };
@@ -722,6 +735,7 @@ export default function App() {
         vehicles={vehicles}
         driveFiles={driveFiles}
         setActiveTab={setActiveTab}
+        onToggleMobileMenu={() => setMobileSidebarOpen(prev => !prev)}
       />
 
       <div className="flex-1 flex min-h-0 overflow-hidden app-shell-body">
@@ -730,6 +744,8 @@ export default function App() {
           activeTab={activeTab === 'billing' ? 'dashboard' : activeTab} 
           setActiveTab={setActiveTab}
           firm={selectedFirm}
+          mobileOpen={mobileSidebarOpen}
+          onCloseMobile={() => setMobileSidebarOpen(false)}
         />
 
         <main className="flex-1 p-4 lg:p-6 max-w-7xl mx-auto w-full min-h-0 overflow-y-auto">

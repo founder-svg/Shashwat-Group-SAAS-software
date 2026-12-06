@@ -780,7 +780,7 @@ export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfi
               <div>
                 <span className="text-xs font-black uppercase tracking-wider block">Multi-Drive Cloud Storage Architecture</span>
                 <span className="text-[11px] text-blue-200">
-                  Every stock inward/outward note, AVG calculation, and PO document saves to your chosen 15GB Drive (A, B, C, or D).
+                  Every stock inward/outward note, AVG calculation, and PO document saves to your chosen 25 GB pool Drive (A-H).
                 </span>
               </div>
             </div>
@@ -1027,10 +1027,15 @@ export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfi
               className="text-xs px-3 py-2 bg-white border border-slate-300 rounded-lg font-bold font-mono"
             >
               <option value="ALL">All Cloud Drives</option>
-              <option value="drive_a">💾 Drive A (Primary - 15GB)</option>
-              <option value="drive_b">💾 Drive B (Secondary - 15GB)</option>
-              <option value="drive_c">💾 Drive C (Archive - 15GB)</option>
-              <option value="drive_d">💾 Drive D (Backup - 15GB)</option>
+              <option value="drive_a">💾 Drive A (Primary - 25 GB pool)</option>
+              <option value="drive_b">💾 Drive B (Secondary - 25 GB pool)</option>
+              <option value="drive_c">💾 Drive C (Archive - 25 GB pool)</option>
+              <option value="drive_d">💾 Drive D (Backup - 25 GB pool)</option>
+              <option value="drive_e">💾 Drive E (Extended - 25 GB pool)</option>
+              <option value="drive_f">💾 Drive F (Extended - 25 GB pool)</option>
+              <option value="drive_g">💾 Drive G (Extended - 25 GB pool)</option>
+              <option value="drive_h">💾 Drive H (Extended - 25 GB pool)</option>
+              <option value="recycle_bin">🗑 Drive I (Recycle Bin)</option>
             </select>
 
             <button
@@ -1285,7 +1290,7 @@ export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfi
                   Interactive AVG Calculator &bull; Formula: AVG = weighted / cft
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Enter Weighted Metric and Total CFT to calculate and record into your designated 15GB Cloud Drive.
+                  Enter Weighted Metric and Total CFT to calculate and record into your designated 25 GB pool Cloud Drive.
                 </p>
               </div>
 
@@ -1630,10 +1635,15 @@ export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfi
                 className="text-xs px-2.5 py-2 bg-white border border-slate-300 rounded-lg font-bold font-mono"
               >
                 <option value="ALL">All Cloud Drives</option>
-                <option value="drive_a">💾 Drive A (15GB)</option>
-                <option value="drive_b">💾 Drive B (15GB)</option>
-                <option value="drive_c">💾 Drive C (15GB)</option>
-                <option value="drive_d">💾 Drive D (15GB)</option>
+                <option value="drive_a">💾 Drive A (25 GB pool)</option>
+                <option value="drive_b">💾 Drive B (25 GB pool)</option>
+                <option value="drive_c">💾 Drive C (25 GB pool)</option>
+                <option value="drive_d">💾 Drive D (25 GB pool)</option>
+                <option value="drive_e">💾 Drive E (25 GB pool)</option>
+                <option value="drive_f">💾 Drive F (25 GB pool)</option>
+                <option value="drive_g">💾 Drive G (25 GB pool)</option>
+                <option value="drive_h">💾 Drive H (25 GB pool)</option>
+                <option value="recycle_bin">🗑 Drive I (Recycle)</option>
               </select>
             </div>
 

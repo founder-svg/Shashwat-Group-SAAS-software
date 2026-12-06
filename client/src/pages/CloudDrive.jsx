@@ -636,7 +636,7 @@ export default function CloudDrive({
 
                   <div className="mt-2 text-[10px] font-mono text-slate-400 space-y-0.5">
                     <p className="truncate">Acc: {d.email}</p>
-                    <p>Allocation: 15 GB Dedicated</p>
+                    <p>Allocation: Shared 25 GB Cloudinary pool</p>
                   </div>
                 </div>
 
@@ -693,7 +693,7 @@ export default function CloudDrive({
           </div>
           <div className="mt-2">
             <h3 className="text-xl font-black text-slate-900">
-              {chainStates.drive_a?.is_full ? '15.0 GB (FULL)' : `${(stats.drive_a?.used_kb || 0).toFixed(1)} KB`} <span className="text-xs text-slate-500 font-normal">/ 15 GB</span>
+              {chainStates.drive_a?.is_full ? '25.0 GB (FULL)' : `${(stats.drive_a?.used_kb || 0).toFixed(1)} KB`} <span className="text-xs text-slate-500 font-normal">/ 25 GB pool</span>
             </h3>
             <p className="text-[11px] text-slate-500 mt-0.5">{stats.drive_a?.count || 0} Active Documents</p>
           </div>
@@ -728,7 +728,7 @@ export default function CloudDrive({
           </div>
           <div className="mt-2">
             <h3 className="text-xl font-black text-slate-900">
-              {chainStates.drive_b?.is_full ? '15.0 GB (FULL)' : `${(stats.drive_b?.used_kb || 0).toFixed(1)} KB`} <span className="text-xs text-slate-500 font-normal">/ 15 GB</span>
+              {chainStates.drive_b?.is_full ? '25.0 GB (FULL)' : `${(stats.drive_b?.used_kb || 0).toFixed(1)} KB`} <span className="text-xs text-slate-500 font-normal">/ 25 GB pool</span>
             </h3>
             <p className="text-[11px] text-slate-500 mt-0.5">{stats.drive_b?.count || 0} Active Documents</p>
           </div>
@@ -763,7 +763,7 @@ export default function CloudDrive({
           </div>
           <div className="mt-2">
             <h3 className="text-xl font-black text-slate-900">
-              {chainStates.drive_c?.is_full ? '15.0 GB (FULL)' : `${(stats.drive_c?.used_kb || 0).toFixed(1)} KB`} <span className="text-xs text-slate-500 font-normal">/ 15 GB</span>
+              {chainStates.drive_c?.is_full ? '25.0 GB (FULL)' : `${(stats.drive_c?.used_kb || 0).toFixed(1)} KB`} <span className="text-xs text-slate-500 font-normal">/ 25 GB pool</span>
             </h3>
             <p className="text-[11px] text-slate-500 mt-0.5">{stats.drive_c?.count || 0} Archived Records</p>
           </div>
@@ -798,7 +798,7 @@ export default function CloudDrive({
           </div>
           <div className="mt-2">
             <h3 className="text-xl font-black text-slate-900">
-              {chainStates.drive_d?.is_full ? '15.0 GB (FULL)' : `${(stats.drive_d?.used_kb || 0).toFixed(1)} KB`} <span className="text-xs text-slate-500 font-normal">/ 15 GB</span>
+              {chainStates.drive_d?.is_full ? '25.0 GB (FULL)' : `${(stats.drive_d?.used_kb || 0).toFixed(1)} KB`} <span className="text-xs text-slate-500 font-normal">/ 25 GB pool</span>
             </h3>
             <p className="text-[11px] text-slate-500 mt-0.5">{stats.drive_d?.count || 0} Backup Records</p>
           </div>
@@ -831,7 +831,7 @@ export default function CloudDrive({
           </div>
           <div className="mt-2">
             <h3 className="text-xl font-black text-slate-900">
-              {chainStates.drive_e?.is_full ? '15.0 GB (FULL)' : `${(stats.drive_e?.used_kb || 0).toFixed(1)} KB`} <span className="text-xs text-slate-500 font-normal">/ 15 GB</span>
+              {chainStates.drive_e?.is_full ? '25.0 GB (FULL)' : `${(stats.drive_e?.used_kb || 0).toFixed(1)} KB`} <span className="text-xs text-slate-500 font-normal">/ 25 GB pool</span>
             </h3>
             <p className="text-[11px] text-slate-500 mt-0.5">{stats.drive_e?.count || 0} Extended Records</p>
           </div>
@@ -862,7 +862,7 @@ export default function CloudDrive({
           </div>
           <div className="mt-2">
             <h3 className="text-xl font-black text-slate-900">
-              {chainStates.drive_f?.is_full ? '15.0 GB (FULL)' : `${(stats.drive_f?.used_kb || 0).toFixed(1)} KB`} <span className="text-xs text-slate-500 font-normal">/ 15 GB</span>
+              {chainStates.drive_f?.is_full ? '25.0 GB (FULL)' : `${(stats.drive_f?.used_kb || 0).toFixed(1)} KB`} <span className="text-xs text-slate-500 font-normal">/ 25 GB pool</span>
             </h3>
             <p className="text-[11px] text-slate-500 mt-0.5">{stats.drive_f?.count || 0} Extended Records</p>
           </div>
@@ -893,7 +893,7 @@ export default function CloudDrive({
           </div>
           <div className="mt-2">
             <h3 className="text-xl font-black text-slate-900">
-              {chainStates.drive_g?.is_full ? '15.0 GB (FULL)' : `${(stats.drive_g?.used_kb || 0).toFixed(1)} KB`} <span className="text-xs text-slate-500 font-normal">/ 15 GB</span>
+              {chainStates.drive_g?.is_full ? '25.0 GB (FULL)' : `${(stats.drive_g?.used_kb || 0).toFixed(1)} KB`} <span className="text-xs text-slate-500 font-normal">/ 25 GB pool</span>
             </h3>
             <p className="text-[11px] text-slate-500 mt-0.5">{stats.drive_g?.count || 0} Extended Records</p>
           </div>
@@ -924,7 +924,7 @@ export default function CloudDrive({
           </div>
           <div className="mt-2">
             <h3 className="text-xl font-black text-slate-900">
-              {chainStates.drive_h?.is_full ? '15.0 GB (FULL)' : `${(stats.drive_h?.used_kb || 0).toFixed(1)} KB`} <span className="text-xs text-slate-500 font-normal">/ 15 GB</span>
+              {chainStates.drive_h?.is_full ? '25.0 GB (FULL)' : `${(stats.drive_h?.used_kb || 0).toFixed(1)} KB`} <span className="text-xs text-slate-500 font-normal">/ 25 GB pool</span>
             </h3>
             <p className="text-[11px] text-slate-500 mt-0.5">{stats.drive_h?.count || 0} Extended Records</p>
           </div>
@@ -953,7 +953,7 @@ export default function CloudDrive({
           </div>
           <div className="mt-2">
             <h3 className="text-xl font-black text-slate-900">
-              {(stats.recycle_bin?.used_kb || 0).toFixed(1)} KB <span className="text-xs text-slate-500 font-normal">/ 15 GB</span>
+              {(stats.recycle_bin?.used_kb || 0).toFixed(1)} KB <span className="text-xs text-slate-500 font-normal">/ 25 GB pool</span>
             </h3>
             <p className="text-[11px] text-slate-500 mt-0.5">Auto-Recovery Vault</p>
           </div>
@@ -979,7 +979,7 @@ export default function CloudDrive({
             }`}
           >
             <Layers className="w-3.5 h-3.5" />
-            <span>All Active (120 GB)</span>
+            <span>All Active (25 GB pool)</span>
           </button>
 
           <button
@@ -991,7 +991,7 @@ export default function CloudDrive({
                 : 'hover:text-slate-900 hover:bg-slate-100'
             }`}
           >
-            <span>Drive A (15 GB)</span>
+            <span>Drive A (25 GB pool)</span>
           </button>
 
           <button
@@ -1003,7 +1003,7 @@ export default function CloudDrive({
                 : 'hover:text-slate-900 hover:bg-slate-100'
             }`}
           >
-            <span>Drive B (15 GB)</span>
+            <span>Drive B (25 GB pool)</span>
           </button>
 
           <button
@@ -1015,7 +1015,7 @@ export default function CloudDrive({
                 : 'hover:text-slate-900 hover:bg-slate-100'
             }`}
           >
-            <span>Drive C (15 GB)</span>
+            <span>Drive C (25 GB pool)</span>
           </button>
 
           <button
@@ -1027,7 +1027,7 @@ export default function CloudDrive({
                 : 'hover:text-slate-900 hover:bg-slate-100'
             }`}
           >
-            <span>Drive D (15 GB)</span>
+            <span>Drive D (25 GB pool)</span>
           </button>
 
           <button
@@ -1039,7 +1039,7 @@ export default function CloudDrive({
                 : 'hover:text-slate-900 hover:bg-slate-100'
             }`}
           >
-            <span>Drive E (15 GB)</span>
+            <span>Drive E (25 GB pool)</span>
           </button>
 
           <button
@@ -1051,7 +1051,7 @@ export default function CloudDrive({
                 : 'hover:text-slate-900 hover:bg-slate-100'
             }`}
           >
-            <span>Drive F (15 GB)</span>
+            <span>Drive F (25 GB pool)</span>
           </button>
 
           <button
@@ -1063,7 +1063,7 @@ export default function CloudDrive({
                 : 'hover:text-slate-900 hover:bg-slate-100'
             }`}
           >
-            <span>Drive G (15 GB)</span>
+            <span>Drive G (25 GB pool)</span>
           </button>
 
           <button
@@ -1075,7 +1075,7 @@ export default function CloudDrive({
                 : 'hover:text-slate-900 hover:bg-slate-100'
             }`}
           >
-            <span>Drive H (15 GB)</span>
+            <span>Drive H (25 GB pool)</span>
           </button>
 
           <button
@@ -1124,7 +1124,7 @@ export default function CloudDrive({
             <div>
               <h4 className="font-bold text-rose-950">Drive I: Dedicated Recycle Bin Vault</h4>
               <p className="text-rose-700 text-[11px]">
-                Files moved here are kept safely on the independent 15 GB Recycle Drive. You can restore them back to their original drive anytime.
+                Files moved here are kept safely on the shared-pool Recycle Drive (Drive I). You can restore them back to their original drive anytime.
               </p>
             </div>
           </div>
@@ -1552,14 +1552,14 @@ export default function CloudDrive({
                   onChange={(e) => setUploadDriveId(e.target.value)}
                   className="w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-900 font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                 >
-                  <option value="drive_a">Drive A {chainStates.drive_a?.is_full ? '(FULL - LOCKED)' : '(Primary - 15 GB)'}</option>
-                  <option value="drive_b">Drive B {chainStates.drive_b?.is_full ? '(FULL - LOCKED)' : '(Secondary - 15 GB)'}</option>
-                  <option value="drive_c">Drive C {chainStates.drive_c?.is_full ? '(FULL - LOCKED)' : '(Extended Archive - 15 GB)'}</option>
-                  <option value="drive_d">Drive D {chainStates.drive_d?.is_full ? '(FULL - LOCKED)' : '(Backup & Cold - 15 GB)'}</option>
-                  <option value="drive_e">Drive E {chainStates.drive_e?.is_full ? '(FULL - LOCKED)' : '(Extended - 15 GB)'}</option>
-                  <option value="drive_f">Drive F {chainStates.drive_f?.is_full ? '(FULL - LOCKED)' : '(Extended - 15 GB)'}</option>
-                  <option value="drive_g">Drive G {chainStates.drive_g?.is_full ? '(FULL - LOCKED)' : '(Extended - 15 GB)'}</option>
-                  <option value="drive_h">Drive H {chainStates.drive_h?.is_full ? '(FULL - LOCKED)' : '(Extended - 15 GB)'}</option>
+                  <option value="drive_a">Drive A {chainStates.drive_a?.is_full ? '(FULL - LOCKED)' : '(Primary - 25 GB pool)'}</option>
+                  <option value="drive_b">Drive B {chainStates.drive_b?.is_full ? '(FULL - LOCKED)' : '(Secondary - 25 GB pool)'}</option>
+                  <option value="drive_c">Drive C {chainStates.drive_c?.is_full ? '(FULL - LOCKED)' : '(Extended Archive - 25 GB pool)'}</option>
+                  <option value="drive_d">Drive D {chainStates.drive_d?.is_full ? '(FULL - LOCKED)' : '(Backup & Cold - 25 GB pool)'}</option>
+                  <option value="drive_e">Drive E {chainStates.drive_e?.is_full ? '(FULL - LOCKED)' : '(Extended - 25 GB pool)'}</option>
+                  <option value="drive_f">Drive F {chainStates.drive_f?.is_full ? '(FULL - LOCKED)' : '(Extended - 25 GB pool)'}</option>
+                  <option value="drive_g">Drive G {chainStates.drive_g?.is_full ? '(FULL - LOCKED)' : '(Extended - 25 GB pool)'}</option>
+                  <option value="drive_h">Drive H {chainStates.drive_h?.is_full ? '(FULL - LOCKED)' : '(Extended - 25 GB pool)'}</option>
                 </select>
                 <p className="text-[10px] text-slate-500 mt-1">
                   If selected drive is full, the chain automatically reroutes to: <strong>{(chainHierarchy.primaryDriveId || 'DRIVE A').replace('_', ' ').toUpperCase()}</strong>.
@@ -1653,15 +1653,15 @@ export default function CloudDrive({
                   onChange={(e) => setEditDriveId(e.target.value)}
                   className="w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-900 font-bold focus:outline-none"
                 >
-                  <option value="drive_a">Drive A (Primary Storage - 15 GB)</option>
-                  <option value="drive_b">Drive B (Secondary Storage - 15 GB)</option>
-                  <option value="drive_c">Drive C (Extended Archive - 15 GB)</option>
-                  <option value="drive_d">Drive D (Backup &amp; Cold Storage - 15 GB)</option>
-                  <option value="drive_e">Drive E (Extended Storage - 15 GB)</option>
-                  <option value="drive_f">Drive F (Extended Storage - 15 GB)</option>
-                  <option value="drive_g">Drive G (Extended Storage - 15 GB)</option>
-                  <option value="drive_h">Drive H (Extended Storage - 15 GB)</option>
-                  <option value="recycle_bin">Drive I (Recycle Bin - 15 GB)</option>
+                  <option value="drive_a">Drive A (Primary Storage - 25 GB pool)</option>
+                  <option value="drive_b">Drive B (Secondary Storage - 25 GB pool)</option>
+                  <option value="drive_c">Drive C (Extended Archive - 25 GB pool)</option>
+                  <option value="drive_d">Drive D (Backup &amp; Cold Storage - 25 GB pool)</option>
+                  <option value="drive_e">Drive E (Extended Storage - 25 GB pool)</option>
+                  <option value="drive_f">Drive F (Extended Storage - 25 GB pool)</option>
+                  <option value="drive_g">Drive G (Extended Storage - 25 GB pool)</option>
+                  <option value="drive_h">Drive H (Extended Storage - 25 GB pool)</option>
+                  <option value="recycle_bin">Drive I (Recycle Bin - 25 GB pool)</option>
                 </select>
               </div>
 
@@ -1722,7 +1722,7 @@ export default function CloudDrive({
 
             <div className="my-4 space-y-4 text-xs">
               <p className="text-slate-600">
-                Files are distributed across <strong>8 active drive partitions (A–H, 15 GB quota each)</strong> with automatic chain failover, plus <strong>Drive I</strong> as the dedicated Recycle Bin. Each partition maps to its own cloud folder (`shashwat-crm/&lt;drive&gt;/&lt;category&gt;/` on Cloudinary, falling back to Supabase Storage) — the provider's total pool (Cloudinary 25 GB free) is shared across all partitions.
+                Files are distributed across <strong>8 active drive partitions (A–H, 25 GB pool quota each)</strong> with automatic chain failover, plus <strong>Drive I</strong> as the dedicated Recycle Bin. Each partition maps to its own cloud folder (`shashwat-crm/&lt;drive&gt;/&lt;category&gt;/` on Cloudinary, falling back to Supabase Storage) — the provider's total pool (Cloudinary 25 GB free) is shared across all partitions.
               </p>
 
               <div className="space-y-3">

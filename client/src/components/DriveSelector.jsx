@@ -142,7 +142,7 @@ export default function DriveSelector({
                 {isSelected ? (
                   <CheckCircle2 className={`w-3.5 h-3.5 ${isFull ? 'text-rose-600' : theme.accent}`} />
                 ) : (
-                  <span className="text-[9px] font-bold text-slate-400">15 GB</span>
+                  <span className="text-[9px] font-bold text-slate-400">25 GB pool</span>
                 )}
               </div>
 

@@ -262,7 +262,7 @@ export default function Dashboard({
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3 mt-4">
           <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
             <div className="flex items-center justify-between text-xs mb-1">
-              <span className="font-bold text-blue-700">Drive A (15 GB)</span>
+              <span className="font-bold text-blue-700">Drive A (25 GB pool)</span>
               <span className="text-[10px] text-slate-500">Primary</span>
             </div>
             <p className="text-sm font-black text-slate-900">{(driveStats.drive_a?.used_kb || 0).toFixed(1)} KB Used</p>
@@ -273,7 +273,7 @@ export default function Dashboard({
 
           <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
             <div className="flex items-center justify-between text-xs mb-1">
-              <span className="font-bold text-emerald-700">Drive B (15 GB)</span>
+              <span className="font-bold text-emerald-700">Drive B (25 GB pool)</span>
               <span className="text-[10px] text-slate-500">Secondary</span>
             </div>
             <p className="text-sm font-black text-slate-900">{(driveStats.drive_b?.used_kb || 0).toFixed(1)} KB Used</p>
@@ -284,7 +284,7 @@ export default function Dashboard({
 
           <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
             <div className="flex items-center justify-between text-xs mb-1">
-              <span className="font-bold text-purple-700">Drive C (15 GB)</span>
+              <span className="font-bold text-purple-700">Drive C (25 GB pool)</span>
               <span className="text-[10px] text-slate-500">Archive</span>
             </div>
             <p className="text-sm font-black text-slate-900">{(driveStats.drive_c?.used_kb || 0).toFixed(1)} KB Used</p>
@@ -295,7 +295,7 @@ export default function Dashboard({
 
           <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
             <div className="flex items-center justify-between text-xs mb-1">
-              <span className="font-bold text-amber-700">Drive D (15 GB)</span>
+              <span className="font-bold text-amber-700">Drive D (25 GB pool)</span>
               <span className="text-[10px] text-slate-500">Cold Backup</span>
             </div>
             <p className="text-sm font-black text-slate-900">{(driveStats.drive_d?.used_kb || 0).toFixed(1)} KB Used</p>
@@ -306,7 +306,7 @@ export default function Dashboard({
 
           <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
             <div className="flex items-center justify-between text-xs mb-1">
-              <span className="font-bold text-cyan-700">Drive E (15 GB)</span>
+              <span className="font-bold text-cyan-700">Drive E (25 GB pool)</span>
               <span className="text-[10px] text-slate-500">Extended</span>
             </div>
             <p className="text-sm font-black text-slate-900">{(driveStats.drive_e?.used_kb || 0).toFixed(1)} KB Used</p>
@@ -317,7 +317,7 @@ export default function Dashboard({
 
           <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
             <div className="flex items-center justify-between text-xs mb-1">
-              <span className="font-bold text-indigo-700">Drive F (15 GB)</span>
+              <span className="font-bold text-indigo-700">Drive F (25 GB pool)</span>
               <span className="text-[10px] text-slate-500">Extended</span>
             </div>
             <p className="text-sm font-black text-slate-900">{(driveStats.drive_f?.used_kb || 0).toFixed(1)} KB Used</p>
@@ -328,7 +328,7 @@ export default function Dashboard({
 
           <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
             <div className="flex items-center justify-between text-xs mb-1">
-              <span className="font-bold text-lime-700">Drive G (15 GB)</span>
+              <span className="font-bold text-lime-700">Drive G (25 GB pool)</span>
               <span className="text-[10px] text-slate-500">Extended</span>
             </div>
             <p className="text-sm font-black text-slate-900">{(driveStats.drive_g?.used_kb || 0).toFixed(1)} KB Used</p>
@@ -339,7 +339,7 @@ export default function Dashboard({
 
           <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
             <div className="flex items-center justify-between text-xs mb-1">
-              <span className="font-bold text-fuchsia-700">Drive H (15 GB)</span>
+              <span className="font-bold text-fuchsia-700">Drive H (25 GB pool)</span>
               <span className="text-[10px] text-slate-500">Extended</span>
             </div>
             <p className="text-sm font-black text-slate-900">{(driveStats.drive_h?.used_kb || 0).toFixed(1)} KB Used</p>
@@ -350,7 +350,7 @@ export default function Dashboard({
 
           <div className="p-3 bg-rose-50/60 rounded-xl border border-rose-200">
             <div className="flex items-center justify-between text-xs mb-1">
-              <span className="font-bold text-rose-700">Drive I (15 GB)</span>
+              <span className="font-bold text-rose-700">Drive I (25 GB pool)</span>
               <span className="text-[10px] text-rose-600 font-bold">Recycle Bin</span>
             </div>
             <p className="text-sm font-black text-slate-900">{(driveStats.recycle_bin?.used_kb || 0).toFixed(1)} KB Used</p>

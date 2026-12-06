@@ -66,15 +66,15 @@ export default function PendingOrderPreviewModal({
 
   const driveId = (data.drive_id || 'drive_a').toLowerCase();
   const driveLabels = {
-    drive_a: { name: 'Drive A', color: 'blue', label: 'Primary Cloud Storage (15GB)' },
-    drive_b: { name: 'Drive B', color: 'emerald', label: 'Secondary Cloud Storage (15GB)' },
-    drive_c: { name: 'Drive C', color: 'purple', label: 'Archive Cloud Storage (15GB)' },
-    drive_d: { name: 'Drive D', color: 'amber', label: 'Backup Cloud Storage (15GB)' },
-    drive_e: { name: 'Drive E', color: 'cyan', label: 'Extended Cloud Storage (15GB)' },
-    drive_f: { name: 'Drive F', color: 'indigo', label: 'Extended Cloud Storage (15GB)' },
-    drive_g: { name: 'Drive G', color: 'lime', label: 'Extended Cloud Storage (15GB)' },
-    drive_h: { name: 'Drive H', color: 'fuchsia', label: 'Extended Cloud Storage (15GB)' },
-    recycle_bin: { name: 'Drive I', color: 'rose', label: 'Recycle Bin Vault (15GB)' }
+    drive_a: { name: 'Drive A', color: 'blue', label: 'Primary Cloud Storage (25 GB pool)' },
+    drive_b: { name: 'Drive B', color: 'emerald', label: 'Secondary Cloud Storage (25 GB pool)' },
+    drive_c: { name: 'Drive C', color: 'purple', label: 'Archive Cloud Storage (25 GB pool)' },
+    drive_d: { name: 'Drive D', color: 'amber', label: 'Backup Cloud Storage (25 GB pool)' },
+    drive_e: { name: 'Drive E', color: 'cyan', label: 'Extended Cloud Storage (25 GB pool)' },
+    drive_f: { name: 'Drive F', color: 'indigo', label: 'Extended Cloud Storage (25 GB pool)' },
+    drive_g: { name: 'Drive G', color: 'lime', label: 'Extended Cloud Storage (25 GB pool)' },
+    drive_h: { name: 'Drive H', color: 'fuchsia', label: 'Extended Cloud Storage (25 GB pool)' },
+    recycle_bin: { name: 'Drive I', color: 'rose', label: 'Recycle Bin Vault (25 GB pool)' }
   };
   const activeDrive = driveLabels[driveId] || driveLabels.drive_a;
 

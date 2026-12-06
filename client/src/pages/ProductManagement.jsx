@@ -1422,7 +1422,7 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
                 value={productDriveId}
                 onChange={setProductDriveId}
                 label="Choose Cloud Storage Drive"
-                helpText="Product specifications, technical manifests and pricing will be saved to this 15GB drive."
+                helpText="Product specifications, technical manifests and pricing will be saved to this 25 GB pool drive."
               />
 
               {/* Form Buttons */}

@@ -215,7 +215,7 @@ export default function StockMovementModal({ isOpen, onClose, onSave, inventoryI
             value={movementDriveId}
             onChange={setMovementDriveId}
             label="Save Voucher to Cloud Drive"
-            helpText="Stock voucher & warehouse verification audit will be saved to this 15GB drive."
+            helpText="Stock voucher & warehouse verification audit will be saved to this 25 GB pool drive."
           />
 
           <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-200 text-[11px] text-slate-600 flex items-center justify-between">

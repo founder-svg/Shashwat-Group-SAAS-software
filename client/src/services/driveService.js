@@ -13,9 +13,9 @@ export const MULTI_DRIVES = [
     id: 'drive_a',
     name: 'Drive A',
     label: 'Primary Active Storage',
-    total_gb: 15,
+    total_gb: 25,
     email: 'shashwat.drive.a@gmail.com',
-    folder_id: 'GDRIVE_A_PRIMARY_ROOT_15GB',
+    folder_id: 'shashwat-crm/drive_a',
     color: 'blue',
     is_recycle_bin: false
   },
@@ -23,9 +23,9 @@ export const MULTI_DRIVES = [
     id: 'drive_b',
     name: 'Drive B',
     label: 'Secondary Cloud Storage',
-    total_gb: 15,
+    total_gb: 25,
     email: 'shashwat.drive.b@gmail.com',
-    folder_id: 'GDRIVE_B_SECONDARY_ROOT_15GB',
+    folder_id: 'shashwat-crm/drive_b',
     color: 'emerald',
     is_recycle_bin: false
   },
@@ -33,9 +33,9 @@ export const MULTI_DRIVES = [
     id: 'drive_c',
     name: 'Drive C',
     label: 'Extended Archive Storage',
-    total_gb: 15,
+    total_gb: 25,
     email: 'shashwat.drive.c@gmail.com',
-    folder_id: 'GDRIVE_C_ARCHIVE_ROOT_15GB',
+    folder_id: 'shashwat-crm/drive_c',
     color: 'purple',
     is_recycle_bin: false
   },
@@ -43,9 +43,9 @@ export const MULTI_DRIVES = [
     id: 'drive_d',
     name: 'Drive D',
     label: 'Backup & Cold Storage',
-    total_gb: 15,
+    total_gb: 25,
     email: 'shashwat.drive.d@gmail.com',
-    folder_id: 'GDRIVE_D_BACKUP_ROOT_15GB',
+    folder_id: 'shashwat-crm/drive_d',
     color: 'amber',
     is_recycle_bin: false
   },
@@ -53,7 +53,7 @@ export const MULTI_DRIVES = [
     id: 'drive_e',
     name: 'Drive E',
     label: 'Extended Storage (E)',
-    total_gb: 15,
+    total_gb: 25,
     email: 'shashwat.drive.e@gmail.com',
     folder_id: 'shashwat-crm/drive_e',
     color: 'cyan',
@@ -63,7 +63,7 @@ export const MULTI_DRIVES = [
     id: 'drive_f',
     name: 'Drive F',
     label: 'Extended Storage (F)',
-    total_gb: 15,
+    total_gb: 25,
     email: 'shashwat.drive.f@gmail.com',
     folder_id: 'shashwat-crm/drive_f',
     color: 'indigo',
@@ -73,7 +73,7 @@ export const MULTI_DRIVES = [
     id: 'drive_g',
     name: 'Drive G',
     label: 'Extended Storage (G)',
-    total_gb: 15,
+    total_gb: 25,
     email: 'shashwat.drive.g@gmail.com',
     folder_id: 'shashwat-crm/drive_g',
     color: 'lime',
@@ -83,7 +83,7 @@ export const MULTI_DRIVES = [
     id: 'drive_h',
     name: 'Drive H',
     label: 'Extended Storage (H)',
-    total_gb: 15,
+    total_gb: 25,
     email: 'shashwat.drive.h@gmail.com',
     folder_id: 'shashwat-crm/drive_h',
     color: 'fuchsia',
@@ -93,7 +93,7 @@ export const MULTI_DRIVES = [
     id: 'recycle_bin',
     name: 'Drive I (Recycle Bin)',
     label: 'Trash & Deleted Recovery Vault',
-    total_gb: 15,
+    total_gb: 25,
     email: 'shashwat.recycle.i@gmail.com',
     folder_id: 'shashwat-crm/recycle_bin',
     color: 'rose',
@@ -105,8 +105,8 @@ export const MULTI_DRIVES = [
 // partition mapped to its own cloud folder/prefix:
 //   Cloudinary:      shashwat-crm/<drive_id>/<category>/...
 //   Supabase Storage: <drive_id>/<category>/...
-// The provider pool (Cloudinary 25 GB free) is shared across all drives;
-// the 15 GB figure per drive is the app's organizational quota per partition.
+// The provider pool (Cloudinary 25 GB free) is shared across ALL drives
+// (one account, one pool) - per-drive labels show "25 GB pool" for this reason.
 export const ACTIVE_DRIVE_IDS = [
   'drive_a', 'drive_b', 'drive_c', 'drive_d',
   'drive_e', 'drive_f', 'drive_g', 'drive_h'
@@ -543,7 +543,7 @@ export const driveService = {
     const today = new Date().toLocaleString('en-IN');
     const recipient = userEmail || 'info@shashwatashapurawoods.com';
     const driveLines = ACTIVE_DRIVE_IDS
-      .map((id) => `- ${id.replace('drive_', 'Drive ').toUpperCase()} (15GB): 100% Full (Locked)`)
+      .map((id) => `- ${id.replace('drive_', 'Drive ').toUpperCase()} (25 GB pool): 100% Full (Locked)`)
       .join('\n');
     const rawSubject = `[CRITICAL CRM STORAGE ALARM] All ${ACTIVE_DRIVE_IDS.length} Cloud Drives Full - Auto-Failover Exhausted (${firmName})`;
     const rawBody =
@@ -743,19 +743,20 @@ export const driveService = {
     return { data: { success: true }, error: null };
   },
 
-  // Calculate stats for all drives (8 Active 15GB each = 120GB logical quota
-  // + 1 Recycle Bin 15GB = 135GB logical; real provider pool is shared)
+  // Calculate stats for all drives. Real capacity is ONE shared 25 GB
+  // Cloudinary pool across all 8 active drives + Recycle Bin (per-drive
+  // labels show "25 GB pool"); used_kb per drive is summed from real records.
   getMultiDriveStats() {
     const files = getCachedFiles();
     const stats = {
       total_active_used_kb: 0,
-      total_active_capacity_gb: ACTIVE_DRIVE_IDS.length * 15,
+      total_active_capacity_gb: 25,
       total_recycle_used_kb: 0,
-      total_recycle_capacity_gb: 15,
-      total_system_capacity_gb: ACTIVE_DRIVE_IDS.length * 15 + 15
+      total_recycle_capacity_gb: 25,
+      total_system_capacity_gb: 25
     };
-    ACTIVE_DRIVE_IDS.forEach((id) => { stats[id] = { count: 0, used_kb: 0, total_gb: 15 }; });
-    stats.recycle_bin = { count: 0, used_kb: 0, total_gb: 15 };
+    ACTIVE_DRIVE_IDS.forEach((id) => { stats[id] = { count: 0, used_kb: 0, total_gb: 25 }; });
+    stats.recycle_bin = { count: 0, used_kb: 0, total_gb: 25 };
 
     files.forEach(f => {
       const kb = Number(f.file_size_kb) || 5.0;

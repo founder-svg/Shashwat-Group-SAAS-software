@@ -95,15 +95,15 @@ export default function ProductPreviewModal({
   // Drive mapping
   const driveId = (product.drive_id || 'drive_a').toLowerCase();
   const driveLabels = {
-    drive_a: { name: 'Drive A', color: 'blue', label: 'Primary Cloud Storage (15GB)' },
-    drive_b: { name: 'Drive B', color: 'emerald', label: 'Secondary Cloud Storage (15GB)' },
-    drive_c: { name: 'Drive C', color: 'purple', label: 'Archive Cloud Storage (15GB)' },
-    drive_d: { name: 'Drive D', color: 'amber', label: 'Backup Cloud Storage (15GB)' },
-    drive_e: { name: 'Drive E', color: 'cyan', label: 'Extended Cloud Storage (15GB)' },
-    drive_f: { name: 'Drive F', color: 'indigo', label: 'Extended Cloud Storage (15GB)' },
-    drive_g: { name: 'Drive G', color: 'lime', label: 'Extended Cloud Storage (15GB)' },
-    drive_h: { name: 'Drive H', color: 'fuchsia', label: 'Extended Cloud Storage (15GB)' },
-    recycle_bin: { name: 'Drive I', color: 'rose', label: 'Recycle Bin Vault (15GB)' }
+    drive_a: { name: 'Drive A', color: 'blue', label: 'Primary Cloud Storage (25 GB pool)' },
+    drive_b: { name: 'Drive B', color: 'emerald', label: 'Secondary Cloud Storage (25 GB pool)' },
+    drive_c: { name: 'Drive C', color: 'purple', label: 'Archive Cloud Storage (25 GB pool)' },
+    drive_d: { name: 'Drive D', color: 'amber', label: 'Backup Cloud Storage (25 GB pool)' },
+    drive_e: { name: 'Drive E', color: 'cyan', label: 'Extended Cloud Storage (25 GB pool)' },
+    drive_f: { name: 'Drive F', color: 'indigo', label: 'Extended Cloud Storage (25 GB pool)' },
+    drive_g: { name: 'Drive G', color: 'lime', label: 'Extended Cloud Storage (25 GB pool)' },
+    drive_h: { name: 'Drive H', color: 'fuchsia', label: 'Extended Cloud Storage (25 GB pool)' },
+    recycle_bin: { name: 'Drive I', color: 'rose', label: 'Recycle Bin Vault (25 GB pool)' }
   };
   const activeDrive = driveLabels[driveId] || driveLabels.drive_a;
 
@@ -409,7 +409,7 @@ export default function ProductPreviewModal({
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-bold text-slate-800">Assigned Drive:</span>
                   <span className="text-xs font-black font-mono text-blue-700">
-                    💾 {activeDrive.name} (15 GB)
+                    💾 {activeDrive.name} (25 GB pool)
                   </span>
                 </div>
                 <div className="flex items-center justify-between text-[10px] text-slate-500">

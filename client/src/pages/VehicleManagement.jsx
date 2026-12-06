@@ -528,7 +528,7 @@ export default function VehicleManagement({
                 value={vehicleDriveId}
                 onChange={setVehicleDriveId}
                 label="Choose Target Drive to Save Vehicle"
-                helpText="Trip logs, insurance, vehicle manifest, and driver KYC will be saved to this 15GB drive."
+                helpText="Trip logs, insurance, vehicle manifest, and driver KYC will be saved to this 25 GB pool drive."
               />
 
               <div>
@@ -679,7 +679,7 @@ export default function VehicleManagement({
                 value={editVehicleDriveId}
                 onChange={setEditVehicleDriveId}
                 label="Assigned Cloud Storage Drive"
-                helpText="Vehicle document vault and active trips will be synced to this 15GB drive."
+                helpText="Vehicle document vault and active trips will be synced to this 25 GB pool drive."
               />
 
               <div className="flex justify-end space-x-2 pt-3 border-t border-slate-200">

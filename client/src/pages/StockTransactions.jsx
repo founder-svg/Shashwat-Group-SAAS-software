@@ -65,7 +65,7 @@ export default function StockTransactions({
       return (
         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-300 shadow-2xs whitespace-nowrap">
           <HardDrive className="w-3 h-3 text-emerald-600" />
-          <span>Drive B (15GB)</span>
+          <span>Drive B (25 GB pool)</span>
         </span>
       );
     }
@@ -73,7 +73,7 @@ export default function StockTransactions({
       return (
         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-300 shadow-2xs whitespace-nowrap">
           <HardDrive className="w-3 h-3 text-purple-600" />
-          <span>Drive C (15GB)</span>
+          <span>Drive C (25 GB pool)</span>
         </span>
       );
     }
@@ -81,7 +81,7 @@ export default function StockTransactions({
       return (
         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-300 shadow-2xs whitespace-nowrap">
           <HardDrive className="w-3 h-3 text-amber-600" />
-          <span>Drive D (15GB)</span>
+          <span>Drive D (25 GB pool)</span>
         </span>
       );
     }
@@ -89,7 +89,7 @@ export default function StockTransactions({
       return (
         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-cyan-50 text-cyan-700 border border-cyan-300 shadow-2xs whitespace-nowrap">
           <HardDrive className="w-3 h-3 text-cyan-600" />
-          <span>Drive E (15GB)</span>
+          <span>Drive E (25 GB pool)</span>
         </span>
       );
     }
@@ -97,7 +97,7 @@ export default function StockTransactions({
       return (
         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-300 shadow-2xs whitespace-nowrap">
           <HardDrive className="w-3 h-3 text-indigo-600" />
-          <span>Drive F (15GB)</span>
+          <span>Drive F (25 GB pool)</span>
         </span>
       );
     }
@@ -105,7 +105,7 @@ export default function StockTransactions({
       return (
         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-lime-50 text-lime-700 border border-lime-300 shadow-2xs whitespace-nowrap">
           <HardDrive className="w-3 h-3 text-lime-600" />
-          <span>Drive G (15GB)</span>
+          <span>Drive G (25 GB pool)</span>
         </span>
       );
     }
@@ -113,7 +113,7 @@ export default function StockTransactions({
       return (
         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-fuchsia-50 text-fuchsia-700 border border-fuchsia-300 shadow-2xs whitespace-nowrap">
           <HardDrive className="w-3 h-3 text-fuchsia-600" />
-          <span>Drive H (15GB)</span>
+          <span>Drive H (25 GB pool)</span>
         </span>
       );
     }
@@ -128,22 +128,22 @@ export default function StockTransactions({
     return (
       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-300 shadow-2xs whitespace-nowrap">
         <HardDrive className="w-3 h-3 text-blue-600" />
-        <span>Drive A (15GB)</span>
+        <span>Drive A (25 GB pool)</span>
       </span>
     );
   };
 
   const getDriveLabel = (driveId) => {
     const d = (driveId || 'drive_a').toLowerCase();
-    if (d === 'drive_b') return 'Drive B (Secondary Cloud Storage - 15 GB)';
-    if (d === 'drive_c') return 'Drive C (Extended Archive Storage - 15 GB)';
-    if (d === 'drive_d') return 'Drive D (Cold Backup Storage - 15 GB)';
-    if (d === 'drive_e') return 'Drive E (Extended Storage - 15 GB)';
-    if (d === 'drive_f') return 'Drive F (Extended Storage - 15 GB)';
-    if (d === 'drive_g') return 'Drive G (Extended Storage - 15 GB)';
-    if (d === 'drive_h') return 'Drive H (Extended Storage - 15 GB)';
-    if (d === 'recycle_bin') return 'Drive I (Recycle Bin - 15 GB)';
-    return 'Drive A (Primary Active Storage - 15 GB)';
+    if (d === 'drive_b') return 'Drive B (Secondary Cloud Storage - 25 GB pool)';
+    if (d === 'drive_c') return 'Drive C (Extended Archive Storage - 25 GB pool)';
+    if (d === 'drive_d') return 'Drive D (Cold Backup Storage - 25 GB pool)';
+    if (d === 'drive_e') return 'Drive E (Extended Storage - 25 GB pool)';
+    if (d === 'drive_f') return 'Drive F (Extended Storage - 25 GB pool)';
+    if (d === 'drive_g') return 'Drive G (Extended Storage - 25 GB pool)';
+    if (d === 'drive_h') return 'Drive H (Extended Storage - 25 GB pool)';
+    if (d === 'recycle_bin') return 'Drive I (Recycle Bin - 25 GB pool)';
+    return 'Drive A (Primary Active Storage - 25 GB pool)';
   };
 
   // Filter out any legacy demo invoices and filter by active firm
@@ -849,15 +849,15 @@ export default function StockTransactions({
               }`}
             >
               <option value="ALL">All Drives (A-H)</option>
-              <option value="drive_a">Drive A (Primary - 15 GB)</option>
-              <option value="drive_b">Drive B (Secondary - 15 GB)</option>
-              <option value="drive_c">Drive C (Archive - 15 GB)</option>
-              <option value="drive_d">Drive D (Cold Backup - 15 GB)</option>
-              <option value="drive_e">Drive E (Extended - 15 GB)</option>
-              <option value="drive_f">Drive F (Extended - 15 GB)</option>
-              <option value="drive_g">Drive G (Extended - 15 GB)</option>
-              <option value="drive_h">Drive H (Extended - 15 GB)</option>
-              <option value="recycle_bin">Drive I (Recycle Bin - 15 GB)</option>
+              <option value="drive_a">Drive A (Primary - 25 GB pool)</option>
+              <option value="drive_b">Drive B (Secondary - 25 GB pool)</option>
+              <option value="drive_c">Drive C (Archive - 25 GB pool)</option>
+              <option value="drive_d">Drive D (Cold Backup - 25 GB pool)</option>
+              <option value="drive_e">Drive E (Extended - 25 GB pool)</option>
+              <option value="drive_f">Drive F (Extended - 25 GB pool)</option>
+              <option value="drive_g">Drive G (Extended - 25 GB pool)</option>
+              <option value="drive_h">Drive H (Extended - 25 GB pool)</option>
+              <option value="recycle_bin">Drive I (Recycle Bin - 25 GB pool)</option>
             </select>
             {selectedDriveFilter !== 'ALL' && (
               <button

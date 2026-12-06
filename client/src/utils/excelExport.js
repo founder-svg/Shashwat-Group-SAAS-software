@@ -768,7 +768,7 @@ export const excelExporter = {
       'Drive ID': d.id,
       'Drive Name': d.name,
       'Dedicated Purpose': d.description,
-      'Total Capacity': d.capacity || '15 GB',
+      'Total Capacity': d.capacity || '25 GB pool',
       'Used Space': d.used || '0 MB',
       'Status': d.status || 'Active'
     }));

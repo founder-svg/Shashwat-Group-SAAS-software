@@ -1242,7 +1242,7 @@ export default function Inventory({
                 value={itemDriveId}
                 onChange={setItemDriveId}
                 label="Choose Storage Drive for Item"
-                helpText="Item master specs, stock ledger, and vouchers will be saved to this 15GB drive."
+                helpText="Item master specs, stock ledger, and vouchers will be saved to this 25 GB pool drive."
               />
 
               <div className="flex justify-end space-x-2 pt-3 border-t border-slate-200">

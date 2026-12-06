@@ -73,7 +73,7 @@ export default function Inventory({
   const [editSku, setEditSku] = useState('');
   const [editName, setEditName] = useState('');
   // Default Category State synced with Wood Types
-  const [editCategory, setEditCategory] = useState('Teak Wood (Sagwan)');
+  const [editCategory, setEditCategory] = useState('');
   const [editItemType, setEditItemType] = useState('raw_material');
   const [editUnit, setEditUnit] = useState('pcs');
   const [editCost, setEditCost] = useState('');
@@ -92,7 +92,7 @@ export default function Inventory({
   // New Item State
   const [sku, setSku] = useState('');
   const [name, setName] = useState('');
-  const [category, setCategory] = useState('Teak Wood (Sagwan)');
+  const [category, setCategory] = useState('');
   const [itemType, setItemType] = useState('raw_material');
   const [unit, setUnit] = useState('Peace');
   const [costPrice, setCostPrice] = useState('');
@@ -177,7 +177,7 @@ export default function Inventory({
       return;
     }
 
-    const finalCat = (category || 'Teak Wood (Sagwan)').trim();
+    const finalCat = (category || 'General').trim();
     const isPlyCat = isPlywoodItem({ category: finalCat, name, unit });
 
     let pCount = parseFloat(peace) || 1;
@@ -251,7 +251,7 @@ export default function Inventory({
       return;
     }
 
-    const finalEditCat = (editCategory || 'Teak Wood (Sagwan)').trim();
+    const finalEditCat = (editCategory || 'General').trim();
     const isPlyEditCat = isPlywoodItem({ category: finalEditCat, name: editName, unit: editUnit });
 
     let editPCount = parseFloat(editPeace) || 1;
@@ -1019,7 +1019,7 @@ export default function Inventory({
                       type="button"
                       onClick={() => {
                         if (!customCategoryMode) setCategory('');
-                        else setCategory(selectableWoodCategories[0] || 'Teak Wood (Sagwan)');
+                        else setCategory(selectableWoodCategories[0] || 'General');
                         setCustomCategoryMode(!customCategoryMode);
                       }}
                       className="text-[10px] font-bold text-[#BD5338] hover:underline cursor-pointer"

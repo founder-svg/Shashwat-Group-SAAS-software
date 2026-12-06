@@ -78,7 +78,7 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [specifics, setSpecifics] = useState('');
-  const [category, setCategory] = useState(isAshapura ? 'Marine Plywood (BWP - 710)' : 'Teak Wood');
+  const [category, setCategory] = useState(isAshapura ? 'General' : 'Teak Wood');
   const [itemType, setItemType] = useState('finished_good');
   const [unit, setUnit] = useState(isAshapura ? 'Sheet' : 'Peace');
 
@@ -146,7 +146,7 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
       setUnit('Peace');
     } else {
       setProductNature('plywood');
-      setCategory('Marine Plywood (BWP - 710)');
+      setCategory('General');
       setUnit('Sheet');
     }
   }, [isAshapura]);
@@ -160,7 +160,7 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
       setEditName(editingItem.name || '');
       setEditDescription(editingItem.description || '');
       setEditSpecifics(editingItem.specifics || editingItem.specs || '');
-      setEditCategory(editingItem.category || (isPly ? 'Marine Plywood (BWP - 710)' : 'Teak Wood'));
+      setEditCategory(editingItem.category || (isPly ? 'General' : 'Teak Wood'));
       setEditItemType(editingItem.item_type || 'finished_good');
       setEditUnit(editingItem.unit || (isPly ? 'Sheet' : 'Peace'));
       setEditProductDriveId(editingItem.drive_id || 'drive_a');
@@ -343,18 +343,18 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
       finalThickness = parseFloat(plyThickness) || 18;
       finalCft = parseFloat(plySqFt) || calculatePlywoodSqFt(finalLength, finalWidth); // Stores sq.ft in volume field
       finalUnit = unit || 'Sheet';
-      finalCategory = category || 'Marine Plywood (BWP - 710)';
+      finalCategory = category || 'General';
     } else {
       finalLength = parseFloat(length) || 0;
       finalWidth = parseFloat(width) || 0;
       finalThickness = parseFloat(thickness) || 0;
       finalCft = parseFloat(cft) || (calculateCft(finalLength, finalWidth, finalThickness) * peaceCount);
       finalUnit = unit || 'Peace';
-      finalCategory = category || 'Teak Wood (Sagwan)';
+      finalCategory = category || 'General';
     }
 
     let finalSqFt = parseFloat(sqft) || (productNature === 'plywood' ? (finalLength * finalWidth * peaceCount) : ((finalLength * (finalWidth / 12)) * peaceCount));
-    const finalSpecifics = (specifics || (productNature === 'plywood' ? coreType : 'Grade A Kiln Seasoned')).trim();
+    const finalSpecifics = (specifics || (productNature === 'plywood' ? coreType : '')).trim();
 
     // Compute multi-size tally sheet breakdown FIRST so specs & totals match
     let finalTallySections = tallySections;
@@ -972,7 +972,7 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
                   type="button"
                   onClick={() => {
                     setProductNature('plywood');
-                    setCategory('Marine Plywood (BWP - 710)');
+                    setCategory('General');
                     setUnit('Sheet');
                   }}
                   className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 ${
@@ -1041,7 +1041,7 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
                       type="button"
                       onClick={() => {
                         if (!customCategoryMode) setCategory('');
-                        else setCategory(productNature === 'plywood' ? (plywoodCategories[0] || 'Marine Plywood (BWP - 710)') : (woodCategories[0] || 'Teak Wood (Sagwan)'));
+                        else setCategory(productNature === 'plywood' ? (plywoodCategories[0] || 'General') : (woodCategories[0] || 'General'));
                         setCustomCategoryMode(!customCategoryMode);
                       }}
                       className="text-[10px] font-bold text-[#BD5338] hover:underline cursor-pointer"

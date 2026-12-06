@@ -29,8 +29,10 @@ The script in `cloud/email/google-apps-script-otp.gs` now also handles Drive upl
 3. Authorize Drive access when prompted.
 Until this redeploy, uploads still save cloud-synced records in Supabase; only the actual file bytes in Drive wait for the new version.
 
-### 4) HTTPS on the custom domain
-Repo → **Settings → Pages**: Custom domain `www.shashwatgroupcrm.online`, tick **Enforce HTTPS** once GitHub shows the certificate as ready. (A `CNAME` file is now included in every build.)
+### 4) HTTPS + Pages source on the custom domain
+Repo → **Settings → Pages**:
+- **Build and deployment → Source: `GitHub Actions`** (recommended). Until this is switched, Pages serves the committed root build (`index.html` + `assets/` at repo root, with `.nojekyll`) — that is why those files are tracked. After switching to Actions, the workflow builds `client/dist` fresh on every push and the root copies can be deleted.
+- Custom domain `www.shashwatgroupcrm.online`, tick **Enforce HTTPS** once GitHub shows the certificate as ready. (A `CNAME` file is included at repo root and in every build.)
 
 ### 5) Install on Android (no APK needed)
 Open the site in Chrome on Android → menu → **Install app / Add to Home screen**. The PWA manifest + icons + service worker are included.

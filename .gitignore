@@ -29,9 +29,9 @@ docs/assets/
 docs/index.html
 docs/404.html
 docs/_redirects
-/assets/
-/index.html
-/404.html
+# NOTE: root index.html / assets/ / 404.html ARE tracked on purpose for now -
+# GitHub Pages is currently set to branch/root source. After switching Pages
+# source to "GitHub Actions" (see docs/LIVE-SETUP.md), these can be removed.
 
 # Private customer documents (kept locally, never committed)
 private-documents/

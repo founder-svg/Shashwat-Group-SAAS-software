@@ -142,6 +142,7 @@ export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfi
   const [avgNotes, setAvgNotes] = useState('');
   const [avgDriveId, setAvgDriveId] = useState(() => driveService.getDefaultTargetDrive() || 'drive_a');
   const [avgResult, setAvgResult] = useState(0);
+  const [editingAvgId, setEditingAvgId] = useState(null);
 
   // --------------------------------------------------------------------------
   // FORM STATES: VENDOR ORDERS
@@ -366,7 +367,7 @@ export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfi
       return;
     }
 
-    const created = pendingOrdersService.addAvgEntry({
+    const payload = {
       batch_ref: avgBatchRef.trim() || `AVG-${Date.now().toString().slice(-4)}`,
       date: avgDate,
       item_name: avgItemName.trim() || 'Consignment Analysis',
@@ -376,7 +377,23 @@ export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfi
       notes: avgNotes.trim(),
       drive_id: avgDriveId,
       firm_id: firm?.id || 'shashwat_woods'
-    });
+    };
+
+    if (editingAvgId) {
+      const updated = pendingOrdersService.updateAvgEntry(editingAvgId, payload);
+      setAvgEntries(pendingOrdersService.getAvgEntries());
+      if (onRefreshHistory) onRefreshHistory();
+      setAvgBatchRef('');
+      setAvgItemName('');
+      setAvgWeighted('');
+      setAvgCft('');
+      setAvgNotes('');
+      setEditingAvgId(null);
+      alert(`✅ AVG Calculation Updated: ${updated?.avg} ${updated?.unit} recorded into ${String(updated?.drive_id || '').toUpperCase()}.`);
+      return;
+    }
+
+    const created = pendingOrdersService.addAvgEntry(payload);
 
     setAvgEntries(pendingOrdersService.getAvgEntries());
     if (onRefreshHistory) onRefreshHistory();
@@ -388,6 +405,21 @@ export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfi
     setAvgCft('');
     setAvgNotes('');
     alert(`✅ AVG Calculation Saved: ${created.avg} ${created.unit} recorded into ${created.drive_id.toUpperCase()}.`);
+  };
+
+  const handleEditAvg = (entry) => {
+    setEditingAvgId(entry.id);
+    setAvgDate(entry.date || getTodayYMD(0));
+    setAvgBatchRef(entry.batch_ref || '');
+    setAvgItemName(entry.item_name || '');
+    setAvgWeighted(String(entry.weighted_value ?? ''));
+    setAvgCft(String(entry.cft ?? ''));
+    setAvgUnit(entry.unit || '₹ / CFT');
+    setAvgNotes(entry.notes || '');
+    setAvgDriveId(entry.drive_id || driveService.getDefaultTargetDrive() || 'drive_a');
+    setTimeout(() => {
+      document.getElementById('avg-entry-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
   };
 
   const handleDeleteAvg = (id) => {
@@ -1303,7 +1335,20 @@ export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfi
               </div>
             </div>
 
-            <form onSubmit={handleAddAvgSubmit} className="mt-5 space-y-4">
+            {editingAvgId && (
+              <div className="mt-4 px-3 py-2 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-800 text-xs font-bold flex items-center justify-between">
+                <span>✏️ Editing AVG record — changes will update the saved entry (same Drive & devices).</span>
+                <button
+                  type="button"
+                  onClick={() => { setEditingAvgId(null); setAvgBatchRef(''); setAvgItemName(''); setAvgWeighted(''); setAvgCft(''); setAvgNotes(''); }}
+                  className="px-2 py-0.5 bg-white border border-indigo-300 rounded text-[11px] font-bold cursor-pointer"
+                >
+                  Cancel Edit
+                </button>
+              </div>
+            )}
+
+            <form id="avg-entry-form" onSubmit={handleAddAvgSubmit} className="mt-5 space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
                 {/* 1. Date */}
                 <div>
@@ -1437,6 +1482,8 @@ export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfi
                       setAvgCft('');
                       setAvgBatchRef('');
                       setAvgItemName('');
+                      setAvgNotes('');
+                      setEditingAvgId(null);
                     }}
                     className="px-4 py-2 border border-slate-300 hover:bg-slate-100 text-slate-700 rounded-xl text-xs font-bold transition cursor-pointer"
                   >
@@ -1448,7 +1495,7 @@ export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfi
                     className="flex items-center space-x-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
                   >
                     <HardDrive className="w-4 h-4" />
-                    <span>💾 Save AVG Record to Drive</span>
+                    <span>{editingAvgId ? '↻ Update AVG Record' : '💾 Save AVG Record to Drive'}</span>
                   </button>
                 </div>
               </div>
@@ -1545,6 +1592,16 @@ export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfi
 
                         <td className="py-3 px-3.5 text-center whitespace-nowrap">
                           <div className="flex items-center justify-center gap-1.5">
+                            {/* Edit */}
+                            <button
+                              type="button"
+                              onClick={() => handleEditAvg(a)}
+                              className="p-1.5 text-indigo-600 hover:bg-indigo-50 rounded transition cursor-pointer"
+                              title="Edit AVG Record"
+                            >
+                              <Edit2 className="w-4 h-4" />
+                            </button>
+
                             {/* Download PDF */}
                             <button
                               type="button"

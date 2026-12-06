@@ -229,11 +229,25 @@ class ClientMicroPdfGenerator {
   }
 
   /**
+   * Wixfox Technologies branding footer (every PDF, bottom of page 1):
+   * company + website + phone + one high-converting sales pitch line.
+   * Text-only commands - adds only a few hundred bytes (PDFs stay micro-size).
+   */
+  wixfoxFooterCommands() {
+    return [
+      '0.45 0.45 0.45 rg',
+      'BT /F1 6.5 Tf 62 34 Td (Powered by Wixfox Technologies - We build high-converting websites, apps & CRM software that turn visitors into customers) Tj ET',
+      'BT /F2 7 Tf 185 24 Td (www.wixfox.com | +91 85110 83277) Tj ET'
+    ].join('\n');
+  }
+
+  /**
    * Compiles the text stream into a valid PDF 1.4 binary Blob
    */
   buildPdfBlob(contentStream) {
     const encoder = new TextEncoder();
-    const streamBytes = encoder.encode(contentStream);
+    const brandedStream = `${contentStream}\n${this.wixfoxFooterCommands()}`;
+    const streamBytes = encoder.encode(brandedStream);
     const streamLength = streamBytes.length;
 
     const objects = [];
@@ -244,7 +258,7 @@ class ClientMicroPdfGenerator {
     objects.push(`3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Contents 6 0 R /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> >>\nendobj\n`);
     objects.push(`4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n`);
     objects.push(`5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>\nendobj\n`);
-    objects.push(`6 0 obj\n<< /Length ${streamLength} >>\nstream\n${contentStream}\nendstream\nendobj\n`);
+    objects.push(`6 0 obj\n<< /Length ${streamLength} >>\nstream\n${brandedStream}\nendstream\nendobj\n`);
 
     let body = `%PDF-1.4\n%\xE2\xE3\xCF\xD3\n`;
     offsets.push(0);
@@ -283,6 +297,9 @@ class ClientMicroPdfGenerator {
   buildMultiPagePdfBlob(pages) {
     if (!pages || pages.length === 0) return this.buildPdfBlob('');
     if (pages.length === 1) return this.buildPdfBlob(pages[0]);
+
+    // Wixfox branding footer on the first page only
+    pages = pages.map((p, i) => (i === 0 ? `${p}\n${this.wixfoxFooterCommands()}` : p));
 
     const encoder = new TextEncoder();
     const objects = [];
@@ -1323,7 +1340,7 @@ class ClientMicroPdfGenerator {
     streamCommands.push(`BT /F1 8.5 Tf 52 ${finTop - 54} Td (CGST (9%): Rs.${Number(ocData.cgst || 0).toLocaleString('en-IN')} | SGST (9%): Rs.${Number(ocData.sgst || 0).toLocaleString('en-IN')} | TCS (${ocData.tcsRate || 2}%): Rs.${Number(ocData.tcs || 0).toLocaleString('en-IN')}) Tj ET`);
     streamCommands.push(`BT /F2 11.5 Tf 52 ${finTop - 76} Td (GRAND TOTAL PAYABLE: Rs.${Number(ocData.grandTotal || 0).toLocaleString('en-IN')}) Tj ET`);
     streamCommands.push(`BT /F1 7.5 Tf 52 ${finTop - 94} Td (Payment Terms: ${this.escapePdfText((ocData.paymentTerms || '').slice(0, 75))}) Tj ET`);
-    streamCommands.push(`BT /F1 7.5 Tf 52 ${finTop - 104} Td (Bank: ${this.escapePdfText((ocData.bankDetails || '').slice(0, 80))}) Tj ET`);
+    // (Bank details removed from all PDFs - only Wixfox branding remains at the bottom.)
 
     // Bottom Bar
     streamCommands.push(`${darkColor} rg`);

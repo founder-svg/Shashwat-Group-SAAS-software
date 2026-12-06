@@ -658,6 +658,33 @@ export const pendingOrdersService = {
     return newRecord;
   },
 
+  updateAvgEntry(id, updates) {
+    const list = this.getAvgEntries();
+    const idx = list.findIndex(a => a.id === id);
+    if (idx === -1) return null;
+    const computedAvg = this.calculateAvg(updates.weighted_value, updates.cft);
+    const updated = {
+      ...list[idx],
+      ...updates,
+      weighted_value: Number(updates.weighted_value) || 0,
+      cft: Number(updates.cft) || 0,
+      avg: computedAvg,
+      formula: 'AVG = weighted / cft',
+      unit: updates.unit || list[idx].unit || '₹ / CFT',
+      updated_at: new Date().toISOString().replace('T', ' ').slice(0, 16)
+    };
+    list[idx] = updated;
+    this.saveAvgEntries(list);
+    pushPendingSyncCloud('avg_entry', updated);
+    workActivityService.logActivity({
+      module: 'Pending Orders',
+      action: 'UPDATED_AVG_ANALYSIS',
+      itemTitle: `${updated.batch_ref} (AVG: ${updated.avg})`,
+      firmId: updated.firm_id
+    });
+    return updated;
+  },
+
   deleteAvgEntry(id) {
     let list = this.getAvgEntries();
     const existing = list.find(a => a.id === id);

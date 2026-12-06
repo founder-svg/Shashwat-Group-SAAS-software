@@ -32,6 +32,34 @@
   display: none;
 }
 
+/* ==========================================================================
+   MODAL VIEWPORT SAFETY (all screen sizes)
+   Problem: tall modal cards centered with flex + overflow-y-auto lose their
+   TOP (header/fields cropped, unreachable by scrolling) when the card is
+   taller than the viewport - e.g. Add Product / Edit Inventory forms.
+   Fix: (1) safe-center the overlay so overflow aligns to the start edge,
+   (2) cap every direct modal card at the dynamic viewport height and let
+   the CARD scroll internally, (3) readable 14px form controls in modals.
+   ========================================================================== */
+[class*="fixed"][class*="inset-0"][class*="items-center"] {
+  align-items: safe center;
+  overflow-y: auto;
+}
+[class*="fixed"][class*="inset-0"][class*="items-center"] > div {
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+}
+[class*="fixed"][class*="inset-0"][class*="items-center"] input,
+[class*="fixed"][class*="inset-0"][class*="items-center"] select,
+[class*="fixed"][class*="inset-0"][class*="items-center"] textarea {
+  font-size: 14px;
+}
+/* Readable main content on laptop screens: slightly larger base text in
+   the scrollable app area, tables stay compact but legible. */
+@media (min-width: 1024px) {
+  .app-shell-body main { font-size: 14.5px; }
+}
+
 /* Universal Print Styles for CRM & ERP Documents */
 @media print {
   @page {

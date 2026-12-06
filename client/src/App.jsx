@@ -191,7 +191,7 @@ export default function App() {
     };
     const handleWindowFocus = () => {
       if (selectedFirm && user && isConfigured) {
-        loadAllData();
+        loadAllData({ silent: true });
       }
     };
     window.addEventListener('shashwat-work-logs-updated', refreshLogsOnly);
@@ -204,8 +204,22 @@ export default function App() {
     };
   }, [selectedFirm, user]);
 
-  const loadAllData = async () => {
-    setLoading(true);
+  // Multi-device freshness: silently re-sync from cloud every 30s while the
+  // tab is visible, so entries made by another user/device appear without a
+  // manual refresh (focus-return also re-syncs, via the listener above).
+  useEffect(() => {
+    if (!selectedFirm || !user || !isConfigured) return undefined;
+    const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        loadAllData({ silent: true });
+      }
+    }, 30000);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedFirm, user]);
+
+  const loadAllData = async (opts = {}) => {
+    if (!opts.silent) setLoading(true);
     try {
       const [invRes, billRes, transRes, driveRes, vehRes, logsRes, usersRes, pendingRes] = await Promise.all([
         inventoryService.getItems(),
@@ -234,7 +248,7 @@ export default function App() {
     } catch (err) {
       console.error('Data loading error:', err);
     } finally {
-      setLoading(false);
+      if (!opts.silent) setLoading(false);
     }
   };
 
@@ -563,12 +577,12 @@ export default function App() {
     }
   };
 
-  const handleStockMovement = async ({ type, itemId, quantity, unitCost, referenceNumber, partyName, notes, driveId }) => {
+  const handleStockMovement = async ({ type, itemId, quantity, unitCost, referenceNumber, partyName, notes, driveId, cft, avg, size, timber }) => {
     let res;
     if (type === 'STOCK_IN') {
       res = await inventoryService.stockIn({ itemId, quantity, unitCost, referenceNumber, partyName, notes, driveId });
     } else {
-      res = await inventoryService.stockOut({ itemId, quantity, referenceNumber, partyName, notes, driveId });
+      res = await inventoryService.stockOut({ itemId, quantity, referenceNumber, partyName, notes, driveId, cft, avg, size, timber });
     }
 
     if (res.error) {

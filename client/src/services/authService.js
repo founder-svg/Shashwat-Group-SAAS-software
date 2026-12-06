@@ -341,9 +341,21 @@ export const authService = {
 
     const cleanEmail = email.trim().toLowerCase();
     const cleanPass = password.trim();
-    const users = await this.syncUsersFromCloud();
+    let users = await this.syncUsersFromCloud();
+    let existingUser = users.find((u) => u.email.toLowerCase() === cleanEmail);
 
-    const existingUser = users.find((u) => u.email.toLowerCase() === cleanEmail);
+    // Second-chance lookup: the account may have been created on another
+    // device moments ago (first sync raced) - query the cloud directly by
+    // email, then re-sync so the account is available on this device too.
+    if (!existingUser && isConfigured && supabase) {
+      try {
+        const { data } = await supabase.from('crm_users').select('*').eq('email', cleanEmail);
+        if (data && data.length > 0) {
+          users = await this.syncUsersFromCloud();
+          existingUser = users.find((u) => u.email.toLowerCase() === cleanEmail);
+        }
+      } catch (e) { /* fall through to the not-registered error below */ }
+    }
 
     if (!existingUser) {
       throw new Error('Account not registered yet. Please click "Create Account" and complete Boss OTP verification first.');
@@ -398,6 +410,20 @@ export const authService = {
     const users = await this.syncUsersFromCloud();
     const accountType = determineAccountType(cleanEmail, role);
 
+    // Verified cloud save with one retry: the account must exist in the cloud
+    // (not only this browser) so the same login works on every device.
+    const saveWithRetry = async (u) => {
+      let ok = await this.saveUserToCloud(u);
+      if (!ok && isConfigured && supabase) {
+        await new Promise((r) => setTimeout(r, 800));
+        ok = await this.saveUserToCloud(u);
+      }
+      if (!ok && isConfigured) {
+        console.warn('Cloud account save pending - will backfill on next sync:', u.email);
+      }
+      return ok;
+    };
+
     const existing = users.find((u) => u.email.toLowerCase() === cleanEmail);
     if (existing) {
       existing.password = password.trim();
@@ -417,7 +443,7 @@ export const authService = {
       if (selectedFirm) {
         localStorage.setItem(ACTIVE_SESSION_FIRM_KEY, JSON.stringify(selectedFirm));
       }
-      await this.saveUserToCloud(existing);
+      await saveWithRetry(existing);
       return existing;
     }
 
@@ -443,7 +469,7 @@ export const authService = {
     if (selectedFirm) {
       localStorage.setItem(ACTIVE_SESSION_FIRM_KEY, JSON.stringify(selectedFirm));
     }
-    await this.saveUserToCloud(newUser);
+    await saveWithRetry(newUser);
     return newUser;
   },
 

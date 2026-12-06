@@ -908,7 +908,7 @@ export const excelExporter = {
     aoaData.push(['4. Tolerance in quantity/Size +-5%.']);
 
     aoaData.push([]); // blank line
-    aoaData.push([`Our Bank Details: ${ocData.bankDetails || 'HDFC BANK LTD. A/c - 50200043298367 IFSC - HDFC0000216'}`]);
+    aoaData.push(['Powered by Wixfox Technologies - We build high-converting websites, apps & CRM software that turn visitors into customers | www.wixfox.com | +91 85110 83277']);
     aoaData.push([`Authorised Signatory - ${firm?.name || 'Shashwat Group'}`]);
 
     const ws = createBrandedAoaSheet(aoaData, firm, 'ORDER CONFIRMATION');

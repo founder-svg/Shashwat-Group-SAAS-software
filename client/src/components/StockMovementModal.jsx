@@ -11,6 +11,12 @@ export default function StockMovementModal({ isOpen, onClose, onSave, inventoryI
   const [referenceNumber, setReferenceNumber] = useState('');
   const [partyName, setPartyName] = useState('');
   const [notes, setNotes] = useState('');
+  // Stock OUT measurements. (Unit Selling Price field removed as requested -
+  // valuation uses the item's cost price; CFT/AVG are calculated below.)
+  const [sizeLabel, setSizeLabel] = useState('');
+  const [timberType, setTimberType] = useState('');
+  const [cftOverride, setCftOverride] = useState('');
+  const [avgOverride, setAvgOverride] = useState('');
   const [movementDriveId, setMovementDriveId] = useState(() => driveService.getDefaultTargetDrive());
 
   // Sync mode & reset stale form inputs on every open
@@ -23,6 +29,10 @@ export default function StockMovementModal({ isOpen, onClose, onSave, inventoryI
       setReferenceNumber('');
       setPartyName('');
       setNotes('');
+      setSizeLabel('');
+      setTimberType('');
+      setCftOverride('');
+      setAvgOverride('');
       setMovementDriveId(driveService.getDefaultTargetDrive() || 'drive_a');
     }
   }, [isOpen, initialType]);
@@ -42,6 +52,45 @@ export default function StockMovementModal({ isOpen, onClose, onSave, inventoryI
 
   const isStockIn = type === 'STOCK_IN';
   const selectedItem = inventoryItems.find(i => i.id === itemId);
+
+  // Prefill Size / Timber from the selected item whenever it changes.
+  const handleSelectItem = (id) => {
+    setItemId(id);
+    const it = inventoryItems.find(i => i.id === id);
+    if (it) {
+      const parts = [];
+      if (it.length) parts.push(`${it.length}ft`);
+      if (it.width) parts.push(`${it.width}in`);
+      if (it.thickness) parts.push(`${it.thickness}in`);
+      setSizeLabel(it.dimensions || parts.join(' × '));
+      setTimberType(it.category || '');
+    } else {
+      setSizeLabel('');
+      setTimberType('');
+    }
+    setCftOverride('');
+    setAvgOverride('');
+  };
+
+  // Auto CFT = (L x W x T / 144) x Quantity (fallback: per-piece CFT x Qty).
+  const qtyNum = parseFloat(quantity) || 0;
+  const autoCft = (() => {
+    if (!selectedItem || !(qtyNum > 0)) return null;
+    const L = parseFloat(String(selectedItem.length || '').replace(/[^\d.]/g, ''));
+    const W = parseFloat(String(selectedItem.width || '').replace(/[^\d.]/g, ''));
+    const T = parseFloat(String(selectedItem.thickness || '').replace(/[^\d.]/g, ''));
+    if (L > 0 && W > 0 && T > 0) return Number(((L * W * T / 144) * qtyNum).toFixed(3));
+    const perPiece = Number(selectedItem.cft || 0) && Number(selectedItem.peace || selectedItem.pieces || 0)
+      ? Number(selectedItem.cft) / Number(selectedItem.peace || selectedItem.pieces)
+      : 0;
+    return perPiece > 0 ? Number((perPiece * qtyNum).toFixed(3)) : null;
+  })();
+  const effectiveCft = cftOverride ? (parseFloat(cftOverride) || 0) : (autoCft || 0);
+  // AVG (₹ / CFT) = (Qty x Cost Price) / CFT - cost basis from the item master.
+  const autoAvg = effectiveCft > 0 && selectedItem
+    ? Number(((qtyNum * (Number(selectedItem.cost_price ?? selectedItem.unit_price ?? 0))) / effectiveCft).toFixed(2))
+    : null;
+  const effectiveAvg = avgOverride ? (parseFloat(avgOverride) || 0) : (autoAvg || 0);
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -64,11 +113,17 @@ export default function StockMovementModal({ isOpen, onClose, onSave, inventoryI
       type,
       itemId,
       quantity: qty,
-      unitCost: parseFloat(unitCost) || (selectedItem ? Number(isStockIn ? selectedItem.cost_price : (selectedItem.selling_price ?? selectedItem.unit_price ?? selectedItem.cost_price ?? 0)) : 0),
+      unitCost: parseFloat(unitCost) || (selectedItem ? Number(selectedItem.cost_price ?? selectedItem.unit_price ?? 0) : 0),
       referenceNumber: referenceNumber || (isStockIn ? `PO-${Date.now().toString().slice(-4)}` : `DISP-${Date.now().toString().slice(-4)}`),
       partyName: partyName || (isStockIn ? 'Supplier' : 'Customer'),
       driveId: movementDriveId || driveService.getDefaultTargetDrive(),
-      notes
+      notes,
+      // Stock OUT measurement capture (saved into the transaction audit notes
+      // and local record fields cft / avg_rate / size / timber)
+      cft: isStockIn ? undefined : (effectiveCft || undefined),
+      avg: isStockIn ? undefined : (effectiveAvg || undefined),
+      size: isStockIn ? undefined : (sizeLabel.trim() || undefined),
+      timber: isStockIn ? undefined : (timberType.trim() || undefined)
     });
 
     onClose();
@@ -129,7 +184,7 @@ export default function StockMovementModal({ isOpen, onClose, onSave, inventoryI
             <select
               required
               value={itemId}
-              onChange={(e) => setItemId(e.target.value)}
+              onChange={(e) => handleSelectItem(e.target.value)}
               className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg focus:outline-none bg-white"
             >
               <option value="">-- Choose Stock Item --</option>
@@ -157,20 +212,65 @@ export default function StockMovementModal({ isOpen, onClose, onSave, inventoryI
                 className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg focus:outline-none"
               />
             </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                {isStockIn ? 'Unit Cost Price (₹)' : 'Unit Selling Price (₹)'}
-              </label>
-              <input
-                type="number"
-                step="any"
-                placeholder={selectedItem ? (isStockIn ? selectedItem.cost_price : selectedItem.selling_price) : '0.00'}
-                value={unitCost}
-                onChange={(e) => setUnitCost(e.target.value)}
-                className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg focus:outline-none"
-              />
-            </div>
+            {isStockIn ? (
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Unit Cost Price (₹)
+                </label>
+                <input
+                  type="number"
+                  step="any"
+                  placeholder={selectedItem ? selectedItem.cost_price : '0.00'}
+                  value={unitCost}
+                  onChange={(e) => setUnitCost(e.target.value)}
+                  className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg focus:outline-none"
+                />
+              </div>
+            ) : (
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  CFT (auto L×W×T/144 × Qty)
+                </label>
+                <input
+                  type="number"
+                  step="any"
+                  placeholder={autoCft !== null ? autoCft.toFixed(3) : 'Enter CFT'}
+                  value={cftOverride}
+                  onChange={(e) => setCftOverride(e.target.value)}
+                  className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg focus:outline-none bg-emerald-50/60"
+                />
+                <p className="text-[10px] text-slate-500 mt-0.5">
+                  {cftOverride ? `Using entered CFT ${effectiveCft}` : autoCft !== null ? `Auto CFT: ${autoCft.toFixed(3)}` : 'Enter CFT manually'}
+                  {effectiveAvg > 0 ? ` • AVG ₹${effectiveAvg.toFixed(2)}/CFT` : ''}
+                </p>
+              </div>
+            )}
           </div>
+
+          {!isStockIn && (
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Size (L × W × T)</label>
+                <input
+                  type="text"
+                  placeholder="e.g. 10ft × 4in × 2in"
+                  value={sizeLabel}
+                  onChange={(e) => setSizeLabel(e.target.value)}
+                  className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Timber Type</label>
+                <input
+                  type="text"
+                  placeholder="e.g. Teak Wood"
+                  value={timberType}
+                  onChange={(e) => setTimberType(e.target.value)}
+                  className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg focus:outline-none"
+                />
+              </div>
+            </div>
+          )}
 
           <div className="grid grid-cols-2 gap-3">
             <div>
@@ -187,11 +287,11 @@ export default function StockMovementModal({ isOpen, onClose, onSave, inventoryI
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                {isStockIn ? 'Supplier / Vendor Name' : 'Customer / Destination'}
+                {isStockIn ? 'Supplier / Vendor Name' : 'Supplier / Customer Name'}
               </label>
               <input
                 type="text"
-                placeholder={isStockIn ? 'Supplier Name' : 'Customer Name'}
+                placeholder={isStockIn ? 'Supplier Name' : 'Supplier / Customer Name'}
                 value={partyName}
                 onChange={(e) => setPartyName(e.target.value)}
                 className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg focus:outline-none"

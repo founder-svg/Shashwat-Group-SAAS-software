@@ -291,7 +291,7 @@ export const inventoryService = {
     return { data: { item: item || { id: itemId, current_stock: newStock }, transaction: newTrans }, error: null };
   },
 
-  async stockOut({ itemId, itemName, quantity, pieces, unit, vehicleNo, referenceNumber, partyName, notes, allowNegative = false, driveId }) {
+  async stockOut({ itemId, itemName, quantity, pieces, unit, vehicleNo, referenceNumber, partyName, notes, allowNegative = false, driveId, cft, avg, size, timber }) {
     const qty = parseFloat(quantity);
     if (isNaN(qty) || qty <= 0) {
       return { error: { message: 'Please enter a valid positive quantity for Stock Out.' } };
@@ -323,6 +323,13 @@ export const inventoryService = {
 
     const actor = getActiveUserActor();
     const transList = getCachedTransactions();
+    const measureParts = [
+      size ? `Size: ${size}` : '',
+      timber ? `Timber: ${timber}` : '',
+      cft ? `CFT: ${Number(cft).toFixed(3)}` : '',
+      avg ? `AVG: ₹${Number(avg).toFixed(2)}/CFT` : ''
+    ].filter(Boolean);
+    const baseNotes = notes || `Dispatched via ${referenceNumber || 'Bill'} to ${partyName || 'Customer'}${vehicleNo ? ` (Vehicle: ${vehicleNo})` : ''}`;
     const newTrans = {
       id: `t-out-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
       transaction_type: 'STOCK_OUT',
@@ -330,12 +337,16 @@ export const inventoryService = {
       item_name: effectiveItemName,
       quantity: qty,
       pieces: pieces !== undefined ? pieces : qty,
+      cft: cft !== undefined && cft !== null && cft !== '' ? Number(cft) : undefined,
+      avg_rate: avg !== undefined && avg !== null && avg !== '' ? Number(avg) : undefined,
+      size: size || undefined,
+      timber_type: timber || undefined,
       unit: effectiveUnit,
       balance_after: newStock,
       reference_number: referenceNumber || `OUT-${Date.now().toString().slice(-4)}`,
       party_name: partyName || 'Customer Dispatch',
       vehicle_no: vehicleNo || '',
-      notes: notes || `Dispatched via ${referenceNumber || 'Bill'} to ${partyName || 'Customer'}${vehicleNo ? ` (Vehicle: ${vehicleNo})` : ''}`,
+      notes: measureParts.length ? `${baseNotes} | ${measureParts.join(' | ')}` : baseNotes,
       drive_id: targetDrive,
       created_by_email: actor.user_email,
       created_by_name: actor.user_name,

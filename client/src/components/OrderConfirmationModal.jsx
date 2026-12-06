@@ -35,7 +35,6 @@ export default function OrderConfirmationModal({
   const [taxRate, setTaxRate] = useState(18);
   const [tcsRate, setTcsRate] = useState(2);
   const [paymentTerms, setPaymentTerms] = useState('45 days from the date of dispatch');
-  const [bankDetails, setBankDetails] = useState('HDFC BANK LTD. A/c - 50200043298367 IFSC - HDFC0000216');
   const [selectedDrive, setSelectedDrive] = useState('drive_a');
   const [isEditing, setIsEditing] = useState(false);
   const [saveSuccessMsg, setSaveSuccessMsg] = useState('');
@@ -81,7 +80,6 @@ export default function OrderConfirmationModal({
       setAgainstQuote(initialData.againstQuote || orderConfirmationEngine.generateQuoteReference(generatedNo, todayStr));
       setCustomerPhone(initialData.phone || initialData.customerPhone || initialData.vendorPhone || '+91 9825363210');
       setPaymentTerms(initialData.paymentTerms || '45 days from the date of dispatch');
-      setBankDetails(initialData.bankDetails || 'HDFC BANK LTD. A/c - 50200043298367 IFSC - HDFC0000216');
       setSelectedDrive(initialData.driveId || initialData.storage_drive || 'drive_a');
       setSaveSuccessMsg('');
       setIsEditing(false);
@@ -137,7 +135,6 @@ export default function OrderConfirmationModal({
     taxRate,
     tcsRate,
     paymentTerms,
-    bankDetails,
     driveId: selectedDrive,
     ...totals
   };
@@ -672,11 +669,17 @@ export default function OrderConfirmationModal({
             </ol>
           </div>
 
-          {/* Bank Details & Signature Block */}
+          {/* Wixfox Branding & Signature Block */}
           <div className="pt-2 text-xs flex flex-col sm:flex-row justify-between items-start sm:items-end gap-6">
             <div>
               <p className="font-bold text-slate-800 text-[11px]">
-                Our Bank Details: <span className="font-normal">{bankDetails}</span>
+                Powered by Wixfox Technologies
+              </p>
+              <p className="text-[11px] text-slate-600">
+                We build high-converting websites, apps &amp; CRM software that turn visitors into customers.
+              </p>
+              <p className="text-[11px] font-bold text-[#BD5338]">
+                www.wixfox.com | +91 85110 83277
               </p>
             </div>
 

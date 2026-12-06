@@ -167,8 +167,90 @@ CREATE TABLE IF NOT EXISTS vehicles (
 );
 
 -- ==============================================================================
--- 9. ROW LEVEL SECURITY (RLS) POLICIES FOR 5 TEAM MEMBERS
--- Enables secure public/authenticated CRUD access for the commercial dashboard
+-- 9. SHARED CROSS-DEVICE TABLES (previously missing from this 1-click script)
+--    Client services query these: crm_users, work_activity_logs,
+--    wood_categories, pending_orders_sync (see client/src/services/*)
+-- ==============================================================================
+
+CREATE TABLE IF NOT EXISTS crm_users (
+    id TEXT PRIMARY KEY,
+    email VARCHAR(255) UNIQUE NOT NULL,
+    password TEXT NOT NULL,
+    first_name VARCHAR(100),
+    last_name VARCHAR(100),
+    name VARCHAR(200),
+    phone VARCHAR(50),
+    role VARCHAR(100) DEFAULT 'Worker / Data Entry Operator',
+    account_type VARCHAR(30) DEFAULT 'worker',
+    approved_by_email VARCHAR(255),
+    firm_id VARCHAR(100) DEFAULT 'shashwat_woods',
+    firm_name VARCHAR(200) DEFAULT 'Shashwat Woods',
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS work_activity_logs (
+    id TEXT PRIMARY KEY,
+    user_email VARCHAR(255) NOT NULL,
+    user_name VARCHAR(200),
+    user_role VARCHAR(100),
+    account_type VARCHAR(30) DEFAULT 'worker',
+    module VARCHAR(100) NOT NULL,
+    action VARCHAR(100) NOT NULL,
+    item_title TEXT,
+    details TEXT,
+    firm_id VARCHAR(100),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS wood_categories (
+    id TEXT PRIMARY KEY,
+    name VARCHAR(200) NOT NULL,
+    nature VARCHAR(50) DEFAULT 'wood',
+    kept BOOLEAN DEFAULT TRUE,
+    is_custom BOOLEAN DEFAULT TRUE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS pending_orders_sync (
+    id TEXT PRIMARY KEY,
+    record_type VARCHAR(50) NOT NULL,
+    firm_id VARCHAR(100),
+    payload JSONB NOT NULL,
+    created_by_email VARCHAR(255),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_work_logs_user ON work_activity_logs(user_email);
+CREATE INDEX IF NOT EXISTS idx_pending_sync_type ON pending_orders_sync(record_type);
+
+-- Extra columns the live client writes (safe for databases created by older scripts)
+ALTER TABLE drive_files ADD COLUMN IF NOT EXISTS title TEXT;
+ALTER TABLE drive_files ADD COLUMN IF NOT EXISTS drive_id TEXT DEFAULT 'drive_a';
+ALTER TABLE drive_files ADD COLUMN IF NOT EXISTS is_deleted BOOLEAN DEFAULT FALSE;
+ALTER TABLE drive_files ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMP WITH TIME ZONE;
+ALTER TABLE drive_files ADD COLUMN IF NOT EXISTS original_drive TEXT;
+ALTER TABLE drive_files ADD COLUMN IF NOT EXISTS uploaded_by TEXT;
+ALTER TABLE drive_files ADD COLUMN IF NOT EXISTS created_by_email TEXT;
+ALTER TABLE drive_files ADD COLUMN IF NOT EXISTS file_size_kb NUMERIC(12, 2) DEFAULT 0;
+ALTER TABLE drive_files ADD COLUMN IF NOT EXISTS download_link TEXT;
+ALTER TABLE inventory_items ADD COLUMN IF NOT EXISTS firm_id VARCHAR(100) DEFAULT 'shashwat_woods';
+ALTER TABLE inventory_items ADD COLUMN IF NOT EXISTS peace NUMERIC(12, 2) DEFAULT 1;
+ALTER TABLE inventory_items ADD COLUMN IF NOT EXISTS sqft NUMERIC(12, 2) DEFAULT 0;
+ALTER TABLE invoices ADD COLUMN IF NOT EXISTS firm_id VARCHAR(100) DEFAULT 'shashwat_woods';
+ALTER TABLE vehicles ADD COLUMN IF NOT EXISTS firm_id VARCHAR(100) DEFAULT 'shashwat_woods';
+ALTER TABLE stock_transactions ADD COLUMN IF NOT EXISTS firm_id VARCHAR(100) DEFAULT 'shashwat_woods';
+
+-- ==============================================================================
+-- 10. ROW LEVEL SECURITY (RLS)
+--    FIXED: RLS is enabled on EVERY table and policies are scoped to the
+--    `anon` + `authenticated` roles only (no longer PUBLIC/true-for-everyone).
+--    NOTE (honest limit): the current client logs in with its own app-level
+--    accounts and calls Supabase with the public anon key, so anon must keep
+--    CRUD until the planned factory-reset migration to Supabase Auth.
+--    Never expose the service_role key in the website/GitHub.
 -- ==============================================================================
 
 ALTER TABLE organizations ENABLE ROW LEVEL SECURITY;
@@ -178,17 +260,60 @@ ALTER TABLE invoices ENABLE ROW LEVEL SECURITY;
 ALTER TABLE invoice_items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE drive_files ENABLE ROW LEVEL SECURITY;
 ALTER TABLE vehicles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE crm_users ENABLE ROW LEVEL SECURITY;
+ALTER TABLE work_activity_logs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE wood_categories ENABLE ROW LEVEL SECURITY;
+ALTER TABLE pending_orders_sync ENABLE ROW LEVEL SECURITY;
 
--- Allow read & write access for team
-CREATE POLICY "Allow all operations on organizations" ON organizations FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "Allow all operations on inventory_items" ON inventory_items FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "Allow all operations on stock_transactions" ON stock_transactions FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "Allow all operations on invoices" ON invoices FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "Allow all operations on invoice_items" ON invoice_items FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "Allow all operations on drive_files" ON drive_files FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "Allow all operations on vehicles" ON vehicles FOR ALL USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS "Allow all operations on organizations" ON organizations;
+DROP POLICY IF EXISTS "Allow all operations on inventory_items" ON inventory_items;
+DROP POLICY IF EXISTS "Allow all operations on stock_transactions" ON stock_transactions;
+DROP POLICY IF EXISTS "Allow all operations on invoices" ON invoices;
+DROP POLICY IF EXISTS "Allow all operations on invoice_items" ON invoice_items;
+DROP POLICY IF EXISTS "Allow all operations on drive_files" ON drive_files;
+DROP POLICY IF EXISTS "Allow all operations on vehicles" ON vehicles;
+DROP POLICY IF EXISTS "crm_app_all_organizations" ON organizations;
+DROP POLICY IF EXISTS "crm_app_all_inventory_items" ON inventory_items;
+DROP POLICY IF EXISTS "crm_app_all_stock_transactions" ON stock_transactions;
+DROP POLICY IF EXISTS "crm_app_all_invoices" ON invoices;
+DROP POLICY IF EXISTS "crm_app_all_invoice_items" ON invoice_items;
+DROP POLICY IF EXISTS "crm_app_all_drive_files" ON drive_files;
+DROP POLICY IF EXISTS "crm_app_all_vehicles" ON vehicles;
+DROP POLICY IF EXISTS "crm_app_all_crm_users" ON crm_users;
+DROP POLICY IF EXISTS "crm_app_all_work_activity_logs" ON work_activity_logs;
+DROP POLICY IF EXISTS "crm_app_all_wood_categories" ON wood_categories;
+DROP POLICY IF EXISTS "crm_app_all_pending_orders_sync" ON pending_orders_sync;
+
+CREATE POLICY "crm_app_all_organizations" ON organizations FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
+CREATE POLICY "crm_app_all_inventory_items" ON inventory_items FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
+CREATE POLICY "crm_app_all_stock_transactions" ON stock_transactions FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
+CREATE POLICY "crm_app_all_invoices" ON invoices FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
+CREATE POLICY "crm_app_all_invoice_items" ON invoice_items FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
+CREATE POLICY "crm_app_all_drive_files" ON drive_files FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
+CREATE POLICY "crm_app_all_vehicles" ON vehicles FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
+CREATE POLICY "crm_app_all_crm_users" ON crm_users FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
+CREATE POLICY "crm_app_all_work_activity_logs" ON work_activity_logs FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
+CREATE POLICY "crm_app_all_wood_categories" ON wood_categories FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
+CREATE POLICY "crm_app_all_pending_orders_sync" ON pending_orders_sync FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
 
 -- ==============================================================================
--- 9. FRESH CLEAN SETUP (No demo or sample seed rows)
+-- 11. STORAGE BUCKET (real cloud file bytes; Google Drive mirror via Apps Script)
+-- ==============================================================================
+
+INSERT INTO storage.buckets (id, name, public)
+VALUES ('crm-documents', 'crm-documents', false)
+ON CONFLICT (id) DO NOTHING;
+
+DROP POLICY IF EXISTS "crm_storage_read" ON storage.objects;
+DROP POLICY IF EXISTS "crm_storage_write" ON storage.objects;
+CREATE POLICY "crm_storage_read" ON storage.objects FOR SELECT TO anon, authenticated USING (bucket_id = 'crm-documents');
+CREATE POLICY "crm_storage_write" ON storage.objects FOR INSERT TO anon, authenticated WITH CHECK (bucket_id = 'crm-documents');
+CREATE POLICY "crm_storage_update" ON storage.objects FOR UPDATE TO anon, authenticated USING (bucket_id = 'crm-documents') WITH CHECK (bucket_id = 'crm-documents');
+CREATE POLICY "crm_storage_delete" ON storage.objects FOR DELETE TO anon, authenticated USING (bucket_id = 'crm-documents');
+
+-- ==============================================================================
+-- 12. FRESH CLEAN SETUP (No demo or sample seed rows in the database)
 -- ==============================================================================
 -- All tables are created empty, ready for real enterprise data entry.
+-- Demo/test records shown in the app come from the client's local cache
+-- (kept intentionally for testing until the factory reset).

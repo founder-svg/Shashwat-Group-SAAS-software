@@ -979,7 +979,7 @@ export default function CloudDrive({
             }`}
           >
             <Layers className="w-3.5 h-3.5" />
-            <span>All Active (60 GB)</span>
+            <span>All Active (120 GB)</span>
           </button>
 
           <button
@@ -1028,6 +1028,54 @@ export default function CloudDrive({
             }`}
           >
             <span>Drive D (15 GB)</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSelectedDrive('drive_e')}
+            className={`px-3 py-1.5 rounded-lg transition cursor-pointer shrink-0 ${
+              selectedDrive === 'drive_e'
+                ? 'bg-white text-cyan-600 shadow-xs'
+                : 'hover:text-slate-900 hover:bg-slate-100'
+            }`}
+          >
+            <span>Drive E (15 GB)</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSelectedDrive('drive_f')}
+            className={`px-3 py-1.5 rounded-lg transition cursor-pointer shrink-0 ${
+              selectedDrive === 'drive_f'
+                ? 'bg-white text-indigo-600 shadow-xs'
+                : 'hover:text-slate-900 hover:bg-slate-100'
+            }`}
+          >
+            <span>Drive F (15 GB)</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSelectedDrive('drive_g')}
+            className={`px-3 py-1.5 rounded-lg transition cursor-pointer shrink-0 ${
+              selectedDrive === 'drive_g'
+                ? 'bg-white text-lime-600 shadow-xs'
+                : 'hover:text-slate-900 hover:bg-slate-100'
+            }`}
+          >
+            <span>Drive G (15 GB)</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSelectedDrive('drive_h')}
+            className={`px-3 py-1.5 rounded-lg transition cursor-pointer shrink-0 ${
+              selectedDrive === 'drive_h'
+                ? 'bg-white text-fuchsia-600 shadow-xs'
+                : 'hover:text-slate-900 hover:bg-slate-100'
+            }`}
+          >
+            <span>Drive H (15 GB)</span>
           </button>
 
           <button

@@ -170,7 +170,7 @@ export default function Navbar({
       return num.includes(q) || driver.includes(q) || type.includes(q);
     });
 
-    // Matching Cloud Drive Files (5 Drives)
+    // Matching Cloud Drive Files (9 Drives: A-H active + Recycle)
     const filteredDriveFiles = driveFiles.filter((f) => {
       if (!q) return true;
       const name = (f.file_name || '').toLowerCase();

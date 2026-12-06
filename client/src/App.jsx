@@ -40,6 +40,7 @@ import { inventoryService } from './services/inventoryService';
 import { billingService } from './services/billingService';
 import { driveService } from './services/driveService';
 import { vehicleService } from './services/vehicleService';
+import { driveService } from './services/driveService';
 import { workActivityService } from './services/workActivityService';
 import { authService } from './services/authService';
 import { pendingOrdersService } from './services/pendingOrdersService';
@@ -364,6 +365,19 @@ export default function App() {
         firmId: selectedFirm?.id
       });
       loadAllData();
+      // Real Google Drive upload of the generated invoice PDF (fire-and-forget;
+      // falls back to a Supabase-synced metadata record if the Drive relay is not deployed)
+      try {
+        const { blob, sizeKB } = clientMicroPdf.generateInvoicePdfBlob(res.data);
+        driveService.syncCrmRecord({
+          fileName: `Invoice_${res.data.invoice_number}.pdf`,
+          folderCategory: 'Tax & Invoices',
+          fileSizeKB: sizeKB,
+          title: `Tax Invoice ${res.data.invoice_number} • ${res.data.customer_name}`,
+          fileBlob: blob,
+          mimeType: 'application/pdf'
+        }).catch(() => {});
+      } catch (e) {}
       if (sendToWhatsApp) {
         // Automatically download the vector PDF file (< 8 KB)
         clientMicroPdf.downloadInvoicePdf(res.data);

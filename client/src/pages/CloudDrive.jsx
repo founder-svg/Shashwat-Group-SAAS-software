@@ -69,6 +69,7 @@ export default function CloudDrive({
 
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
   const [uploadFileName, setUploadFileName] = useState('');
+  const [uploadFile, setUploadFile] = useState(null);
   const [uploadCategory, setUploadCategory] = useState('Operations');
   const [defaultTargetDrive, setDefaultTargetDriveState] = useState(() => driveService.getDefaultTargetDrive());
   const [uploadDriveId, setUploadDriveId] = useState(() => driveService.getDefaultTargetDrive());
@@ -287,8 +288,10 @@ export default function CloudDrive({
     const res = await driveService.addFileRecord({
       fileName: uploadFileName.endsWith('.pdf') ? uploadFileName : `${uploadFileName}.pdf`,
       folderCategory: uploadCategory,
-      fileSizeKB: uploadSizeKB,
-      driveId: uploadDriveId
+      fileSizeKB: uploadFile ? uploadFile.size / 1024 : uploadSizeKB,
+      driveId: uploadDriveId,
+      fileBlob: uploadFile || null,
+      mimeType: uploadFile ? uploadFile.type : null
     });
 
     if (res.error) {
@@ -306,6 +309,7 @@ export default function CloudDrive({
 
     setIsUploadModalOpen(false);
     setUploadFileName('');
+    setUploadFile(null);
     refreshFiles();
     if (onReloadData) onReloadData();
   };
@@ -1313,6 +1317,28 @@ export default function CloudDrive({
             </div>
 
             <form onSubmit={handleUploadSubmit} className="space-y-4 mt-4 text-xs">
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Attach Real File (uploads to Google Drive + cloud record)</label>
+                <input
+                  type="file"
+                  accept=".pdf,image/*,.xlsx,.xls,.doc,.docx,.zip,.txt"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0] || null;
+                    setUploadFile(f);
+                    if (f) {
+                      setUploadFileName(f.name);
+                      setUploadSizeKB(Math.max(1, Math.round(f.size / 1024)));
+                    }
+                  }}
+                  className="w-full px-3 py-2 border border-dashed border-slate-300 rounded-lg text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 bg-slate-50"
+                />
+                <p className="text-[10px] text-slate-500 mt-1">
+                  {uploadFile
+                    ? `Selected: ${uploadFile.name} (${(uploadFile.size / 1024).toFixed(1)} KB) — will upload to Google Drive folder “Shashwat-CRM/${uploadCategory}”.`
+                    : 'Optional: choosing a file uploads its real bytes to Google Drive. Leaving it empty creates a cloud-synced record only.'}
+                </p>
+              </div>
+
               <div>
                 <label className="block font-bold text-slate-700 mb-1">Document Title / File Name</label>
                 <input

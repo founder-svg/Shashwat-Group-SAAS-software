@@ -225,10 +225,13 @@ async function postToGas(gasUrl, payload) {
     };
   }
   return {
+    ...(parsed || {}),
     ok: true,
-    provider: 'google_apps_script',
+    provider: parsed?.provider || 'google_apps_script',
     email: parsed?.deliveredTo || DEFAULT_OFFICIAL_APPROVER,
-    quotaRemaining: parsed?.quotaRemaining
+    quotaRemaining: parsed?.quotaRemaining,
+    webViewLink: parsed?.webViewLink || null,
+    fileId: parsed?.fileId || null
   };
 }
 

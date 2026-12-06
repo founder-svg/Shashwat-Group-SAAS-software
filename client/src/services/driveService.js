@@ -105,6 +105,117 @@ function saveCachedFiles(files) {
   }
 }
 
+// --- Live cloud sync (Supabase drive_files + Google Drive via Apps Script) ---
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function isUuid(v) { return UUID_RE.test(String(v || '')); }
+
+function blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const s = String(reader.result || '');
+      resolve(s.includes(',') ? s.split(',')[1] : s);
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
+}
+
+function toCloudDriveRow(f) {
+  return {
+    file_name: f.file_name,
+    title: f.title || f.file_name,
+    folder_category: f.folder_category || f.category || 'Operations',
+    drive_provider: 'google_drive',
+    drive_file_id: f.drive_file_id || null,
+    web_view_link: f.web_view_link || 'https://drive.google.com',
+    download_link: f.web_view_link || null,
+    file_size_bytes: Math.round((Number(f.file_size_kb) || 0) * 1024),
+    file_size_kb: Number(f.file_size_kb) || 0,
+    drive_id: f.drive_id || 'drive_a',
+    is_deleted: !!f.is_deleted,
+    deleted_at: f.deleted_at || null,
+    original_drive: f.original_drive || null,
+    uploaded_by: f.uploaded_by || f.created_by_name || null,
+    created_by_email: f.created_by_email || null
+  };
+}
+
+function fromCloudDriveRow(row) {
+  return {
+    id: row.id,
+    firm_id: row.firm_id || 'shashwat_woods',
+    file_name: row.file_name,
+    title: row.title || row.file_name,
+    folder_category: row.folder_category || 'Operations',
+    category: row.folder_category || 'Operations',
+    file_size_kb: Number(row.file_size_kb) || (Number(row.file_size_bytes) || 0) / 1024,
+    drive_id: row.drive_id || 'drive_a',
+    drive_file_id: row.drive_file_id || null,
+    is_deleted: !!row.is_deleted,
+    deleted_at: row.deleted_at ? String(row.deleted_at).replace('T', ' ').slice(0, 16) : null,
+    original_drive: row.original_drive || null,
+    uploaded_by: row.uploaded_by || 'Cloud Sync',
+    created_by_email: row.created_by_email || null,
+    uploaded_at: row.created_at ? String(row.created_at).replace('T', ' ').slice(0, 16) : '',
+    created_at: row.created_at ? String(row.created_at).replace('T', ' ').slice(0, 16) : '',
+    web_view_link: row.web_view_link || 'https://drive.google.com'
+  };
+}
+
+async function mergeCloudDriveFiles() {
+  const local = getCachedFiles();
+  if (!isConfigured || !supabase) return local;
+  try {
+    const { data, error } = await supabase
+      .from('drive_files')
+      .select('*')
+      .order('created_at', { ascending: false });
+    if (error || !Array.isArray(data)) return local;
+    const cloud = data.map(fromCloudDriveRow);
+    const merged = [...cloud, ...local.filter(f => !isUuid(f.id))];
+    saveCachedFiles(merged);
+    return merged;
+  } catch (e) {
+    return local;
+  }
+}
+
+async function cloudDriveInsert(file) {
+  if (!isConfigured || !supabase) return;
+  try {
+    const { data, error } = await supabase
+      .from('drive_files')
+      .insert([toCloudDriveRow(file)])
+      .select()
+      .single();
+    if (!error && data) {
+      const mapped = fromCloudDriveRow(data);
+      const files = getCachedFiles();
+      const idx = files.findIndex(x => x.id === file.id);
+      if (idx > -1) { files[idx] = { ...files[idx], ...mapped }; saveCachedFiles(files); }
+      file.id = mapped.id;
+      file.web_view_link = mapped.web_view_link;
+    }
+  } catch (e) {
+    console.warn('Supabase drive_files sync notice (saved locally):', e?.message || e);
+  }
+}
+
+async function cloudDriveUpdate(file) {
+  if (!isConfigured || !supabase || !isUuid(file?.id)) return;
+  try {
+    await supabase.from('drive_files').update(toCloudDriveRow(file)).eq('id', file.id);
+  } catch (e) { /* local copy already saved */ }
+}
+
+async function cloudDriveDelete(id) {
+  if (!isConfigured || !supabase || !isUuid(id)) return;
+  try {
+    await supabase.from('drive_files').delete().eq('id', id);
+  } catch (e) { /* local copy already saved */ }
+}
+
 export const driveService = {
   getDrivesConfig() {
     if (typeof window !== 'undefined') {
@@ -343,7 +454,7 @@ export const driveService = {
   },
 
   async getFiles(driveId = null, category = null) {
-    let list = getCachedFiles();
+    let list = await mergeCloudDriveFiles();
     
     // Filter by drive
     if (driveId && driveId !== 'all') {
@@ -368,17 +479,39 @@ export const driveService = {
     return { data: getCachedFiles(), error: null };
   },
 
-  async addFileRecord({ fileName, folderCategory, fileSizeKB, driveId = null, webViewLink, title }) {
+  async addFileRecord({ fileName, folderCategory, fileSizeKB, driveId = null, webViewLink, title, fileBlob = null, mimeType = null }) {
     const files = getCachedFiles();
     const targetDrive = this.getActiveTargetDriveForSave(driveId);
-    
+
     if (!targetDrive) {
-      return { 
-        data: null, 
-        error: { 
-          message: 'CRITICAL STORAGE EXHAUSTION: All cloud storage drives (Drive A, B, C, D) are full. Alarm alert sent to user Gmail.' 
-        } 
+      return {
+        data: null,
+        error: {
+          message: 'CRITICAL STORAGE EXHAUSTION: All cloud storage drives (Drive A, B, C, D) are full. Alarm alert sent to user Gmail.'
+        }
       };
+    }
+
+    // Real Google Drive upload when actual file bytes are available.
+    // (Metadata-only records still sync to Supabase drive_files below.)
+    let realSizeKB = Number(fileSizeKB) || 0;
+    let realWebLink = webViewLink || 'https://drive.google.com';
+    let driveFileId = null;
+    if (fileBlob) {
+      realSizeKB = Number(fileSizeKB) || (fileBlob.size ? fileBlob.size / 1024 : 0);
+      try {
+        const base64 = await blobToBase64(fileBlob);
+        const up = await emailGatewayService.uploadFileToGoogleDrive({
+          fileName,
+          mimeType: mimeType || fileBlob.type || 'application/pdf',
+          base64,
+          folderCategory: folderCategory || 'Operations'
+        });
+        if (up.ok && up.webViewLink) {
+          realWebLink = up.webViewLink;
+          driveFileId = up.fileId || null;
+        }
+      } catch (e) { /* fall back to metadata-only record */ }
     }
 
     const actor = getActiveUserActor();
@@ -388,18 +521,21 @@ export const driveService = {
       title: title || fileName.replace(/\.[^/.]+$/, ""),
       folder_category: folderCategory || 'Operations',
       category: folderCategory || 'Operations',
-      file_size_kb: Number(fileSizeKB) || 5.0,
+      file_size_kb: realSizeKB || 5.0,
       drive_id: targetDrive,
+      drive_file_id: driveFileId,
       is_deleted: false,
       created_by_email: actor.user_email,
       created_by_name: actor.user_name,
       created_by_role: actor.user_role,
+      uploaded_by: actor.user_name,
       uploaded_at: new Date().toISOString().replace('T', ' ').slice(0, 16),
       created_at: new Date().toISOString().replace('T', ' ').slice(0, 16),
-      web_view_link: webViewLink || 'https://drive.google.com'
+      web_view_link: realWebLink
     };
     files.unshift(newFile);
     saveCachedFiles(files);
+    await cloudDriveInsert(newFile);
     return { data: newFile, error: null };
   },
 
@@ -409,6 +545,7 @@ export const driveService = {
     if (idx !== -1) {
       files[idx].drive_id = targetDriveId;
       saveCachedFiles(files);
+      await cloudDriveUpdate(files[idx]);
       return { data: files[idx], error: null };
     }
     return { error: { message: 'File not found' } };
@@ -420,6 +557,7 @@ export const driveService = {
     if (idx !== -1) {
       files[idx] = { ...files[idx], ...updates };
       saveCachedFiles(files);
+      await cloudDriveUpdate(files[idx]);
       return { data: files[idx], error: null };
     }
     return { error: { message: 'File not found' } };
@@ -433,8 +571,10 @@ export const driveService = {
 
     if (permanent || files[idx].is_deleted) {
       // Permanently remove from Recycle Bin
+      const cloudId = files[idx].id;
       files = files.filter(f => f.id !== fileId);
       saveCachedFiles(files);
+      await cloudDriveDelete(cloudId);
       return { data: { success: true, permanent: true }, error: null };
     } else {
       // Soft-delete to Drive E Recycle Bin
@@ -443,6 +583,7 @@ export const driveService = {
       files[idx].drive_id = 'recycle_bin';
       files[idx].deleted_at = new Date().toISOString().replace('T', ' ').slice(0, 16);
       saveCachedFiles(files);
+      await cloudDriveUpdate(files[idx]);
       return { data: { success: true, file: files[idx] }, error: null };
     }
   },
@@ -456,6 +597,7 @@ export const driveService = {
       files[idx].drive_id = files[idx].original_drive || 'drive_a';
       delete files[idx].deleted_at;
       saveCachedFiles(files);
+      await cloudDriveUpdate(files[idx]);
       return { data: files[idx], error: null };
     }
     return { error: { message: 'File not found' } };
@@ -464,8 +606,10 @@ export const driveService = {
   // Empty all deleted files from Recycle Bin
   async emptyRecycleBin() {
     let files = getCachedFiles();
+    const cloudIds = files.filter(f => f.is_deleted || f.drive_id === 'recycle_bin').map(f => f.id).filter(isUuid);
     files = files.filter(f => !f.is_deleted && f.drive_id !== 'recycle_bin');
     saveCachedFiles(files);
+    for (const cid of cloudIds) { await cloudDriveDelete(cid); }
     return { data: { success: true }, error: null };
   },
 
@@ -509,7 +653,7 @@ export const driveService = {
     return d || MULTI_DRIVES[0];
   },
 
-  async syncCrmRecord({ fileName, folderCategory = 'Operations', fileSizeKB = 4.5, driveId, title }) {
+  async syncCrmRecord({ fileName, folderCategory = 'Operations', fileSizeKB = 4.5, driveId, title, fileBlob = null, mimeType = null }) {
     const targetDrive = driveId || driveService.getDefaultTargetDrive();
     return await driveService.addFileRecord({
       fileName,
@@ -517,7 +661,9 @@ export const driveService = {
       fileSizeKB,
       driveId: targetDrive,
       title: title || fileName,
-      webViewLink: 'https://drive.google.com'
+      webViewLink: 'https://drive.google.com',
+      fileBlob,
+      mimeType
     });
   }
 };

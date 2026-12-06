@@ -125,6 +125,7 @@ export default function App() {
   const [vendorOrders, setVendorOrders] = useState([]);
   const [avgEntries, setAvgEntries] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
 
   // Modal states
   const [isInvoiceModalOpen, setIsInvoiceModalOpen] = useState(false);
@@ -247,6 +248,7 @@ export default function App() {
       console.error('Data loading error:', err);
     } finally {
       if (!opts.silent) setLoading(false);
+      setHasLoadedOnce(true);
     }
   };
 
@@ -763,7 +765,7 @@ export default function App() {
         />
 
         <main className="flex-1 p-4 lg:p-6 max-w-7xl mx-auto w-full min-h-0 overflow-y-auto">
-          {loading ? (
+          {loading && !hasLoadedOnce ? (
             <div className="h-64 flex items-center justify-center text-slate-400 text-sm font-semibold">
               Loading {selectedFirm?.name} operations data...
             </div>

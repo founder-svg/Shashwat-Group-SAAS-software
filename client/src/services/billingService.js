@@ -319,7 +319,8 @@ export const billingService = {
           // Insert line items
           const lineItemRows = computedItems.map(it => ({
             invoice_id: invData.id,
-            item_id: it.item_id || null,
+            // item_id column is UUID: local/demo ids would fail the whole batch
+            item_id: isUuid(it.item_id) ? it.item_id : null,
             item_name: it.item_description ? `${it.item_name} (${it.item_description})` : it.item_name,
             quantity: Number((it.quantity || 1).toFixed(2)),
             unit_price: Number((it.unit_price || 0).toFixed(2)),
@@ -395,10 +396,31 @@ export const billingService = {
 
     if (isConfigured && supabase && isUuid(invoiceId)) {
       try {
-        await supabase
+        // Only real invoices columns may be sent (updates carry UI-only keys
+        // like `items` that previously made every cloud update fail silently).
+        const INVOICE_CLOUD_COLUMNS = ['invoice_number', 'customer_name', 'customer_email', 'customer_phone', 'customer_address', 'invoice_date', 'due_date', 'subtotal', 'tax_rate', 'tax_amount', 'discount_amount', 'total_amount', 'amount_paid', 'balance_due', 'status', 'payment_method', 'notes', 'vehicle_no', 'transport', 'whatsapp_no', 'firm_id'];
+        const cloudUpdates = { updated_at: new Date() };
+        for (const k of INVOICE_CLOUD_COLUMNS) {
+          if (updates[k] !== undefined) cloudUpdates[k] = updates[k];
+        }
+        const { error } = await supabase
           .from('invoices')
-          .update({ ...updates, updated_at: new Date() })
+          .update(cloudUpdates)
           .eq('id', invoiceId);
+        if (!error && Array.isArray(updates.items)) {
+          // Replace line items so edits sync fully to other devices
+          await supabase.from('invoice_items').delete().eq('invoice_id', invoiceId);
+          const rows = updates.items.map(it => ({
+            invoice_id: invoiceId,
+            item_id: isUuid(it.itemId || it.item_id) ? (it.itemId || it.item_id) : null,
+            item_name: it.itemName || it.item_name || 'Item',
+            item_description: it.itemDescription || it.item_description || it.specific || '',
+            quantity: Number(it.quantity || it.pieces || 1),
+            unit_price: Number(it.unitPrice ?? it.unit_price ?? it.rate ?? 0),
+            total_price: Number(it.totalPrice ?? it.total_price ?? it.total ?? 0)
+          }));
+          if (rows.length) await supabase.from('invoice_items').insert(rows);
+        }
       } catch (e) {}
     }
 

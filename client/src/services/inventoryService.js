@@ -80,6 +80,18 @@ function enrichItemWithWoodSpecs(item) {
   };
 }
 
+// Only real inventory_items columns may be sent to Supabase. Form objects
+// carry UI-only keys (drive_id, initial_stock, specifics, tally_sections...)
+// whose presence made every cloud insert fail silently (local-only products).
+const INVENTORY_CLOUD_COLUMNS = ['sku', 'name', 'description', 'length', 'width', 'thickness', 'cft', 'category', 'item_type', 'unit', 'cost_price', 'selling_price', 'current_stock', 'min_reorder_level', 'firm_id', 'peace', 'sqft'];
+function toCloudInventoryPayload(source) {
+  const out = {};
+  for (const k of INVENTORY_CLOUD_COLUMNS) {
+    if (source && source[k] !== undefined) out[k] = source[k];
+  }
+  return out;
+}
+
 export const inventoryService = {
   async getItems() {
     const cached = getCachedItems().map(enrichItemWithWoodSpecs);
@@ -168,7 +180,7 @@ export const inventoryService = {
       try {
         const { data, error } = await supabase
           .from('inventory_items')
-          .insert([payload])
+          .insert([toCloudInventoryPayload(payload)])
           .select()
           .single();
 
@@ -369,7 +381,7 @@ export const inventoryService = {
     } catch (e) {}
 
     // 2. SYNC TO SUPABASE IF CONFIGURED
-    if (isConfigured && supabase && item && item.id && !item.id.startsWith('local-')) {
+    if (isConfigured && supabase && item && isUuid(item.id)) {
       try {
         await supabase
           .from('inventory_items')
@@ -387,7 +399,7 @@ export const inventoryService = {
             balance_after: newStock,
             reference_number: referenceNumber,
             party_name: partyName,
-            notes: (notes ? `${notes} | ` : '') + (vehicleNo ? `Vehicle: ${vehicleNo}` : '')
+            notes: newTrans.notes
           }])
           .select()
           .single();
@@ -439,7 +451,7 @@ export const inventoryService = {
     try {
       let { data, error } = await supabase
         .from('inventory_items')
-        .update(payload)
+        .update({ ...toCloudInventoryPayload(payload), updated_at: new Date() })
         .eq('id', id)
         .select()
         .single();

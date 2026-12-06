@@ -10,8 +10,8 @@ const LOCAL_AVG_ENTRIES_KEY = 'shashwat_pending_avg_entries_cache';
 const DELETED_PENDING_IDS_KEY = 'shashwat_deleted_pending_ids';
 
 function pushPendingSyncCloud(recordType, record) {
-  if (!isConfigured || !supabase || !record?.id) return;
-  supabase
+  if (!isConfigured || !supabase || !record?.id) return Promise.resolve();
+  return supabase
     .from('pending_orders_sync')
     .upsert([{
       id: String(record.id),
@@ -81,9 +81,24 @@ export const pendingOrdersService = {
           localList.forEach(item => {
             if (!deletedIds.has(String(item.id))) map.set(String(item.id), item);
           });
+          const tsOf = (v) => {
+            const t = Date.parse(String(v || '').replace(' ', 'T'));
+            return Number.isNaN(t) ? 0 : t;
+          };
           cloudRows
             .filter(r => r.record_type === type && r.payload && !deletedIds.has(String(r.id)))
-            .forEach(r => map.set(String(r.id), r.payload));
+            .forEach(r => {
+              const localItem = map.get(String(r.id));
+              if (localItem) {
+                // Race guard: cloud pushes are fire-and-forget, so a refetch
+                // can momentarily return the pre-edit cloud copy. Keep the
+                // newer side (local updated_at vs cloud row updated_at).
+                const localTs = tsOf(localItem.updated_at || localItem.created_at);
+                const cloudTs = tsOf(r.updated_at || r.payload?.updated_at || r.payload?.created_at);
+                if (localTs > cloudTs) return;
+              }
+              map.set(String(r.id), r.payload);
+            });
           return Array.from(map.values());
         };
 
@@ -170,7 +185,7 @@ export const pendingOrdersService = {
     const list = this.getChallans();
     const idx = list.findIndex(c => c.id === id);
     if (idx !== -1) {
-      list[idx] = { ...list[idx], ...updates };
+      list[idx] = { ...list[idx], ...updates, updated_at: new Date().toISOString().replace('T', ' ').slice(0, 16) };
       this.saveChallans(list);
       pushPendingSyncCloud('challan', list[idx]);
       workActivityService.logActivity({
@@ -294,7 +309,7 @@ export const pendingOrdersService = {
     const list = this.getVendorOrders();
     const idx = list.findIndex(o => o.id === id);
     if (idx !== -1) {
-      list[idx] = { ...list[idx], ...updates };
+      list[idx] = { ...list[idx], ...updates, updated_at: new Date().toISOString().replace('T', ' ').slice(0, 16) };
       this.saveVendorOrders(list);
       pushPendingSyncCloud('vendor_order', list[idx]);
       workActivityService.logActivity({

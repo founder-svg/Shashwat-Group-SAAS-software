@@ -21,6 +21,17 @@ export function saveCachedVehicles(list) {
   } catch (e) {}
 }
 
+// Only real vehicles columns may be sent to Supabase (form objects carry
+// UI-only keys like drive_id whose presence failed every cloud insert).
+const VEHICLE_CLOUD_COLUMNS = ['vehicle_number', 'vehicle_type', 'driver_name', 'driver_phone', 'capacity_kg', 'status', 'current_destination', 'notes', 'firm_id'];
+function toCloudVehiclePayload(source) {
+  const out = {};
+  for (const k of VEHICLE_CLOUD_COLUMNS) {
+    if (source && source[k] !== undefined) out[k] = source[k];
+  }
+  return out;
+}
+
 export const vehicleService = {
   async getVehicles() {
     const cached = getCachedVehicles();
@@ -90,7 +101,7 @@ export const vehicleService = {
       try {
         const { data, error } = await supabase
           .from('vehicles')
-          .insert([vehicleData])
+          .insert([toCloudVehiclePayload(vehicleData)])
           .select()
           .single();
 
@@ -141,7 +152,7 @@ export const vehicleService = {
       try {
         await supabase
           .from('vehicles')
-          .update({ ...vehicleData, updated_at: new Date() })
+          .update({ ...toCloudVehiclePayload(vehicleData), updated_at: new Date() })
           .eq('id', id);
       } catch (e) {}
     }

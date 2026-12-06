@@ -902,10 +902,12 @@ export const excelExporter = {
 
     // Terms & Conditions
     aoaData.push(['TERMS & CONDITIONS:']);
-    aoaData.push(['1. 18% GST will be charged as per GST norms.']);
-    aoaData.push(['2. 2% TCS will be added as per IT Rules for Timber.']);
-    aoaData.push(['3. The rates quoted are Ex-Factory if not mentioned otherwise.']);
-    aoaData.push(['4. Tolerance in quantity/Size +-5%.']);
+    aoaData.push(['1. Rates quoted are Ex-Factory (godown) unless otherwise agreed in writing; loading charges extra as applicable.']);
+    aoaData.push(['2. Delivery timelines are indicative from confirmation of order/advance and subject to stock availability.']);
+    aoaData.push(['3. Payment must be made within the agreed credit period; overdue payments may attract interest and suspend further dispatches.']);
+    aoaData.push(['4. Quantity/size tolerance of +5% is acceptable; billing will be as per actual measurement at dispatch.']);
+    aoaData.push(['5. Please inspect material at dispatch/delivery; claims, if any, must be raised within 48 hours with supporting documents.']);
+    aoaData.push(['6. Risk and responsibility transfer on dispatch; all disputes subject to Gandhidham (Kutch) jurisdiction.']);
 
     aoaData.push([]); // blank line
     aoaData.push(['Powered by Wixfox Technologies - We build high-converting websites, apps & CRM software that turn visitors into customers | www.wixfox.com | +91 85110 83277']);

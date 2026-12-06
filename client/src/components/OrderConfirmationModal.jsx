@@ -9,6 +9,7 @@ import { orderConfirmationEngine } from '../utils/orderConfirmationEngine';
 import { excelExporter } from '../utils/excelExport';
 import { moduleWhatsApp } from '../utils/moduleWhatsAppSharer';
 import { SHASHWAT_GROUP_LOGO, SHASHWAT_WOODS_LOGO, SHASHWAT_ASHAPURA_WOODS_LOGO } from '../constants/firmLogos';
+import wixfoxLogo from '../assets/wixfox-logo.png';
 import DriveSelector from './DriveSelector';
 
 export default function OrderConfirmationModal({
@@ -664,25 +665,34 @@ export default function OrderConfirmationModal({
               TERMS &amp; CONDITIONS
             </strong>
             <ol className="list-decimal list-inside space-y-1 text-[11px] leading-relaxed">
-              <li>18% GST will be charged as per GST norms.</li>
-              <li>2% TCS will be added as per IT Rules for Timber.</li>
-              <li>The rates quoted are Ex-Factory if not mentioned otherwise.</li>
-              <li>Tolerance in quantity/Size &plusmn;5%.</li>
+              <li>Rates quoted are Ex-Factory (godown) unless otherwise agreed in writing; loading charges extra as applicable.</li>
+              <li>Delivery timelines are indicative from confirmation of order/advance and subject to stock availability.</li>
+              <li>Payment must be made within the agreed credit period; overdue payments may attract interest and suspend further dispatches.</li>
+              <li>Quantity/size tolerance of &plusmn;5% is acceptable; billing will be as per actual measurement at dispatch.</li>
+              <li>Please inspect material at dispatch/delivery; claims, if any, must be raised within 48 hours with supporting documents.</li>
+              <li>Risk and responsibility transfer on dispatch; all disputes subject to Gandhidham (Kutch) jurisdiction.</li>
             </ol>
           </div>
 
           {/* Wixfox Branding & Signature Block */}
           <div className="pt-2 text-xs flex flex-col sm:flex-row justify-between items-start sm:items-end gap-6">
-            <div>
-              <p className="font-bold text-slate-800 text-[11px]">
-                Powered by Wixfox Technologies
-              </p>
-              <p className="text-[11px] text-slate-600">
-                We build high-converting websites, apps &amp; CRM software that turn visitors into customers.
-              </p>
-              <p className="text-[11px] font-bold text-[#BD5338]">
-                www.wixfox.com | +91 85110 83277
-              </p>
+            <div className="flex items-center gap-3">
+              <img
+                src={wixfoxLogo}
+                alt="Wixfox Technologies"
+                className="w-12 h-12 rounded-full ring-2 ring-orange-500/80 shadow-md object-contain bg-white p-1 shrink-0"
+              />
+              <div>
+                <p className="font-black text-slate-900 text-[13px] uppercase tracking-wide leading-tight">
+                  Powered by <span className="text-[#E85D1F]">Wixfox Technologies</span>
+                </p>
+                <p className="text-[11px] text-slate-600 leading-snug">
+                  We build high-converting websites, apps &amp; CRM software that turn visitors into customers.
+                </p>
+                <p className="text-[12px] font-black text-[#E85D1F]">
+                  www.wixfox.com <span className="text-slate-400 font-normal">|</span> +91 85110 83277
+                </p>
+              </div>
             </div>
 
             <div className="text-center sm:text-right border-t border-slate-400 pt-2 w-48 self-end">

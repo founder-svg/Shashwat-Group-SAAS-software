@@ -234,10 +234,16 @@ class ClientMicroPdfGenerator {
    * Text-only commands - adds only a few hundred bytes (PDFs stay micro-size).
    */
   wixfoxFooterCommands() {
+    // Eye-catching full-width orange brand banner (Wixfox theme) drawn above
+    // each document's own bottom bar: brand name, pitch, website & phone.
     return [
-      '0.45 0.45 0.45 rg',
-      'BT /F1 6.5 Tf 62 34 Td (Powered by Wixfox Technologies - We build high-converting websites, apps & CRM software that turn visitors into customers) Tj ET',
-      'BT /F2 7 Tf 185 24 Td (www.wixfox.com | +91 85110 83277) Tj ET'
+      '0.91 0.36 0.11 rg',
+      '0 20 595 30 re f',
+      '1 1 1 rg',
+      'BT /F2 11 Tf 36 38 Td (WIXFOX TECHNOLOGIES) Tj ET',
+      'BT /F1 6.5 Tf 36 28 Td (We build high-converting websites, apps & CRM software that turn visitors into customers) Tj ET',
+      'BT /F2 8 Tf 430 38 Td (www.wixfox.com) Tj ET',
+      'BT /F1 7.5 Tf 430 28 Td (+91 85110 83277) Tj ET'
     ].join('\n');
   }
 

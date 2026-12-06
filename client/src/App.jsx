@@ -785,7 +785,8 @@ export default function App() {
                   vendorOrders={vendorOrders}
                   avgEntries={avgEntries}
                   onOpenStockMovement={openStockModal}
-                  onOpenOrderConfirmation={handleOpenOrderConfirmation}
+                  onOpenOrderConfirmation={handleOpenOrderConfirmation}
+                  onOpenInvoiceModal={() => { setInvoiceToEdit(null); setIsInvoiceModalOpen(true); }}
                   onDeleteUserAccount={handleDeleteUserAccount}
                   onRefreshData={loadAllData}
                   setActiveTab={setActiveTab}

@@ -13,7 +13,8 @@ import {
   Sparkles,
   Layers,
   Database,
-  FileSpreadsheet
+  FileSpreadsheet,
+  Receipt
 } from 'lucide-react';
 import { moduleWhatsApp } from '../utils/moduleWhatsAppSharer';
 import WhatsAppModal from '../components/WhatsAppModal';
@@ -36,6 +37,7 @@ export default function Dashboard({
   avgEntries = [],
   onOpenStockMovement,
   onOpenOrderConfirmation,
+  onOpenInvoiceModal,
   onDeleteUserAccount,
   onRefreshData,
   setActiveTab
@@ -91,6 +93,16 @@ export default function Dashboard({
 
         {/* Quick Operations Actions */}
         <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => onOpenInvoiceModal && onOpenInvoiceModal()}
+            className="flex items-center space-x-1.5 px-3.5 py-2 bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-500 hover:to-teal-600 text-white rounded-xl text-xs font-black transition shadow-sm cursor-pointer"
+            title="Create a new tax invoice / commercial bill"
+          >
+            <Receipt className="w-3.5 h-3.5 text-emerald-200" />
+            <span>+ Create Invoice</span>
+          </button>
+
           {/* USER REQUEST: Order Confirmation System */}
           <button
             type="button"

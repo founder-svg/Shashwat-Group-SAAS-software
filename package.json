@@ -3,5 +3,24 @@
   "private": true,
   "scripts": {
     "build": "node build-netlify.js"
-  }
+  },
+  "version": "1.0.0",
+  "description": "Enterprise-grade, lightweight, and cost-optimized SaaS CRM platform developed for **Shashwat Group**.",
+  "main": "build-netlify.js",
+  "directories": {
+    "doc": "docs",
+    "test": "tests"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/founder-svg/Shashwat-Group-SAAS-software.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/founder-svg/Shashwat-Group-SAAS-software/issues"
+  },
+  "homepage": "https://github.com/founder-svg/Shashwat-Group-SAAS-software#readme"
 }

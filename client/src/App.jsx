@@ -16,7 +16,6 @@ import Dashboard from './pages/Dashboard';
 import PendingOrders from './pages/PendingOrders';
 import ProductManagement from './pages/ProductManagement';
 import VehicleManagement from './pages/VehicleManagement';
-import Billing from './pages/Billing';
 import Inventory from './pages/Inventory';
 import CloudDrive from './pages/CloudDrive';
 import StockTransactions from './pages/StockTransactions';

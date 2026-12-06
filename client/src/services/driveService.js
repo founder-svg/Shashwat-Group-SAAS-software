@@ -126,7 +126,7 @@ function toCloudDriveRow(f) {
     file_name: f.file_name,
     title: f.title || f.file_name,
     folder_category: f.folder_category || f.category || 'Operations',
-    drive_provider: 'google_drive',
+    drive_provider: f.drive_provider || 'manual_record',
     drive_file_id: f.drive_file_id || null,
     web_view_link: f.web_view_link || 'https://drive.google.com',
     download_link: f.web_view_link || null,
@@ -151,6 +151,7 @@ function fromCloudDriveRow(row) {
     category: row.folder_category || 'Operations',
     file_size_kb: Number(row.file_size_kb) || (Number(row.file_size_bytes) || 0) / 1024,
     drive_id: row.drive_id || 'drive_a',
+    drive_provider: row.drive_provider || 'manual_record',
     drive_file_id: row.drive_file_id || null,
     is_deleted: !!row.is_deleted,
     deleted_at: row.deleted_at ? String(row.deleted_at).replace('T', ' ').slice(0, 16) : null,
@@ -173,6 +174,20 @@ async function mergeCloudDriveFiles() {
       .order('created_at', { ascending: false });
     if (error || !Array.isArray(data)) return local;
     const cloud = data.map(fromCloudDriveRow);
+    // Refresh signed URLs for private Supabase Storage files (stored link expires;
+    // the bucket object path in drive_file_id is permanent).
+    try {
+      const supaPaths = cloud
+        .filter(f => f.drive_provider === 'supabase_storage' && f.drive_file_id && !String(f.drive_file_id).startsWith('http'))
+        .map(f => f.drive_file_id);
+      if (supaPaths.length) {
+        const { data: signed } = await supabase.storage.from('crm-documents').createSignedUrls(supaPaths, 31536000);
+        if (Array.isArray(signed)) {
+          const byPath = new Map(signed.map(s => [s.path, s.signedUrl]));
+          cloud.forEach(f => { const u = byPath.get(f.drive_file_id); if (u) f.web_view_link = u; });
+        }
+      }
+    } catch (e) { /* keep stored links */ }
     const merged = [...cloud, ...local.filter(f => !isUuid(f.id))];
     saveCachedFiles(merged);
     return merged;
@@ -214,6 +229,43 @@ async function cloudDriveDelete(id) {
   try {
     await supabase.from('drive_files').delete().eq('id', id);
   } catch (e) { /* local copy already saved */ }
+}
+
+// --- Real file-bytes storage providers (in priority order) ---
+// 1) Cloudinary (25 GB free): browser direct upload via unsigned preset.
+//    Configure VITE_CLOUDINARY_CLOUD_NAME + VITE_CLOUDINARY_UPLOAD_PRESET.
+// 2) Supabase Storage bucket 'crm-documents' (private): always available
+//    when Supabase is configured, so uploads work with zero extra setup.
+function getCloudinaryConfig() {
+  const cloudName = ((typeof import.meta !== 'undefined' && import.meta.env?.VITE_CLOUDINARY_CLOUD_NAME) || '').trim();
+  const preset = ((typeof import.meta !== 'undefined' && import.meta.env?.VITE_CLOUDINARY_UPLOAD_PRESET) || '').trim();
+  return { cloudName, preset, configured: Boolean(cloudName && preset) };
+}
+
+async function uploadToCloudinary({ fileBlob, fileName, folderCategory }) {
+  const { cloudName, preset, configured } = getCloudinaryConfig();
+  if (!configured) throw new Error('Cloudinary not configured');
+  const form = new FormData();
+  form.append('file', fileBlob, fileName);
+  form.append('upload_preset', preset);
+  form.append('folder', `shashwat-crm/${folderCategory || 'Operations'}`);
+  const res = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/auto/upload`, { method: 'POST', body: form });
+  if (!res.ok) throw new Error('Cloudinary upload failed HTTP ' + res.status);
+  const j = await res.json();
+  return { url: j.secure_url, id: j.public_id, provider: 'cloudinary' };
+}
+
+async function uploadToSupabaseStorage({ fileBlob, fileName, folderCategory }) {
+  if (!isConfigured || !supabase) throw new Error('Supabase not configured');
+  const safeName = String(fileName || 'document.pdf').replace(/[^a-zA-Z0-9._-]/g, '_');
+  const objectPath = `${folderCategory || 'Operations'}/${Date.now()}-${safeName}`;
+  const { error } = await supabase.storage.from('crm-documents').upload(objectPath, fileBlob, {
+    contentType: fileBlob.type || 'application/pdf',
+    upsert: false
+  });
+  if (error) throw error;
+  const { data } = await supabase.storage.from('crm-documents').createSignedUrl(objectPath, 31536000);
+  return { url: data?.signedUrl || '', id: objectPath, provider: 'supabase_storage' };
 }
 
 export const driveService = {
@@ -492,26 +544,25 @@ export const driveService = {
       };
     }
 
-    // Real Google Drive upload when actual file bytes are available.
-    // (Metadata-only records still sync to Supabase drive_files below.)
+    // Real file-bytes upload when bytes are available:
+    // 1) Cloudinary (25 GB free) when configured, else
+    // 2) Supabase Storage private bucket, else metadata-only record.
+    // (Metadata syncs to Supabase drive_files in all cases below.)
     let realSizeKB = Number(fileSizeKB) || 0;
     let realWebLink = webViewLink || 'https://drive.google.com';
     let driveFileId = null;
+    let storageProvider = null;
     if (fileBlob) {
       realSizeKB = Number(fileSizeKB) || (fileBlob.size ? fileBlob.size / 1024 : 0);
       try {
-        const base64 = await blobToBase64(fileBlob);
-        const up = await emailGatewayService.uploadFileToGoogleDrive({
-          fileName,
-          mimeType: mimeType || fileBlob.type || 'application/pdf',
-          base64,
-          folderCategory: folderCategory || 'Operations'
-        });
-        if (up.ok && up.webViewLink) {
-          realWebLink = up.webViewLink;
-          driveFileId = up.fileId || null;
-        }
-      } catch (e) { /* fall back to metadata-only record */ }
+        const up = await uploadToCloudinary({ fileBlob, fileName, folderCategory });
+        if (up.url) { realWebLink = up.url; driveFileId = up.id; storageProvider = up.provider; }
+      } catch (e1) {
+        try {
+          const up2 = await uploadToSupabaseStorage({ fileBlob, fileName, folderCategory });
+          if (up2.url) { realWebLink = up2.url; driveFileId = up2.id; storageProvider = up2.provider; }
+        } catch (e2) { /* fall back to metadata-only record */ }
+      }
     }
 
     const actor = getActiveUserActor();
@@ -523,6 +574,7 @@ export const driveService = {
       category: folderCategory || 'Operations',
       file_size_kb: realSizeKB || 5.0,
       drive_id: targetDrive,
+      drive_provider: storageProvider,
       drive_file_id: driveFileId,
       is_deleted: false,
       created_by_email: actor.user_email,

@@ -40,13 +40,20 @@ export const vehicleService = {
       const deletedIds = getDeletedSyncIds(DELETED_VEHICLE_KEY);
       const map = new Map();
       cached.forEach(v => map.set(v.id || v.vehicle_number, v));
+      const cloudIds = new Set();
       (data || []).forEach(v => {
+        cloudIds.add(String(v.id));
         if (!deletedIds.has(String(v.id))) {
           map.set(v.id || v.vehicle_number, v);
         }
       });
 
-      return { data: Array.from(map.values()), error: null };
+      // Cross-device delete handling (see inventoryService): drop cached
+      // UUID vehicles that no longer exist in the cloud.
+      const merged = Array.from(map.values()).filter(
+        (v) => !(isUuid(v.id) && !cloudIds.has(String(v.id)))
+      );
+      return { data: merged, error: null };
     } catch (e) {
       return { data: cached, error: null };
     }

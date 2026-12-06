@@ -99,13 +99,22 @@ export const inventoryService = {
       const deletedIds = getDeletedSyncIds(DELETED_ITEMS_KEY);
       const itemMap = new Map();
       cached.forEach(i => itemMap.set(i.id || i.sku, i));
+      const cloudIds = new Set();
       (data || []).forEach(i => {
+        cloudIds.add(String(i.id));
         if (!deletedIds.has(String(i.id))) {
           itemMap.set(i.id || i.sku, enrichItemWithWoodSpecs(i));
         }
       });
 
-      return { data: Array.from(itemMap.values()), error: null };
+      // Cross-device delete handling: a UUID item that exists in this device's
+      // cache but is absent from the cloud was deleted on another device -
+      // drop it here instead of resurrecting it. Local/demo (non-UUID) items
+      // are kept (they intentionally live only in local test mode).
+      const merged = Array.from(itemMap.values()).filter(
+        (i) => !(isUuid(i.id) && !cloudIds.has(String(i.id)))
+      );
+      return { data: merged, error: null };
     } catch (e) {
       return { data: cached, error: null };
     }

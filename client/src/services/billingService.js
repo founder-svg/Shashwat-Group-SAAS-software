@@ -102,9 +102,15 @@ export const billingService = {
         invoiceMap.set(key, remoteInv);
       });
 
-      const merged = Array.from(invoiceMap.values()).sort((a, b) => {
-        return new Date(b.invoice_date || 0) - new Date(a.invoice_date || 0);
-      });
+      // Cross-device delete handling: drop cached cloud-originated invoices
+      // (UUID ids) that no longer exist in the cloud (deleted on another
+      // device). Demo/local invoices use non-UUID ids and are kept.
+      const cloudInvoiceIds = new Set(cleanList.map(i => String(i.id)));
+      const merged = Array.from(invoiceMap.values())
+        .filter(i => !(isUuid(i.id) && !cloudInvoiceIds.has(String(i.id))))
+        .sort((a, b) => {
+          return new Date(b.invoice_date || 0) - new Date(a.invoice_date || 0);
+        });
 
       // Update cache with merged records to ensure persistence
       saveCachedInvoices(merged);

@@ -22,12 +22,11 @@ Architecture (no server to maintain): **GitHub Pages** (frontend) + **Supabase**
 
 Verify: open the site on phone + PC, log in, add a product on one device — it appears on the other after refresh.
 
-### 3) Enable real Google Drive uploads (redeploy the Apps Script)
-The script in `cloud/email/google-apps-script-otp.gs` now also handles Drive uploads (`Shashwat-CRM/<category>/` folders).
-1. Open https://script.google.com (signed in as `info@shashwatashapurawoods.com`) → your existing project.
-2. Replace the code with the latest file from the repo → **Deploy → Manage deployments → Edit → New version → Deploy** (keep Execute as “Me”, access “Anyone”).
-3. Authorize Drive access when prompted.
-Until this redeploy, uploads still save cloud-synced records in Supabase; only the actual file bytes in Drive wait for the new version.
+### 3) File storage: Cloudinary (25 GB free) with Supabase Storage fallback
+File bytes (invoice PDFs, uploaded documents) are stored in the cloud and synced to every device:
+- **Primary: Cloudinary** — create a free account at cloudinary.com → note your **Cloud name** (dashboard top) → **Settings → Upload → Add upload preset**, set it to **Unsigned** (name e.g. `shashwat-crm`) → add GitHub secrets `VITE_CLOUDINARY_CLOUD_NAME` + `VITE_CLOUDINARY_UPLOAD_PRESET`.
+- **Fallback (works today, no setup): Supabase Storage** private bucket `crm-documents` — used automatically until Cloudinary keys are added.
+- Google Drive uploads were removed by client choice; the Apps Script (`cloud/email/google-apps-script-otp.gs`) is now used for **OTP email only**.
 
 ### 4) HTTPS + Pages source on the custom domain
 Repo → **Settings → Pages**:

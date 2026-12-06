@@ -42,6 +42,8 @@ jobs:
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
           VITE_GAS_OTP_URL: ${{ secrets.VITE_GAS_OTP_URL }}
           VITE_GOOGLE_DRIVE_GAS_URL: ${{ secrets.VITE_GOOGLE_DRIVE_GAS_URL }}
+          VITE_CLOUDINARY_CLOUD_NAME: ${{ secrets.VITE_CLOUDINARY_CLOUD_NAME }}
+          VITE_CLOUDINARY_UPLOAD_PRESET: ${{ secrets.VITE_CLOUDINARY_UPLOAD_PRESET }}
         run: |
           cd client
           npm run build

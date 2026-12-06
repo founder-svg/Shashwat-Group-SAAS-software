@@ -367,30 +367,9 @@ export const emailGatewayService = {
     }
   },
 
-  // Real Google Drive upload via the same Apps Script relay (action: drive_upload).
-  // Uses VITE_GOOGLE_DRIVE_GAS_URL if set, otherwise the OTP relay URL.
-  async uploadFileToGoogleDrive({ fileName, mimeType = 'application/pdf', base64, folderCategory = 'Operations' }) {
-    const envDriveGas = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_GOOGLE_DRIVE_GAS_URL) || '';
-    const cfg = getEmailGatewayConfig();
-    const gasUrl = (envDriveGas || cfg.gasUrl || '').trim();
-    if (!isValidGasUrl(gasUrl) || !base64) {
-      return { ok: false, provider: 'google_drive_via_apps_script', error: 'Google Drive relay URL is not configured (set VITE_GOOGLE_DRIVE_GAS_URL or VITE_GAS_OTP_URL).' };
-    }
-    try {
-      const res = await postToGas(gasUrl, {
-        action: 'drive_upload',
-        fileName,
-        mimeType,
-        folderCategory,
-        base64
-      });
-      if (!res.ok) return res;
-      // postToGas does not surface the Drive link, so re-read it via a direct call shape:
-      return { ...res, ok: true, webViewLink: res.webViewLink || null, fileId: res.fileId || null };
-    } catch (e) {
-      return { ok: false, provider: 'google_drive_via_apps_script', error: e?.message || 'Network error contacting Google Drive relay.' };
-    }
-  },
+  // NOTE: Google Drive file uploads were removed - file storage now uses
+  // Cloudinary (primary) / Supabase Storage (fallback) in driveService.js.
+  // This relay remains for OTP email + storage alarms only.
 
   async sendOtpEmail({
     targetEmail = DEFAULT_OFFICIAL_APPROVER,

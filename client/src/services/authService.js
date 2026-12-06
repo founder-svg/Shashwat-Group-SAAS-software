@@ -8,6 +8,25 @@ import { OFFICIAL_APPROVER_EMAILS } from '../constants/firms';
 import { emailGatewayService } from './emailGatewayService';
 
 const REGISTERED_USERS_KEY = 'shashwat_registered_users';
+const CLOUD_SYNCED_USERS_KEY = 'shashwat_cloud_synced_user_emails';
+
+function getCloudSyncedEmails() {
+  try {
+    const raw = localStorage.getItem(CLOUD_SYNCED_USERS_KEY);
+    const list = raw ? JSON.parse(raw) : [];
+    return new Set(Array.isArray(list) ? list.map(e => String(e).toLowerCase()) : []);
+  } catch (e) { return new Set(); }
+}
+
+function markUserCloudSynced(email) {
+  try {
+    const clean = String(email || '').trim().toLowerCase();
+    if (!clean) return;
+    const set = getCloudSyncedEmails();
+    set.add(clean);
+    localStorage.setItem(CLOUD_SYNCED_USERS_KEY, JSON.stringify(Array.from(set)));
+  } catch (e) {}
+}
 const ACTIVE_SESSION_USER_KEY = 'shashwat_user';
 const ACTIVE_SESSION_FIRM_KEY = 'shashwat_firm';
 const PENDING_OTP_SESSION_KEY = 'shashwat_pending_otp';
@@ -256,12 +275,17 @@ export const authService = {
         (u) => u && !revoked.has(String(u.email || '').toLowerCase())
       );
       localStorage.setItem(REGISTERED_USERS_KEY, JSON.stringify(merged));
-      // Self-healing backfill: push any local-only accounts (e.g. created before
-      // the cloud table existed, or whose first cloud save failed) so the same
-      // login works on other devices/browsers after the next sync.
+      // Self-healing backfill: push local-only accounts (created before the
+      // cloud table existed, or whose first cloud save failed) so the same
+      // login works on other devices/browsers. Guard: never re-push accounts
+      // that were previously synced but are now absent from the cloud (they
+      // were deleted on another device - the synced-emails set remembers them).
       const cloudEmails = new Set((data || []).map((ru) => String(ru.email || '').toLowerCase()));
+      const previouslySynced = getCloudSyncedEmails();
+      cloudEmails.forEach((e) => markUserCloudSynced(e));
       merged.forEach((u) => {
-        if (u && u.email && !cloudEmails.has(u.email.toLowerCase())) {
+        const em = String(u?.email || '').toLowerCase();
+        if (u && em && !cloudEmails.has(em) && !previouslySynced.has(em)) {
           this.saveUserToCloud(u).catch(() => {});
         }
       });
@@ -272,9 +296,9 @@ export const authService = {
   },
 
   async saveUserToCloud(u) {
-    if (!isConfigured || !supabase) return;
+    if (!isConfigured || !supabase) return false;
     try {
-      await supabase.from('crm_users').upsert([{
+      const { error } = await supabase.from('crm_users').upsert([{
         id: u.id,
         email: u.email,
         password: u.password,
@@ -290,8 +314,15 @@ export const authService = {
         created_at: u.createdAt || new Date().toISOString(),
         updated_at: new Date().toISOString()
       }], { onConflict: 'email' });
+      if (error) {
+        console.warn('Cloud user sync notice (saved locally):', error.message);
+        return false;
+      }
+      markUserCloudSynced(u.email);
+      return true;
     } catch (e) {
       console.warn('Cloud user sync notice (saved locally):', e.message);
+      return false;
     }
   },
 

@@ -44,6 +44,41 @@ function doPost(e) {
         .setMimeType(ContentService.MimeType.JSON);
     }
 
+    // Real Google Drive upload (15 GB free account of the script owner).
+    // Client sends { action:'drive_upload', fileName, mimeType, folderCategory, base64 }
+    // Files are stored under: Shashwat-CRM/<folderCategory>/ and a shareable link is returned.
+    if (action === 'drive_upload') {
+      var safeName = String(data.fileName || 'crm-document.pdf').replace(/[\\/:*?"<>|]/g, '_').slice(0, 120);
+      var safeFolder = String(data.folderCategory || 'Operations').replace(/[\\/:*?"<>|]/g, '_').slice(0, 60) || 'Operations';
+      var mime = String(data.mimeType || 'application/pdf');
+      if (!data.base64 || String(data.base64).length < 100) {
+        throw new Error('drive_upload requires base64 file content.');
+      }
+      if (String(data.base64).length > 14000000) {
+        throw new Error('File too large for Apps Script relay (max ~10 MB).');
+      }
+      var bytes = Utilities.base64Decode(String(data.base64));
+      var blob = Utilities.newBlob(bytes, mime, safeName);
+      var rootName = 'Shashwat-CRM';
+      var roots = DriveApp.getFoldersByName(rootName);
+      var root = roots.hasNext() ? roots.next() : DriveApp.createFolder(rootName);
+      var subs = root.getFoldersByName(safeFolder);
+      var sub = subs.hasNext() ? subs.next() : root.createFolder(safeFolder);
+      var created = sub.createFile(blob);
+      created.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+      return ContentService
+        .createTextOutput(JSON.stringify({
+          ok: true,
+          provider: 'google_drive_via_apps_script',
+          action: action,
+          fileId: created.getId(),
+          fileName: created.getName(),
+          webViewLink: created.getUrl(),
+          deliveredTo: OFFICIAL_HQ_EMAIL
+        }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+
     // Security lock: OTP & Test emails ONLY go to official Shashwat Ashapura HQ inbox
     var recipient = OFFICIAL_HQ_EMAIL;
     if (action === 'storage_alarm' && data.extraRecipient && String(data.extraRecipient).indexOf('@') > -1) {

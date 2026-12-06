@@ -8,15 +8,12 @@ import { supabase, isConfigured } from '../config/supabaseClient';
 const EMAIL_GATEWAY_CONFIG_KEY = 'shashwat_email_gateway_config';
 const CLOUD_CONFIG_RECORD_ID = 'system_email_gas_config';
 const DEFAULT_OFFICIAL_APPROVER = 'info@shashwatashapurawoods.com';
-const DEFAULT_GAS_OTP_URL = 'https://script.google.com/macros/s/AKfycbzyp0ghd2W0w6g-ZXrnSlgChLUM_yAd4vcz5lBsdIDGFR4oJPugOznm6fJ3Er6er92GOA/exec';
-const LEGACY_GAS_URLS = new Set([
-  'https://script.google.com/macros/s/AKfycby5KueyjHtRkGTajJ38gXAE9n8sA44ooqRFgnUoxIeMU27GngtJeXL2D3SxpZ4kndrT/exec',
-  'https://script.google.com/macros/s/AKfycbzXVDiinwyZjMuxwo_zMhcifYKFdv378nlBlbCI7dupk-C8yB2X8ui1_p5mxRY8XRGGUQ/exec'
-]);
-
-const KNOWN_FORMSUBMIT_ALIASES = {
-  'info@shashwatashapurawoods.com': '3b35ebb86b7411e2134cbfc9871efcdc'
-};
+// SECURITY: no hardcoded Apps Script URLs / FormSubmit tokens in source.
+// Configure VITE_GAS_OTP_URL (GitHub Secret / client/.env) and optionally
+// VITE_GOOGLE_DRIVE_GAS_URL + VITE_FORMSUBMIT_ALIAS at build time.
+// NOTE: a browser-called endpoint URL is a public identifier by design -
+// the URL is protected server-side inside the Apps Script (recipient locked
+// to the official HQ inbox, files only under 'Shashwat-CRM').
 
 function loadStoredConfig() {
   try {
@@ -70,8 +67,7 @@ export function getEmailGatewayConfig() {
   const envFsToken = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_FORMSUBMIT_ALIAS) || '';
 
   const storedGas = (stored.gasUrl || '').trim();
-  const safeStoredGas = LEGACY_GAS_URLS.has(storedGas) ? DEFAULT_GAS_OTP_URL : storedGas;
-  const gasUrl = (safeStoredGas || envGas || DEFAULT_GAS_OTP_URL).trim();
+  const gasUrl = (storedGas || envGas).trim();
   const emailjsServiceId = (stored.emailjsServiceId || envEjsService || '').trim();
   const emailjsTemplateId = (stored.emailjsTemplateId || envEjsTemplate || '').trim();
   const emailjsPublicKey = (stored.emailjsPublicKey || envEjsKey || '').trim();
@@ -128,7 +124,7 @@ export async function syncEmailGatewayFromCloud() {
       .eq('id', CLOUD_CONFIG_RECORD_ID)
       .single();
 
-    if (!error && data?.payload?.gasUrl && isValidGasUrl(data.payload.gasUrl) && !LEGACY_GAS_URLS.has(data.payload.gasUrl.trim())) {
+    if (!error && data?.payload?.gasUrl && isValidGasUrl(data.payload.gasUrl)) {
       const current = loadStoredConfig();
       if (current.gasUrl !== data.payload.gasUrl) {
         localStorage.setItem(
@@ -272,7 +268,7 @@ async function sendViaEmailJs(cfg, emailPayload) {
 
 async function sendViaFormSubmit(cfg, emailPayload) {
   const endpointTarget =
-    (cfg.useFormSubmitAlias && (cfg.formsubmitToken || KNOWN_FORMSUBMIT_ALIASES[emailPayload.targetEmail])) ||
+    (cfg.useFormSubmitAlias && cfg.formsubmitToken) ||
     emailPayload.targetEmail;
 
   const response = await fetch(`https://formsubmit.co/ajax/${encodeURIComponent(endpointTarget)}`, {
@@ -370,6 +366,31 @@ export const emailGatewayService = {
       });
     } catch (e) {
       return { ok: false, error: e?.message || 'Failed sending alarm via Google Apps Script' };
+    }
+  },
+
+  // Real Google Drive upload via the same Apps Script relay (action: drive_upload).
+  // Uses VITE_GOOGLE_DRIVE_GAS_URL if set, otherwise the OTP relay URL.
+  async uploadFileToGoogleDrive({ fileName, mimeType = 'application/pdf', base64, folderCategory = 'Operations' }) {
+    const envDriveGas = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_GOOGLE_DRIVE_GAS_URL) || '';
+    const cfg = getEmailGatewayConfig();
+    const gasUrl = (envDriveGas || cfg.gasUrl || '').trim();
+    if (!isValidGasUrl(gasUrl) || !base64) {
+      return { ok: false, provider: 'google_drive_via_apps_script', error: 'Google Drive relay URL is not configured (set VITE_GOOGLE_DRIVE_GAS_URL or VITE_GAS_OTP_URL).' };
+    }
+    try {
+      const res = await postToGas(gasUrl, {
+        action: 'drive_upload',
+        fileName,
+        mimeType,
+        folderCategory,
+        base64
+      });
+      if (!res.ok) return res;
+      // postToGas does not surface the Drive link, so re-read it via a direct call shape:
+      return { ...res, ok: true, webViewLink: res.webViewLink || null, fileId: res.fileId || null };
+    } catch (e) {
+      return { ok: false, provider: 'google_drive_via_apps_script', error: e?.message || 'Network error contacting Google Drive relay.' };
     }
   },
 

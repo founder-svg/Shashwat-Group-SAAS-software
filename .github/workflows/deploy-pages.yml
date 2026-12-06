@@ -35,6 +35,13 @@ jobs:
           npm install --legacy-peer-deps
 
       - name: Build React CRM Client
+        env:
+          # Public client keys - set these in GitHub > Settings > Secrets and variables > Actions.
+          # They are inlined into the static bundle by Vite (protected server-side by Supabase RLS / Apps Script locks).
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_GAS_OTP_URL: ${{ secrets.VITE_GAS_OTP_URL }}
+          VITE_GOOGLE_DRIVE_GAS_URL: ${{ secrets.VITE_GOOGLE_DRIVE_GAS_URL }}
         run: |
           cd client
           npm run build

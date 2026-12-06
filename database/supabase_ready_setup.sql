@@ -306,6 +306,8 @@ ON CONFLICT (id) DO NOTHING;
 
 DROP POLICY IF EXISTS "crm_storage_read" ON storage.objects;
 DROP POLICY IF EXISTS "crm_storage_write" ON storage.objects;
+DROP POLICY IF EXISTS "crm_storage_update" ON storage.objects;
+DROP POLICY IF EXISTS "crm_storage_delete" ON storage.objects;
 CREATE POLICY "crm_storage_read" ON storage.objects FOR SELECT TO anon, authenticated USING (bucket_id = 'crm-documents');
 CREATE POLICY "crm_storage_write" ON storage.objects FOR INSERT TO anon, authenticated WITH CHECK (bucket_id = 'crm-documents');
 CREATE POLICY "crm_storage_update" ON storage.objects FOR UPDATE TO anon, authenticated USING (bucket_id = 'crm-documents') WITH CHECK (bucket_id = 'crm-documents');

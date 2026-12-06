@@ -20,8 +20,8 @@ function createWindow() {
   // Remove default menu for a clean enterprise dashboard feel
   Menu.setApplicationMenu(null);
 
-  // Load the built client or live deployed Netlify URL
-  const productionUrl = 'https://keen-babka-8c2b51.netlify.app';
+  // Load the live deployed CRM (custom domain on GitHub Pages)
+  const productionUrl = 'https://www.shashwatgroupcrm.online';
   mainWindow.loadURL(productionUrl).catch(() => {
     // Fallback to local built index.html if offline
     mainWindow.loadFile(path.join(__dirname, '../../client/dist/index.html'));

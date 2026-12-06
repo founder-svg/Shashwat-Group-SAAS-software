@@ -22,6 +22,20 @@ uploads/
 cloud/storage/local_uploads/
 temp/
 
+# Build outputs (GitHub Pages Actions & Netlify build client/dist fresh on deploy)
+dist/
+client/dist/
+docs/assets/
+docs/index.html
+docs/404.html
+docs/_redirects
+/assets/
+/index.html
+/404.html
+
+# Private customer documents (kept locally, never committed)
+private-documents/
+
 # Build and IDE files
 .vscode/
 .idea/

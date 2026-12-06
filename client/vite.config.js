@@ -7,5 +7,17 @@ export default defineConfig({
   server: {
     port: 3000,
     open: true
+  },
+  build: {
+    // Split large vendors into cacheable chunks instead of one 1.8 MB bundle
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'react-vendor': ['react', 'react-dom'],
+          'supabase-vendor': ['@supabase/supabase-js'],
+          'xlsx-vendor': ['xlsx']
+        }
+      }
+    }
   }
 });

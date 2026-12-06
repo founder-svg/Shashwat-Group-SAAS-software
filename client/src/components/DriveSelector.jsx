@@ -7,7 +7,7 @@ export default function DriveSelector({
   selectedDrive = null,
   onChange,
   label = 'Cloud Storage Target Drive',
-  helpText = 'Sequential failover chain: Drive A -> Drive B -> Drive C -> Drive D.'
+  helpText = 'Sequential failover chain: Drive A -> B -> C -> D -> E -> F -> G -> H. Files store in Cloudinary folders per drive.'
 }) {
   const [chainTick, setChainTick] = useState(0);
   const currentValue = selectedDrive || value || 'drive_a';
@@ -39,6 +39,30 @@ export default function DriveSelector({
       inactiveBg: 'bg-white border-slate-200 text-slate-700 hover:border-amber-300 hover:bg-amber-50/40',
       badge: 'bg-amber-600 text-white',
       accent: 'text-amber-600'
+    },
+    drive_e: {
+      activeBg: 'bg-cyan-50 border-cyan-500 text-cyan-900 ring-2 ring-cyan-400/40',
+      inactiveBg: 'bg-white border-slate-200 text-slate-700 hover:border-cyan-300 hover:bg-cyan-50/40',
+      badge: 'bg-cyan-600 text-white',
+      accent: 'text-cyan-600'
+    },
+    drive_f: {
+      activeBg: 'bg-indigo-50 border-indigo-500 text-indigo-900 ring-2 ring-indigo-400/40',
+      inactiveBg: 'bg-white border-slate-200 text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/40',
+      badge: 'bg-indigo-600 text-white',
+      accent: 'text-indigo-600'
+    },
+    drive_g: {
+      activeBg: 'bg-lime-50 border-lime-500 text-lime-900 ring-2 ring-lime-400/40',
+      inactiveBg: 'bg-white border-slate-200 text-slate-700 hover:border-lime-300 hover:bg-lime-50/40',
+      badge: 'bg-lime-600 text-white',
+      accent: 'text-lime-600'
+    },
+    drive_h: {
+      activeBg: 'bg-fuchsia-50 border-fuchsia-500 text-fuchsia-900 ring-2 ring-fuchsia-400/40',
+      inactiveBg: 'bg-white border-slate-200 text-slate-700 hover:border-fuchsia-300 hover:bg-fuchsia-50/40',
+      badge: 'bg-fuchsia-600 text-white',
+      accent: 'text-fuchsia-600'
     }
   };
 
@@ -65,7 +89,7 @@ export default function DriveSelector({
               type="button"
               onClick={handleResetChain}
               className="text-[10px] font-mono font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 px-2 py-0.5 rounded border border-rose-300 flex items-center gap-1 cursor-pointer"
-              title="Reset Drive A-D full status back to Drive A active"
+              title="Reset Drive A-H full status back to Drive A active"
             >
               <RotateCcw className="w-3 h-3" />
               <span>ALL DRIVES FULL • RESET TO DRIVE A</span>
@@ -132,7 +156,7 @@ export default function DriveSelector({
                 <span className="text-[9px] font-bold text-slate-500">
                   {isFull ? 'Space 0 MB' : 'Available'}
                 </span>
-                <span className="text-[9px] font-mono text-slate-400">Google Drive</span>
+                <span className="text-[9px] font-mono text-slate-400">Cloudinary</span>
               </div>
             </button>
           );
@@ -145,7 +169,7 @@ export default function DriveSelector({
             <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0" />
             {hierarchy.allDrivesFull || !hierarchy.primaryDriveId ? (
               <span>
-                All Cloud Drives (A–D) are currently marked FULL. Reset the drive chain to re-enable cloud saving.
+                All Cloud Drives (A–H) are currently marked FULL. Reset the drive chain to re-enable cloud saving.
               </span>
             ) : (
               <span>

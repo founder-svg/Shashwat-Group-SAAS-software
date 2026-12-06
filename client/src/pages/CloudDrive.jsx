@@ -339,7 +339,7 @@ export default function CloudDrive({
   // Delete / Soft delete action
   const handleDeleteAction = async (file) => {
     if (file.is_deleted) {
-      if (confirm(`Permanently delete "${file.file_name}" from Drive E (Recycle Bin)? This cannot be undone.`)) {
+      if (confirm(`Permanently delete "${file.file_name}" from Drive I (Recycle Bin)? This cannot be undone.`)) {
         await driveService.deleteFile(file.id, true);
         await workActivityService.logActivity({
           module: 'Cloud Drives',
@@ -351,7 +351,7 @@ export default function CloudDrive({
         if (onReloadData) onReloadData();
       }
     } else {
-      if (confirm(`Move "${file.file_name}" to Drive E (Recycle Bin)?`)) {
+      if (confirm(`Move "${file.file_name}" to Drive I (Recycle Bin)?`)) {
         await driveService.deleteFile(file.id, false);
         await workActivityService.logActivity({
           module: 'Cloud Drives',
@@ -380,12 +380,12 @@ export default function CloudDrive({
 
   // Empty Recycle Bin
   const handleEmptyRecycleBin = async () => {
-    if (confirm('Permanently wipe all files in Drive E (Recycle Bin)?')) {
+    if (confirm('Permanently wipe all files in Drive I (Recycle Bin)?')) {
       await driveService.emptyRecycleBin();
       await workActivityService.logActivity({
         module: 'Cloud Drives',
         action: 'EMPTIED_RECYCLE_BIN',
-        itemTitle: 'Drive E Recycle Bin',
+        itemTitle: 'Drive I Recycle Bin',
         firmId: firm?.id
       });
       refreshFiles();
@@ -507,9 +507,31 @@ export default function CloudDrive({
 
           <button
             type="button"
+            onClick={() => excelExporter.exportToMicroCsv(
+              activeFiles.map((f, idx) => ({
+                'Sr. No.': idx + 1,
+                'File Name': f.file_name || f.name || '',
+                'Drive': (f.drive_id || 'drive_a').toUpperCase(),
+                'Category': f.folder_category || f.category || '',
+                'Size (KB)': Number(f.file_size_kb || 0).toFixed(1),
+                'Provider': f.drive_provider || '',
+                'Uploaded At': f.uploaded_at || f.created_at || '',
+                'Cloud Link': f.web_view_link || ''
+              })),
+              `Cloud_Drive_Manifest_Micro_${Date.now()}.csv`
+            )}
+            className="inline-flex items-center gap-1.5 px-3 py-2 bg-teal-700 hover:bg-teal-800 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
+            title="Download Drive Storage Manifest as micro-size CSV (smallest file)"
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5 text-teal-200" />
+            <span>CSV Manifest (Micro)</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setIsDriveConfigOpen(true)}
             className="inline-flex items-center gap-1.5 px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition border border-slate-300 cursor-pointer shadow-xs"
-            title="Configure 5 Google Drive Accounts & Folders"
+            title="Configure cloud drive partitions (Cloudinary folders A-H + Recycle)"
           >
             <Settings className="w-3.5 h-3.5 text-slate-600" />
             <span>Drive Config</span>
@@ -645,9 +667,9 @@ export default function CloudDrive({
       </div>
 
       {/* ===================================================================== */}
-      {/* 3. THE 5 DRIVES ARCHITECTURE METRICS CARDS                            */}
+      {/* 3. THE 9 DRIVES ARCHITECTURE METRICS CARDS (A-H Active + I Recycle)   */}
       {/* ===================================================================== */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3.5">
         {/* DRIVE A: PRIMARY STORAGE */}
         <div 
           onClick={() => setSelectedDrive('drive_a')}
@@ -788,7 +810,131 @@ export default function CloudDrive({
           </div>
         </div>
 
-        {/* DRIVE E: RECYCLE BIN & RECOVERY VAULT */}
+        {/* DRIVE E: EXTENDED STORAGE */}
+        <div
+          onClick={() => setSelectedDrive('drive_e')}
+          className={`p-4 rounded-xl border transition cursor-pointer flex flex-col justify-between ${
+            selectedDrive === 'drive_e'
+              ? 'bg-cyan-50/70 border-cyan-400 ring-2 ring-cyan-500/20 shadow-sm'
+              : 'bg-white border-slate-200 hover:border-slate-300 hover:shadow-xs'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-cyan-700 font-mono">Drive E (Extended)</span>
+            {chainStates.drive_e?.is_full ? (
+              <span className="px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[9px] font-black">LOCKED</span>
+            ) : chainHierarchy.primaryDriveId === 'drive_e' ? (
+              <span className="px-1.5 py-0.5 rounded-full bg-emerald-600 text-white text-[9px] font-bold">PROMOTED PRIMARY</span>
+            ) : (
+              <span className="w-2 h-2 rounded-full bg-cyan-500" />
+            )}
+          </div>
+          <div className="mt-2">
+            <h3 className="text-xl font-black text-slate-900">
+              {chainStates.drive_e?.is_full ? '15.0 GB (FULL)' : `${(stats.drive_e?.used_kb || 0).toFixed(1)} KB`} <span className="text-xs text-slate-500 font-normal">/ 15 GB</span>
+            </h3>
+            <p className="text-[11px] text-slate-500 mt-0.5">{stats.drive_e?.count || 0} Extended Records</p>
+          </div>
+          <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[10px] text-slate-600">
+            <span>Operations Archive</span>
+            <span className={`font-bold ${chainStates.drive_e?.is_full ? 'text-rose-600' : 'text-cyan-600'}`}>{chainStates.drive_e?.is_full ? 'Locked' : 'Extended'}</span>
+          </div>
+        </div>
+
+        {/* DRIVE F: EXTENDED STORAGE */}
+        <div
+          onClick={() => setSelectedDrive('drive_f')}
+          className={`p-4 rounded-xl border transition cursor-pointer flex flex-col justify-between ${
+            selectedDrive === 'drive_f'
+              ? 'bg-indigo-50/70 border-indigo-400 ring-2 ring-indigo-500/20 shadow-sm'
+              : 'bg-white border-slate-200 hover:border-slate-300 hover:shadow-xs'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-700 font-mono">Drive F (Extended)</span>
+            {chainStates.drive_f?.is_full ? (
+              <span className="px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[9px] font-black">LOCKED</span>
+            ) : chainHierarchy.primaryDriveId === 'drive_f' ? (
+              <span className="px-1.5 py-0.5 rounded-full bg-emerald-600 text-white text-[9px] font-bold">PROMOTED PRIMARY</span>
+            ) : (
+              <span className="w-2 h-2 rounded-full bg-indigo-500" />
+            )}
+          </div>
+          <div className="mt-2">
+            <h3 className="text-xl font-black text-slate-900">
+              {chainStates.drive_f?.is_full ? '15.0 GB (FULL)' : `${(stats.drive_f?.used_kb || 0).toFixed(1)} KB`} <span className="text-xs text-slate-500 font-normal">/ 15 GB</span>
+            </h3>
+            <p className="text-[11px] text-slate-500 mt-0.5">{stats.drive_f?.count || 0} Extended Records</p>
+          </div>
+          <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[10px] text-slate-600">
+            <span>Logistics Archive</span>
+            <span className={`font-bold ${chainStates.drive_f?.is_full ? 'text-rose-600' : 'text-indigo-600'}`}>{chainStates.drive_f?.is_full ? 'Locked' : 'Extended'}</span>
+          </div>
+        </div>
+
+        {/* DRIVE G: EXTENDED STORAGE */}
+        <div
+          onClick={() => setSelectedDrive('drive_g')}
+          className={`p-4 rounded-xl border transition cursor-pointer flex flex-col justify-between ${
+            selectedDrive === 'drive_g'
+              ? 'bg-lime-50/70 border-lime-400 ring-2 ring-lime-500/20 shadow-sm'
+              : 'bg-white border-slate-200 hover:border-slate-300 hover:shadow-xs'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-lime-700 font-mono">Drive G (Extended)</span>
+            {chainStates.drive_g?.is_full ? (
+              <span className="px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[9px] font-black">LOCKED</span>
+            ) : chainHierarchy.primaryDriveId === 'drive_g' ? (
+              <span className="px-1.5 py-0.5 rounded-full bg-emerald-600 text-white text-[9px] font-bold">PROMOTED PRIMARY</span>
+            ) : (
+              <span className="w-2 h-2 rounded-full bg-lime-500" />
+            )}
+          </div>
+          <div className="mt-2">
+            <h3 className="text-xl font-black text-slate-900">
+              {chainStates.drive_g?.is_full ? '15.0 GB (FULL)' : `${(stats.drive_g?.used_kb || 0).toFixed(1)} KB`} <span className="text-xs text-slate-500 font-normal">/ 15 GB</span>
+            </h3>
+            <p className="text-[11px] text-slate-500 mt-0.5">{stats.drive_g?.count || 0} Extended Records</p>
+          </div>
+          <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[10px] text-slate-600">
+            <span>Certificate Vault</span>
+            <span className={`font-bold ${chainStates.drive_g?.is_full ? 'text-rose-600' : 'text-lime-600'}`}>{chainStates.drive_g?.is_full ? 'Locked' : 'Extended'}</span>
+          </div>
+        </div>
+
+        {/* DRIVE H: EXTENDED STORAGE */}
+        <div
+          onClick={() => setSelectedDrive('drive_h')}
+          className={`p-4 rounded-xl border transition cursor-pointer flex flex-col justify-between ${
+            selectedDrive === 'drive_h'
+              ? 'bg-fuchsia-50/70 border-fuchsia-400 ring-2 ring-fuchsia-500/20 shadow-sm'
+              : 'bg-white border-slate-200 hover:border-slate-300 hover:shadow-xs'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-fuchsia-700 font-mono">Drive H (Extended)</span>
+            {chainStates.drive_h?.is_full ? (
+              <span className="px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[9px] font-black">LOCKED</span>
+            ) : chainHierarchy.primaryDriveId === 'drive_h' ? (
+              <span className="px-1.5 py-0.5 rounded-full bg-emerald-600 text-white text-[9px] font-bold">PROMOTED PRIMARY</span>
+            ) : (
+              <span className="w-2 h-2 rounded-full bg-fuchsia-500" />
+            )}
+          </div>
+          <div className="mt-2">
+            <h3 className="text-xl font-black text-slate-900">
+              {chainStates.drive_h?.is_full ? '15.0 GB (FULL)' : `${(stats.drive_h?.used_kb || 0).toFixed(1)} KB`} <span className="text-xs text-slate-500 font-normal">/ 15 GB</span>
+            </h3>
+            <p className="text-[11px] text-slate-500 mt-0.5">{stats.drive_h?.count || 0} Extended Records</p>
+          </div>
+          <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[10px] text-slate-600">
+            <span>Deep Archive</span>
+            <span className={`font-bold ${chainStates.drive_h?.is_full ? 'text-rose-600' : 'text-fuchsia-600'}`}>{chainStates.drive_h?.is_full ? 'Locked' : 'Extended'}</span>
+          </div>
+        </div>
+
+        {/* DRIVE I: RECYCLE BIN & RECOVERY VAULT */}
         <div 
           onClick={() => setSelectedDrive('recycle_bin')}
           className={`p-4 rounded-xl border transition cursor-pointer flex flex-col justify-between ${
@@ -799,7 +945,7 @@ export default function CloudDrive({
         >
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider text-rose-700 font-mono flex items-center gap-1">
-              <Trash2 className="w-3.5 h-3.5" /> Drive E (Trash)
+              <Trash2 className="w-3.5 h-3.5" /> Drive I (Trash)
             </span>
             <span className="px-1.5 py-0.2 rounded-full bg-rose-100 text-rose-700 text-[10px] font-bold">
               {stats.recycle_bin?.count || 0} in Trash
@@ -894,7 +1040,7 @@ export default function CloudDrive({
             }`}
           >
             <Trash2 className="w-3.5 h-3.5" />
-            <span>Recycle Bin (Drive E)</span>
+            <span>Recycle Bin (Drive I)</span>
           </button>
         </div>
 
@@ -928,7 +1074,7 @@ export default function CloudDrive({
               <Trash2 className="w-4 h-4" />
             </div>
             <div>
-              <h4 className="font-bold text-rose-950">Drive E: Dedicated Recycle Bin Vault</h4>
+              <h4 className="font-bold text-rose-950">Drive I: Dedicated Recycle Bin Vault</h4>
               <p className="text-rose-700 text-[11px]">
                 Files moved here are kept safely on the independent 15 GB Recycle Drive. You can restore them back to their original drive anytime.
               </p>
@@ -1083,7 +1229,7 @@ export default function CloudDrive({
                                 type="button"
                                 onClick={() => handleDeleteAction(file)}
                                 className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer"
-                                title="Move to Recycle Bin (Drive E)"
+                                title="Move to Recycle Bin (Drive I)"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
@@ -1318,7 +1464,7 @@ export default function CloudDrive({
 
             <form onSubmit={handleUploadSubmit} className="space-y-4 mt-4 text-xs">
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Attach Real File (uploads to Google Drive + cloud record)</label>
+                <label className="block font-bold text-slate-700 mb-1">Attach Real File (uploads to Cloudinary + cloud record)</label>
                 <input
                   type="file"
                   accept=".pdf,image/*,.xlsx,.xls,.doc,.docx,.zip,.txt"
@@ -1334,8 +1480,8 @@ export default function CloudDrive({
                 />
                 <p className="text-[10px] text-slate-500 mt-1">
                   {uploadFile
-                    ? `Selected: ${uploadFile.name} (${(uploadFile.size / 1024).toFixed(1)} KB) — will upload to Google Drive folder “Shashwat-CRM/${uploadCategory}”.`
-                    : 'Optional: choosing a file uploads its real bytes to Google Drive. Leaving it empty creates a cloud-synced record only.'}
+                    ? `Selected: ${uploadFile.name} (${(uploadFile.size / 1024).toFixed(1)} KB) — will upload to Cloudinary folder “Shashwat-CRM/${uploadCategory}”.`
+                    : 'Optional: choosing a file uploads its real bytes to Cloudinary (images auto-compressed). Leaving it empty creates a cloud-synced record only.'}
                 </p>
               </div>
 
@@ -1362,6 +1508,10 @@ export default function CloudDrive({
                   <option value="drive_b">Drive B {chainStates.drive_b?.is_full ? '(FULL - LOCKED)' : '(Secondary - 15 GB)'}</option>
                   <option value="drive_c">Drive C {chainStates.drive_c?.is_full ? '(FULL - LOCKED)' : '(Extended Archive - 15 GB)'}</option>
                   <option value="drive_d">Drive D {chainStates.drive_d?.is_full ? '(FULL - LOCKED)' : '(Backup & Cold - 15 GB)'}</option>
+                  <option value="drive_e">Drive E {chainStates.drive_e?.is_full ? '(FULL - LOCKED)' : '(Extended - 15 GB)'}</option>
+                  <option value="drive_f">Drive F {chainStates.drive_f?.is_full ? '(FULL - LOCKED)' : '(Extended - 15 GB)'}</option>
+                  <option value="drive_g">Drive G {chainStates.drive_g?.is_full ? '(FULL - LOCKED)' : '(Extended - 15 GB)'}</option>
+                  <option value="drive_h">Drive H {chainStates.drive_h?.is_full ? '(FULL - LOCKED)' : '(Extended - 15 GB)'}</option>
                 </select>
                 <p className="text-[10px] text-slate-500 mt-1">
                   If selected drive is full, the chain automatically reroutes to: <strong>{(chainHierarchy.primaryDriveId || 'DRIVE A').replace('_', ' ').toUpperCase()}</strong>.
@@ -1459,7 +1609,11 @@ export default function CloudDrive({
                   <option value="drive_b">Drive B (Secondary Storage - 15 GB)</option>
                   <option value="drive_c">Drive C (Extended Archive - 15 GB)</option>
                   <option value="drive_d">Drive D (Backup &amp; Cold Storage - 15 GB)</option>
-                  <option value="recycle_bin">Drive E (Recycle Bin - 15 GB)</option>
+                  <option value="drive_e">Drive E (Extended Storage - 15 GB)</option>
+                  <option value="drive_f">Drive F (Extended Storage - 15 GB)</option>
+                  <option value="drive_g">Drive G (Extended Storage - 15 GB)</option>
+                  <option value="drive_h">Drive H (Extended Storage - 15 GB)</option>
+                  <option value="recycle_bin">Drive I (Recycle Bin - 15 GB)</option>
                 </select>
               </div>
 
@@ -1520,7 +1674,7 @@ export default function CloudDrive({
 
             <div className="my-4 space-y-4 text-xs">
               <p className="text-slate-600">
-                To maximize free enterprise storage without third-party fees, this CRM distributes files across <strong>5 independent 15 GB Google Drive accounts</strong>: 4 dedicated active storage drives (60 GB total) with automatic chain failover, and 1 dedicated Recycle Bin drive (15 GB).
+                Files are distributed across <strong>8 active drive partitions (A–H, 15 GB quota each)</strong> with automatic chain failover, plus <strong>Drive I</strong> as the dedicated Recycle Bin. Each partition maps to its own cloud folder (`shashwat-crm/&lt;drive&gt;/&lt;category&gt;/` on Cloudinary, falling back to Supabase Storage) — the provider's total pool (Cloudinary 25 GB free) is shared across all partitions.
               </p>
 
               <div className="space-y-3">
@@ -1542,11 +1696,11 @@ export default function CloudDrive({
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
                       <div>
-                        <span className="text-slate-500 block">Google Account Email:</span>
+                        <span className="text-slate-500 block">Partition Email (display):</span>
                         <span className="font-mono font-semibold text-slate-800">{d.email}</span>
                       </div>
                       <div>
-                        <span className="text-slate-500 block">Google Drive Folder ID:</span>
+                        <span className="text-slate-500 block">Cloud Folder Path:</span>
                         <span className="font-mono text-slate-600 truncate block">{d.folder_id}</span>
                       </div>
                     </div>

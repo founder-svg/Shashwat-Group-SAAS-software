@@ -40,10 +40,11 @@ function formatDate(d) {
   }
 }
 
-// Download trigger
+// Download trigger (micro-size: zip compression on, cell styles off so
+// exported .xlsx files stay as small as possible for cloud storage)
 function saveWorkbook(wb, filename) {
   const finalName = filename.endsWith('.xlsx') ? filename : `${filename}.xlsx`;
-  XLSX.writeFile(wb, finalName);
+  XLSX.writeFile(wb, finalName, { compression: true, cellStyles: false });
 }
 
 // Generates uniform auspicious and firm header for all worksheets
@@ -757,7 +758,7 @@ export const excelExporter = {
       'File Type': f.file_type || 'PDF',
       'File Size': f.file_size_display || (f.file_size_kb !== undefined ? `${Number(f.file_size_kb).toFixed(1)} KB` : (f.size ? `${(Number(f.size) / 1024).toFixed(1)} KB` : '5.0 KB')),
       'Uploaded At': formatDate(f.uploaded_at || f.created_at || f.date),
-      'Is Recycled': (f.is_deleted || f.is_recycled || f.drive_id === 'recycle_bin') ? 'YES (Drive E)' : 'NO (Active Drive)'
+      'Is Recycled': (f.is_deleted || f.is_recycled || f.drive_id === 'recycle_bin') ? 'YES (Drive I)' : 'NO (Active Drive)'
     }));
     const wsFiles = createBrandedJsonSheet(fileRows, firm, 'CLOUD DATA STORAGE MANIFEST & FILE VAULT');
     XLSX.utils.book_append_sheet(wb, wsFiles, 'Files Manifest');
@@ -775,6 +776,27 @@ export const excelExporter = {
     XLSX.utils.book_append_sheet(wb, wsDrives, 'Drives Allocation');
 
     saveWorkbook(wb, `Cloud_Drive_Storage_Manifest_${Date.now()}.xlsx`);
+  },
+
+  // Micro-size CSV export: plain text, typically 5-10% of the .xlsx size.
+  // Best for storing/syncing large registers in the cloud drives.
+  exportToMicroCsv(rows = [], filename = 'export.csv') {
+    if (!rows || rows.length === 0) return;
+    const headers = Object.keys(rows[0]);
+    const esc = (v) => {
+      const s = String(v ?? '');
+      return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+    };
+    const csv = [headers.join(','), ...rows.map((r) => headers.map((h) => esc(r[h])).join(','))].join('\n');
+    const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename.endsWith('.csv') ? filename : `${filename}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
   },
 
   // =========================================================================

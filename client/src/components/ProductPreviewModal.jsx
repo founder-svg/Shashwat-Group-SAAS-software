@@ -99,7 +99,11 @@ export default function ProductPreviewModal({
     drive_b: { name: 'Drive B', color: 'emerald', label: 'Secondary Cloud Storage (15GB)' },
     drive_c: { name: 'Drive C', color: 'purple', label: 'Archive Cloud Storage (15GB)' },
     drive_d: { name: 'Drive D', color: 'amber', label: 'Backup Cloud Storage (15GB)' },
-    recycle_bin: { name: 'Drive E', color: 'rose', label: 'Recycle Bin Vault (15GB)' }
+    drive_e: { name: 'Drive E', color: 'cyan', label: 'Extended Cloud Storage (15GB)' },
+    drive_f: { name: 'Drive F', color: 'indigo', label: 'Extended Cloud Storage (15GB)' },
+    drive_g: { name: 'Drive G', color: 'lime', label: 'Extended Cloud Storage (15GB)' },
+    drive_h: { name: 'Drive H', color: 'fuchsia', label: 'Extended Cloud Storage (15GB)' },
+    recycle_bin: { name: 'Drive I', color: 'rose', label: 'Recycle Bin Vault (15GB)' }
   };
   const activeDrive = driveLabels[driveId] || driveLabels.drive_a;
 
@@ -137,7 +141,7 @@ export default function ProductPreviewModal({
     }
   };
 
-  // Action: Save PDF directly to target Google Drive
+  // Action: Save PDF directly to target Cloud Drive
   const handleSaveToDrive = async () => {
     setIsSavingToDrive(true);
     try {
@@ -398,7 +402,7 @@ export default function ProductPreviewModal({
                 </span>
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
                   <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                  Google Drive Synced
+                  Cloud Synced
                 </span>
               </div>
               <div className="bg-white p-2.5 rounded-lg border border-blue-100 space-y-1">

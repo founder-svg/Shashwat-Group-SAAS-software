@@ -364,8 +364,8 @@ export default function App() {
         firmId: selectedFirm?.id
       });
       loadAllData();
-      // Real Google Drive upload of the generated invoice PDF (fire-and-forget;
-      // falls back to a Supabase-synced metadata record if the Drive relay is not deployed)
+      // Real Cloudinary upload of the generated invoice PDF (fire-and-forget;
+      // falls back to Supabase Storage/metadata record if the cloud is unreachable)
       try {
         const { blob, sizeKB } = clientMicroPdf.generateInvoicePdfBlob(res.data);
         driveService.syncCrmRecord({

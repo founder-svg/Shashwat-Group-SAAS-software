@@ -241,10 +241,10 @@ export default function Dashboard({
             </div>
             <div>
               <h4 className="text-base font-bold text-slate-900">
-                Google Cloud Drives Architecture
+                Cloud Drives Architecture (Cloudinary)
               </h4>
               <p className="text-xs text-slate-500">
-                4 Dedicated Active Storage Drives (Drive A, B, C, D) + 1 Dedicated Recycle Bin (Drive E)
+                8 Dedicated Active Storage Drives (Drive A–H) + 1 Dedicated Recycle Bin (Drive I)
               </p>
             </div>
           </div>
@@ -258,8 +258,8 @@ export default function Dashboard({
           </button>
         </div>
 
-        {/* 5 Drives Mini Strip */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 mt-4">
+        {/* 9 Drives Mini Strip (A-H Active + I Recycle) */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3 mt-4">
           <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
             <div className="flex items-center justify-between text-xs mb-1">
               <span className="font-bold text-blue-700">Drive A (15 GB)</span>
@@ -304,9 +304,53 @@ export default function Dashboard({
             </div>
           </div>
 
+          <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
+            <div className="flex items-center justify-between text-xs mb-1">
+              <span className="font-bold text-cyan-700">Drive E (15 GB)</span>
+              <span className="text-[10px] text-slate-500">Extended</span>
+            </div>
+            <p className="text-sm font-black text-slate-900">{(driveStats.drive_e?.used_kb || 0).toFixed(1)} KB Used</p>
+            <div className="w-full bg-slate-200 h-1.5 rounded-full mt-2 overflow-hidden">
+              <div className="bg-cyan-500 h-full rounded-full" style={{ width: '0.05%' }} />
+            </div>
+          </div>
+
+          <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
+            <div className="flex items-center justify-between text-xs mb-1">
+              <span className="font-bold text-indigo-700">Drive F (15 GB)</span>
+              <span className="text-[10px] text-slate-500">Extended</span>
+            </div>
+            <p className="text-sm font-black text-slate-900">{(driveStats.drive_f?.used_kb || 0).toFixed(1)} KB Used</p>
+            <div className="w-full bg-slate-200 h-1.5 rounded-full mt-2 overflow-hidden">
+              <div className="bg-indigo-500 h-full rounded-full" style={{ width: '0.05%' }} />
+            </div>
+          </div>
+
+          <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
+            <div className="flex items-center justify-between text-xs mb-1">
+              <span className="font-bold text-lime-700">Drive G (15 GB)</span>
+              <span className="text-[10px] text-slate-500">Extended</span>
+            </div>
+            <p className="text-sm font-black text-slate-900">{(driveStats.drive_g?.used_kb || 0).toFixed(1)} KB Used</p>
+            <div className="w-full bg-slate-200 h-1.5 rounded-full mt-2 overflow-hidden">
+              <div className="bg-lime-500 h-full rounded-full" style={{ width: '0.05%' }} />
+            </div>
+          </div>
+
+          <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
+            <div className="flex items-center justify-between text-xs mb-1">
+              <span className="font-bold text-fuchsia-700">Drive H (15 GB)</span>
+              <span className="text-[10px] text-slate-500">Extended</span>
+            </div>
+            <p className="text-sm font-black text-slate-900">{(driveStats.drive_h?.used_kb || 0).toFixed(1)} KB Used</p>
+            <div className="w-full bg-slate-200 h-1.5 rounded-full mt-2 overflow-hidden">
+              <div className="bg-fuchsia-500 h-full rounded-full" style={{ width: '0.05%' }} />
+            </div>
+          </div>
+
           <div className="p-3 bg-rose-50/60 rounded-xl border border-rose-200">
             <div className="flex items-center justify-between text-xs mb-1">
-              <span className="font-bold text-rose-700">Drive E (15 GB)</span>
+              <span className="font-bold text-rose-700">Drive I (15 GB)</span>
               <span className="text-[10px] text-rose-600 font-bold">Recycle Bin</span>
             </div>
             <p className="text-sm font-black text-slate-900">{(driveStats.recycle_bin?.used_kb || 0).toFixed(1)} KB Used</p>

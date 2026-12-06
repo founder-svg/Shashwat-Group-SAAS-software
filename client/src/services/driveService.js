@@ -50,15 +50,66 @@ export const MULTI_DRIVES = [
     is_recycle_bin: false
   },
   {
+    id: 'drive_e',
+    name: 'Drive E',
+    label: 'Extended Storage (E)',
+    total_gb: 15,
+    email: 'shashwat.drive.e@gmail.com',
+    folder_id: 'shashwat-crm/drive_e',
+    color: 'cyan',
+    is_recycle_bin: false
+  },
+  {
+    id: 'drive_f',
+    name: 'Drive F',
+    label: 'Extended Storage (F)',
+    total_gb: 15,
+    email: 'shashwat.drive.f@gmail.com',
+    folder_id: 'shashwat-crm/drive_f',
+    color: 'indigo',
+    is_recycle_bin: false
+  },
+  {
+    id: 'drive_g',
+    name: 'Drive G',
+    label: 'Extended Storage (G)',
+    total_gb: 15,
+    email: 'shashwat.drive.g@gmail.com',
+    folder_id: 'shashwat-crm/drive_g',
+    color: 'lime',
+    is_recycle_bin: false
+  },
+  {
+    id: 'drive_h',
+    name: 'Drive H',
+    label: 'Extended Storage (H)',
+    total_gb: 15,
+    email: 'shashwat.drive.h@gmail.com',
+    folder_id: 'shashwat-crm/drive_h',
+    color: 'fuchsia',
+    is_recycle_bin: false
+  },
+  {
     id: 'recycle_bin',
-    name: 'Drive E (Recycle Bin)',
+    name: 'Drive I (Recycle Bin)',
     label: 'Trash & Deleted Recovery Vault',
     total_gb: 15,
-    email: 'shashwat.recycle.e@gmail.com',
-    folder_id: 'GDRIVE_E_RECYCLE_ROOT_15GB',
+    email: 'shashwat.recycle.i@gmail.com',
+    folder_id: 'shashwat-crm/recycle_bin',
     color: 'rose',
     is_recycle_bin: true
   }
+];
+
+// 8 active drives (A-H) + 1 recycle bin (Drive I). Each drive is a logical
+// partition mapped to its own cloud folder/prefix:
+//   Cloudinary:      shashwat-crm/<drive_id>/<category>/...
+//   Supabase Storage: <drive_id>/<category>/...
+// The provider pool (Cloudinary 25 GB free) is shared across all drives;
+// the 15 GB figure per drive is the app's organizational quota per partition.
+export const ACTIVE_DRIVE_IDS = [
+  'drive_a', 'drive_b', 'drive_c', 'drive_d',
+  'drive_e', 'drive_f', 'drive_g', 'drive_h'
 ];
 
 function getCachedFiles() {
@@ -105,7 +156,7 @@ function saveCachedFiles(files) {
   }
 }
 
-// --- Live cloud sync (Supabase drive_files + Google Drive via Apps Script) ---
+// --- Live cloud sync (Supabase drive_files + Cloudinary/Supabase Storage) ---
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function isUuid(v) { return UUID_RE.test(String(v || '')); }
 
@@ -242,23 +293,50 @@ function getCloudinaryConfig() {
   return { cloudName, preset, configured: Boolean(cloudName && preset) };
 }
 
-async function uploadToCloudinary({ fileBlob, fileName, folderCategory }) {
+// Micro-size images before upload: resize to max 1600px and re-encode as
+// JPEG (quality 0.82). Phone photos of 3-8 MB typically become 200-500 KB.
+// PDFs/other documents are passed through untouched (already micro-size).
+async function compressImageBlob(blob) {
+  try {
+    if (!blob || !String(blob.type || '').startsWith('image/')) return blob;
+    if (typeof createImageBitmap !== 'function' || typeof document === 'undefined') return blob;
+    const bitmap = await createImageBitmap(blob);
+    const maxDim = 1600;
+    const scale = Math.min(1, maxDim / Math.max(bitmap.width, bitmap.height));
+    if (scale === 1 && blob.size < 300 * 1024) return blob;
+    const w = Math.max(1, Math.round(bitmap.width * scale));
+    const h = Math.max(1, Math.round(bitmap.height * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(bitmap, 0, 0, w, h);
+    const out = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.82));
+    return out && out.size < blob.size ? out : blob;
+  } catch (e) {
+    return blob;
+  }
+}
+
+async function uploadToCloudinary({ fileBlob, fileName, folderCategory, driveId }) {
   const { cloudName, preset, configured } = getCloudinaryConfig();
   if (!configured) throw new Error('Cloudinary not configured');
   const form = new FormData();
   form.append('file', fileBlob, fileName);
   form.append('upload_preset', preset);
-  form.append('folder', `shashwat-crm/${folderCategory || 'Operations'}`);
+  form.append('folder', `shashwat-crm/${driveId || 'drive_a'}/${folderCategory || 'Operations'}`);
   const res = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/auto/upload`, { method: 'POST', body: form });
   if (!res.ok) throw new Error('Cloudinary upload failed HTTP ' + res.status);
   const j = await res.json();
   return { url: j.secure_url, id: j.public_id, provider: 'cloudinary' };
 }
 
-async function uploadToSupabaseStorage({ fileBlob, fileName, folderCategory }) {
+async function uploadToSupabaseStorage({ fileBlob, fileName, folderCategory, driveId }) {
   if (!isConfigured || !supabase) throw new Error('Supabase not configured');
   const safeName = String(fileName || 'document.pdf').replace(/[^a-zA-Z0-9._-]/g, '_');
-  const objectPath = `${folderCategory || 'Operations'}/${Date.now()}-${safeName}`;
+  const objectPath = `${driveId || 'drive_a'}/${folderCategory || 'Operations'}/${Date.now()}-${safeName}`;
   const { error } = await supabase.storage.from('crm-documents').upload(objectPath, fileBlob, {
     contentType: fileBlob.type || 'application/pdf',
     upsert: false
@@ -275,7 +353,9 @@ export const driveService = {
       if (saved) {
         try { 
           const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed) && parsed.length >= 5) return parsed;
+          // Require the full current drive list; older saved 5-drive configs
+          // are superseded by the 9-drive (A-H + Recycle) defaults.
+          if (Array.isArray(parsed) && parsed.length >= MULTI_DRIVES.length) return parsed;
         } catch (e) {}
       }
     }
@@ -301,7 +381,7 @@ export const driveService = {
   },
 
   // --------------------------------------------------------------------------
-  // DRIVE CHAIN CASCADE SYSTEM (A -> B -> C -> D Auto-Failover & Rotation)
+  // DRIVE CHAIN CASCADE SYSTEM (A -> B -> ... -> H Auto-Failover & Rotation)
   // --------------------------------------------------------------------------
   getChainStates() {
     if (typeof window !== 'undefined') {
@@ -312,12 +392,9 @@ export const driveService = {
         } catch (e) {}
       }
     }
-    return {
-      drive_a: { is_full: false, simulated_full: false },
-      drive_b: { is_full: false, simulated_full: false },
-      drive_c: { is_full: false, simulated_full: false },
-      drive_d: { is_full: false, simulated_full: false }
-    };
+    return Object.fromEntries(
+      ACTIVE_DRIVE_IDS.map((id) => [id, { is_full: false, simulated_full: false }])
+    );
   },
 
   setDriveFullState(driveId, isFull) {
@@ -350,7 +427,7 @@ export const driveService = {
 
   getChainHierarchy() {
     const states = this.getChainStates();
-    const activeDriveIds = ['drive_a', 'drive_b', 'drive_c', 'drive_d'];
+    const activeDriveIds = ACTIVE_DRIVE_IDS;
     const drivesConfig = this.getDrivesConfig();
 
     const chain = [];
@@ -465,7 +542,10 @@ export const driveService = {
   sendGmailStorageAlarm({ userEmail = 'info@shashwatashapurawoods.com', userName = 'Administrator (HQ)', firmName = 'Shashwat Group' } = {}) {
     const today = new Date().toLocaleString('en-IN');
     const recipient = userEmail || 'info@shashwatashapurawoods.com';
-    const rawSubject = `[CRITICAL CRM STORAGE ALARM] All 4 Cloud Drives Full - Auto-Failover Exhausted (${firmName})`;
+    const driveLines = ACTIVE_DRIVE_IDS
+      .map((id) => `- ${id.replace('drive_', 'Drive ').toUpperCase()} (15GB): 100% Full (Locked)`)
+      .join('\n');
+    const rawSubject = `[CRITICAL CRM STORAGE ALARM] All ${ACTIVE_DRIVE_IDS.length} Cloud Drives Full - Auto-Failover Exhausted (${firmName})`;
     const rawBody =
       `URGENT STORAGE ALARM - SHASHWAT GROUP ENTERPRISE CRM\n` +
       `----------------------------------------------------------------------\n` +
@@ -474,17 +554,14 @@ export const driveService = {
       `Affected Firm: ${firmName}\n` +
       `System State: CRITICAL STORAGE EXHAUSTION (ALL DRIVES FULL)\n\n` +
       `INCIDENT SUMMARY:\n` +
-      `- Drive A (Primary 15GB): 100% Full (Locked)\n` +
-      `- Drive B (Secondary 15GB): 100% Full (Locked)\n` +
-      `- Drive C (Extended Archive 15GB): 100% Full (Locked)\n` +
-      `- Drive D (Cold Backup 15GB): 100% Full (Locked)\n\n` +
+      `${driveLines}\n\n` +
       `AUTOMATIC CASCADE FAILOVER STATUS:\n` +
-      `All 4 sequential storage tiers in the drive chain (A -> B -> C -> D) have been exhausted.\n` +
+      `All ${ACTIVE_DRIVE_IDS.length} sequential storage tiers in the drive chain (A -> B -> ... -> H) have been exhausted.\n` +
       `To prevent accidental data loss or file overwrite, new automatic saves are currently on hold.\n\n` +
       `IMMEDIATE ACTIONS REQUIRED:\n` +
       `1. Log in to Shashwat Group CRM -> DATA (Storage Drives).\n` +
       `2. Download a complete Disaster Recovery Archive (ZIP or Master JSON) from the Disaster Recovery Vault.\n` +
-      `3. Empty Recycle Bin (Drive E) or connect additional Google Drive storage.\n` +
+      `3. Empty Recycle Bin (Drive I) or connect additional cloud storage.\n` +
       `4. In Drive Config, reset or unlock drive quotas.\n\n` +
       `----------------------------------------------------------------------\n` +
       `Automated Notification generated by Shashwat Group SaaS CRM Engine.\n`;
@@ -510,7 +587,7 @@ export const driveService = {
     
     // Filter by drive
     if (driveId && driveId !== 'all') {
-      if (driveId === 'recycle_bin' || driveId === 'drive_e') {
+      if (driveId === 'recycle_bin') {
         list = list.filter(f => f.is_deleted === true || f.drive_id === 'recycle_bin');
       } else {
         list = list.filter(f => !f.is_deleted && (f.drive_id === driveId || (!f.drive_id && driveId === 'drive_a')));
@@ -539,7 +616,7 @@ export const driveService = {
       return {
         data: null,
         error: {
-          message: 'CRITICAL STORAGE EXHAUSTION: All cloud storage drives (Drive A, B, C, D) are full. Alarm alert sent to user Gmail.'
+          message: 'CRITICAL STORAGE EXHAUSTION: All cloud storage drives (Drive A-H) are full. Alarm alert sent to user Gmail.'
         }
       };
     }
@@ -553,13 +630,14 @@ export const driveService = {
     let driveFileId = null;
     let storageProvider = null;
     if (fileBlob) {
+      fileBlob = await compressImageBlob(fileBlob);
       realSizeKB = Number(fileSizeKB) || (fileBlob.size ? fileBlob.size / 1024 : 0);
       try {
-        const up = await uploadToCloudinary({ fileBlob, fileName, folderCategory });
+        const up = await uploadToCloudinary({ fileBlob, fileName, folderCategory, driveId: targetDrive });
         if (up.url) { realWebLink = up.url; driveFileId = up.id; storageProvider = up.provider; }
       } catch (e1) {
         try {
-          const up2 = await uploadToSupabaseStorage({ fileBlob, fileName, folderCategory });
+          const up2 = await uploadToSupabaseStorage({ fileBlob, fileName, folderCategory, driveId: targetDrive });
           if (up2.url) { realWebLink = up2.url; driveFileId = up2.id; storageProvider = up2.provider; }
         } catch (e2) { /* fall back to metadata-only record */ }
       }
@@ -615,7 +693,7 @@ export const driveService = {
     return { error: { message: 'File not found' } };
   },
 
-  // Soft delete: moves file to Drive E (Recycle Bin)
+  // Soft delete: moves file to Drive I (Recycle Bin)
   async deleteFile(fileId, permanent = false) {
     let files = getCachedFiles();
     const idx = files.findIndex(f => f.id === fileId);
@@ -629,7 +707,7 @@ export const driveService = {
       await cloudDriveDelete(cloudId);
       return { data: { success: true, permanent: true }, error: null };
     } else {
-      // Soft-delete to Drive E Recycle Bin
+      // Soft-delete to Drive I Recycle Bin
       files[idx].is_deleted = true;
       files[idx].original_drive = files[idx].drive_id || 'drive_a';
       files[idx].drive_id = 'recycle_bin';
@@ -665,21 +743,19 @@ export const driveService = {
     return { data: { success: true }, error: null };
   },
 
-  // Calculate stats for all 5 drives (4 Active 15GB each = 60GB + 1 Recycle Bin 15GB = 75GB total)
+  // Calculate stats for all drives (8 Active 15GB each = 120GB logical quota
+  // + 1 Recycle Bin 15GB = 135GB logical; real provider pool is shared)
   getMultiDriveStats() {
     const files = getCachedFiles();
     const stats = {
-      drive_a: { count: 0, used_kb: 0, total_gb: 15 },
-      drive_b: { count: 0, used_kb: 0, total_gb: 15 },
-      drive_c: { count: 0, used_kb: 0, total_gb: 15 },
-      drive_d: { count: 0, used_kb: 0, total_gb: 15 },
-      recycle_bin: { count: 0, used_kb: 0, total_gb: 15 },
       total_active_used_kb: 0,
-      total_active_capacity_gb: 60,
+      total_active_capacity_gb: ACTIVE_DRIVE_IDS.length * 15,
       total_recycle_used_kb: 0,
       total_recycle_capacity_gb: 15,
-      total_system_capacity_gb: 75
+      total_system_capacity_gb: ACTIVE_DRIVE_IDS.length * 15 + 15
     };
+    ACTIVE_DRIVE_IDS.forEach((id) => { stats[id] = { count: 0, used_kb: 0, total_gb: 15 }; });
+    stats.recycle_bin = { count: 0, used_kb: 0, total_gb: 15 };
 
     files.forEach(f => {
       const kb = Number(f.file_size_kb) || 5.0;

@@ -70,7 +70,11 @@ export default function PendingOrderPreviewModal({
     drive_b: { name: 'Drive B', color: 'emerald', label: 'Secondary Cloud Storage (15GB)' },
     drive_c: { name: 'Drive C', color: 'purple', label: 'Archive Cloud Storage (15GB)' },
     drive_d: { name: 'Drive D', color: 'amber', label: 'Backup Cloud Storage (15GB)' },
-    recycle_bin: { name: 'Drive E', color: 'rose', label: 'Recycle Bin Vault (15GB)' }
+    drive_e: { name: 'Drive E', color: 'cyan', label: 'Extended Cloud Storage (15GB)' },
+    drive_f: { name: 'Drive F', color: 'indigo', label: 'Extended Cloud Storage (15GB)' },
+    drive_g: { name: 'Drive G', color: 'lime', label: 'Extended Cloud Storage (15GB)' },
+    drive_h: { name: 'Drive H', color: 'fuchsia', label: 'Extended Cloud Storage (15GB)' },
+    recycle_bin: { name: 'Drive I', color: 'rose', label: 'Recycle Bin Vault (15GB)' }
   };
   const activeDrive = driveLabels[driveId] || driveLabels.drive_a;
 
@@ -96,7 +100,7 @@ export default function PendingOrderPreviewModal({
     }
   };
 
-  // Action: Save PDF directly to target Google Drive
+  // Action: Save PDF directly to target Cloud Drive
   const handleSaveToDrive = async () => {
     setIsSavingToDrive(true);
     try {

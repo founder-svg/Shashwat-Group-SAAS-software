@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Shashwat Group CRM - Training & Instruction Manual</title>
+<style>
+  @page { size: A4; margin: 14mm 12mm 16mm 12mm; }
+  * { box-sizing: border-box; }
+  body { font-family: "Segoe UI", Arial, sans-serif; color: #232323; font-size: 10.5pt; line-height: 1.45; margin: 0; }
+  .brand-footer { position: fixed; bottom: -8mm; left: 0; right: 0; text-align: center; font-size: 8pt; color: #999; border-top: 1px solid #eee; padding-top: 3mm; }
+  .brand-footer b { color: #E85D1F; }
+  /* Cover */
+  .cover { text-align: center; padding-top: 34mm; page-break-after: always; }
+  .cover .logo { width: 52mm; height: 52mm; border-radius: 50%; border: 4px solid #E85D1F; box-shadow: 0 8px 30px rgba(232,93,31,.35); object-fit: cover; background: #fff; }
+  .cover .co-name { margin-top: 8mm; font-size: 26pt; font-weight: 900; letter-spacing: 3px; color: #2E0F07; }
+  .cover .co-name span { color: #E85D1F; }
+  .cover .site { font-size: 13pt; font-weight: 700; color: #BD5338; margin-top: 2mm; }
+  .cover .title { margin-top: 16mm; background: linear-gradient(135deg, #2E0F07, #5C2314, #BD5338); color: #fff; padding: 10mm 8mm; border-radius: 6mm; }
+  .cover .title h1 { margin: 0; font-size: 26pt; line-height: 1.2; }
+  .cover .title p { margin: 4mm 0 0; font-size: 12.5pt; color: #F7D6CB; }
+  .cover .meta { margin-top: 10mm; font-size: 11pt; color: #666; line-height: 1.9; }
+  .cover .pitch { margin-top: 8mm; font-size: 11.5pt; font-style: italic; color: #8A341E; }
+  /* Sections */
+  .chapter { page-break-before: always; }
+  h1.chapter-title { font-size: 19pt; color: #fff; background: linear-gradient(90deg, #2E0F07, #BD5338); padding: 5mm 6mm; border-radius: 3mm; margin: 0 0 5mm; }
+  h1.chapter-title .no { color: #F5A623; }
+  h2 { font-size: 13.5pt; color: #8A341E; border-bottom: 2.5px solid #E85D1F; padding-bottom: 1.5mm; margin: 7mm 0 3mm; }
+  h3 { font-size: 11.5pt; color: #2E0F07; margin: 5mm 0 2mm; }
+  p { margin: 2mm 0; }
+  ol, ul { margin: 2mm 0 3mm 6mm; padding: 0; }
+  li { margin: 1.2mm 0; }
+  figure { margin: 4mm 0; page-break-inside: avoid; }
+  figure img { width: 100%; border: 1px solid #ddd; border-radius: 2mm; }
+  figcaption { font-size: 9pt; color: #777; text-align: center; margin-top: 1.5mm; font-style: italic; }
+  table { width: 100%; border-collapse: collapse; margin: 3mm 0 5mm; font-size: 9.5pt; }
+  th { background: #2E0F07; color: #fff; text-align: left; padding: 2.2mm 3mm; font-weight: 700; }
+  td { border: 1px solid #e3d5cf; padding: 2mm 3mm; vertical-align: top; }
+  tr:nth-child(even) td { background: #FDF7F4; }
+  .mk { display: inline-block; background: #D92323; color: #fff; font-weight: 800; border-radius: 50%; width: 5.2mm; height: 5.2mm; line-height: 5.2mm; text-align: center; font-size: 9pt; margin-right: 1.6mm; }
+  .tip { background: #FFF4E8; border-left: 4px solid #E85D1F; padding: 3mm 4mm; border-radius: 0 2mm 2mm 0; margin: 3mm 0; }
+  .warn { background: #FDECEC; border-left: 4px solid #D92323; padding: 3mm 4mm; border-radius: 0 2mm 2mm 0; margin: 3mm 0; }
+  .ok { background: #EAF7EF; border-left: 4px solid #1F9D55; padding: 3mm 4mm; border-radius: 0 2mm 2mm 0; margin: 3mm 0; }
+  .toc li { margin: 2mm 0; font-size: 11.5pt; }
+  .small { font-size: 9pt; color: #666; }
+  .formula { font-family: Consolas, monospace; background: #F3EFEA; border: 1px solid #E5D5CB; border-radius: 2mm; padding: 2.5mm 4mm; display: inline-block; font-weight: 700; }
+</style>
+</head>
+<body>
+
+<div class="brand-footer">Powered by <b>Wixfox Technologies</b> &bull; www.wixfox.com &bull; +91 85110 83277 &bull; Shashwat Group CRM Training Manual</div>
+
+<!-- ================= COVER ================= -->
+<div class="cover">
+  <img class="logo" src="assets/wixfox-logo.png" alt="Wixfox Technologies">
+  <div class="co-name">WIXFOX <span>TECHNOLOGIES</span></div>
+  <div class="site">www.wixfox.com &nbsp;|&nbsp; +91 85110 83277</div>
+  <div class="title">
+    <h1>Shashwat Group CRM</h1>
+    <p>Training &amp; Instruction Manual — Complete Guide to Every Module &amp; Button</p>
+  </div>
+  <div class="meta">
+    For: <b>Shashwat Woods</b> (Timber Division) &amp; <b>Shashwat Ashapura Woods</b> (Plywood Division)<br>
+    Web App: <b>www.shashwatgroupcrm.online</b><br>
+    Covers: Products &bull; Inventory &bull; Pending Orders &bull; Billing &bull; Vehicles &bull; Cloud Drives &bull; History &bull; Order Confirmation<br>
+    Edition: December 2026
+  </div>
+  <p class="pitch">“We build high-converting websites, apps &amp; CRM software that turn visitors into customers.”</p>
+</div>
+
+<!-- ================= CONTENTS ================= -->
+<div class="chapter">
+  <h1 class="chapter-title"><span class="no">Contents</span></h1>
+  <ol class="toc">
+    <li>How this manual works &amp; system basics</li>
+    <li>Login, first account &amp; security</li>
+    <li>Dashboard — your command center</li>
+    <li>Product Management &amp; Wood Types</li>
+    <li>Inventory — Stock In &amp; Stock Out (CFT / AVG)</li>
+    <li>Pending Orders — Challans, AVG Analysis &amp; Vendor Orders</li>
+    <li>Billing &amp; Invoices</li>
+    <li>Vehicle &amp; Fleet Management</li>
+    <li>DATA — Cloud Drives A–H + Recycle Bin</li>
+    <li>History Vault — audit trail</li>
+    <li>Order Confirmation (OC)</li>
+    <li>Sharing documents — PDF, Excel, CSV &amp; WhatsApp</li>
+    <li>Daily routine checklist &amp; troubleshooting</li>
+  </ol>
+  <h2>How to use this manual</h2>
+  <p>Every module chapter opens with a **live screenshot of the app**. Red numbered markers <span class="mk">1</span> <span class="mk">2</span> <span class="mk">3</span> on the picture match the numbered explanation table directly below it — find the number on the image, then read what that button/field does. Step-by-step <b>“How to enter data”</b> instructions follow for every form.</p>
+  <div class="tip"><b>Golden rule:</b> everything you save is **shared automatically** — the same data appears for Boss and team, on phone, tablet and computer, after a short refresh (auto-sync every 30 seconds). You never need to move files manually; PDFs, challans and documents are archived to the cloud drives for you.</div>
+
+  <h2>System basics you must know</h2>
+  <ul>
+    <li><b>Two divisions, one login:</b> Shashwat Woods (timber) and Shashwat Ashapura Woods (plywood). Pick your division at login; use “Switch Division” / “Switch to Plywood” anytime. Each division keeps its own records.</li>
+    <li><b>Roles:</b> <b>Boss</b> sees the supervision monitor with every team member's activity; <b>Workers</b> see their own work plus all company records.</li>
+    <li><b>Cloud Drives A–H + Recycle (Drive I):</b> eight active storage partitions plus a recycle bin, sharing one secure 25 GB cloud pool. The app rotates automatically (A → B → … → H) if a drive is ever marked full.</li>
+    <li><b>Micro-size files:</b> PDFs are tiny vector files (≈2–6 KB), Excel exports are compressed, and photos you upload are auto-compressed — storage lasts far longer.</li>
+    <li><b>Measurement formulas used everywhere:</b></li>
+  </ul>
+  <p><span class="formula">CFT = (Length ft × Width in × Thickness in ÷ 144) × Pieces</span><br>
+  <span class="formula">Sq.Ft = Length × Width × Pieces ÷ 144 (timber) &nbsp;|&nbsp; Sheet Sq.Ft = L(ft) × W(ft)</span><br>
+  <span class="formula">AVG (₹/CFT) = Weighted Value ÷ CFT</span></p>
+</div>
+
+<!-- ================= 2 LOGIN ================= -->
+<div class="chapter">
+  <h1 class="chapter-title"><span class="no">2.</span> Login, First Account &amp; Security</h1>
+  <figure>
+    <img src="annotated/00-firm-selection.png" alt="Firm selection">
+    <figcaption>Figure 2.1 — Choose your business division first</figcaption>
+  </figure>
+  <table>
+    <tr><th style="width:12%">No.</th><th>What it is</th><th>What to do</th></tr>
+    <tr><td><span class="mk">1</span></td><td>Back to Sign In / Login</td><td>Returns to the login form (default division).</td></tr>
+    <tr><td><span class="mk">2</span></td><td>New User? Create Account</td><td>Starts the one-time account creation (boss approval OTP).</td></tr>
+    <tr><td><span class="mk">3</span></td><td>Go to Create Account Page</td><td>Same as above — shortcut shown before choosing a division.</td></tr>
+    <tr><td><span class="mk">4</span></td><td>Shashwat Woods card (SW)</td><td>Click to operate the timber division.</td></tr>
+    <tr><td><span class="mk">5</span></td><td>Shashwat Ashapura Woods card (SAW)</td><td>Click to operate the plywood division.</td></tr>
+  </table>
+
+  <figure>
+    <img src="annotated/01-login.png" alt="Login">
+    <figcaption>Figure 2.2 — Sign-in form: type your email, password, tick “Remember”, tap Sign In</figcaption>
+  </figure>
+  <table>
+    <tr><th style="width:12%">No.</th><th>What it is</th><th>What to do</th></tr>
+    <tr><td><span class="mk">1</span></td><td>Switch Division</td><td>Goes back to Figure 2.1 to pick the other division.</td></tr>
+    <tr><td><span class="mk">2</span></td><td>Sign In tab</td><td>Shows this login form.</td></tr>
+    <tr><td><span class="mk">3</span></td><td>Create Account tab</td><td>Shows the registration form (steps below).</td></tr>
+    <tr><td><span class="mk">4</span></td><td>Email field</td><td>Type the exact email used at registration.</td></tr>
+    <tr><td><span class="mk">5</span></td><td>Password field + eye icon</td><td>Type your password (eye toggles visibility). Save it in your browser/phone password manager when prompted.</td></tr>
+    <tr><td><span class="mk">6</span></td><td>Forgot Password?</td><td>Starts the OTP password-reset flow (see steps).</td></tr>
+    <tr><td><span class="mk">7</span></td><td>Remember my email</td><td>Keep ticked — after logout your email is pre-filled on this device (password is never stored by the app).</td></tr>
+    <tr><td><span class="mk">8</span></td><td>SIGN IN TO CRM</td><td>Logs you in. Your session stays signed-in on this device until you log out.</td></tr>
+  </table>
+
+  <h2>How to create the first account (Boss — one time)</h2>
+  <ol>
+    <li>Open the app → choose your division → tap <b>Create Account</b>.</li>
+    <li>Fill First/Last name, phone, role, your email, password + confirm.</li>
+    <li>Tap <b>Send 6-Digit OTP to Official Email</b>. The code goes **only** to the HQ inbox <b>info@shashwatashapurawoods.com</b> — never to your personal email.</li>
+    <li>Boss opens that inbox, reads the 6-digit code, and shares it with you (in person / WhatsApp with the one-tap “Notify” button on the OTP screen).</li>
+    <li>Type the code on the same device/browser and tap <b>Verify OTP &amp; Create Account</b>. You're in — and this login now works on every device.</li>
+  </ol>
+  <div class="tip"><b>Can't find the OTP email?</b> Gmail often files automatic mail first under <b>All Mail</b> or the <b>Promotions/Updates</b> tab (not Primary Inbox). Search All Mail for “Shashwat Group CRM”, open it once and tap <b>Report not spam</b> — future codes will land in the Inbox. Codes are valid 15 minutes; use Resend if expired.</div>
+  <h2>Forgot password</h2>
+  <ol>
+    <li>Tap <b>Forgot Password?</b> → enter your registered email → Send Reset OTP.</li>
+    <li>Boss shares the code from the HQ inbox → enter code + new password on the <b>same device</b> → sign in with the new password everywhere.</li>
+  </ol>
+  <h2>Logging out &amp; leaving staff</h2>
+  <ul>
+    <li><b>Logout:</b> top-right arrow icon next to your name. Your email stays remembered on that device.</li>
+    <li><b>Delete Account</b> (top-right): removes a staff member's login permanently (Boss action). Company records they created are kept safely. The primary HQ boss account can never be deleted.</li>
+  </ul>
+</div>
+
+<!-- ================= 3 DASHBOARD ================= -->
+<div class="chapter">
+  <h1 class="chapter-title"><span class="no">3.</span> Dashboard — Command Center</h1>
+  <figure>
+    <img src="annotated/03-dashboard.png" alt="Dashboard">
+    <figcaption>Figure 3.1 — Dashboard: quick actions, KPIs, all 9 drives, and the Boss supervision monitor</figcaption>
+  </figure>
+  <table>
+    <tr><th style="width:12%">No.</th><th>Button / Area</th><th>What it does</th></tr>
+    <tr><td><span class="mk">1</span></td><td>Global Search (top)</td><td>Search products, stock, vehicles and files from anywhere. Press <b>Ctrl+K</b> to focus it.</td></tr>
+    <tr><td><span class="mk">2</span></td><td>+ Create Invoice</td><td>Opens the billing form (Chapter 7).</td></tr>
+    <tr><td><span class="mk">3</span></td><td>WhatsApp (header)</td><td>Opens the executive WhatsApp summary composer.</td></tr>
+    <tr><td><span class="mk">4</span></td><td>Reset (Factory Reset)</td><td><b>Admin caution:</b> wipes all records to zero. Use only when planned — never during daily work.</td></tr>
+    <tr><td><span class="mk">5</span></td><td>Left menu</td><td>Dashboard · Pending Orders · Product Management · Vehicle Management · Inventory Management · DATA · History.</td></tr>
+    <tr><td><span class="mk">6</span></td><td>Stock In (+) / Stock Out (−)</td><td>One-tap stock entry shortcuts (Chapter 5).</td></tr>
+    <tr><td><span class="mk">7</span></td><td>KPI cards</td><td>Live totals: stock inward, dispatched, catalog count, fleet ready/in-transit.</td></tr>
+    <tr><td><span class="mk">8</span></td><td>Cloud Drives strip</td><td>Usage of Drives A–H + Recycle (Drive I) in the shared pool. Tap “Manage Cloud DATA” for the full DATA module.</td></tr>
+    <tr><td><span class="mk">9</span></td><td>Boss Monitor: Sync Now</td><td>Forces an immediate refresh of all team data (auto-sync also runs every 30 seconds).</td></tr>
+  </table>
+  <p>The brown <b>Boss Supervision Monitor</b> (visible to Boss) shows every team member's attributed entries across all modules — who added which product, bill, challan or vehicle, and when. Workers see the same shared records with their own activity highlighted.</p>
+</div>
+
+<!-- ================= 4 PRODUCTS ================= -->
+<div class="chapter">
+  <h1 class="chapter-title"><span class="no">4.</span> Product Management &amp; Wood Types</h1>
+  <figure>
+    <img src="annotated/04-products.png" alt="Product management">
+    <figcaption>Figure 4.1 — Product catalog with totals, wood-type tabs and per-row actions</figcaption>
+  </figure>
+  <table>
+    <tr><th style="width:12%">No.</th><th>Button / Area</th><th>What it does</th></tr>
+    <tr><td><span class="mk">1</span></td><td>WhatsApp Catalog</td><td>Shares the product catalog summary on WhatsApp.</td></tr>
+    <tr><td><span class="mk">2</span></td><td>+ Order Confirmation (OC)</td><td>Opens Order Confirmation creator (Chapter 11).</td></tr>
+    <tr><td><span class="mk">3</span></td><td>Print Catalog / Export Excel</td><td>Prints the catalog or downloads it as a compressed .xlsx.</td></tr>
+    <tr><td><span class="mk">4</span></td><td>+ Add New Wood Product</td><td>Opens the entry form (Figure 4.2).</td></tr>
+    <tr><td><span class="mk">5</span></td><td>Search box</td><td>Filters by SKU, name or wood type as you type.</td></tr>
+    <tr><td><span class="mk">6</span></td><td>Wood-type tabs</td><td>All Timber + one tab per wood type you have added. Click to filter.</td></tr>
+    <tr><td><span class="mk">7</span></td><td>Wood Types button</td><td>Opens the Wood Types manager (Figure 4.3) — your wood list is fully your own.</td></tr>
+    <tr><td><span class="mk">8</span></td><td>Row actions</td><td><b>Preview</b> (full spec sheet) · <b>WhatsApp</b> · <b>OC Doc</b> (start an Order Confirmation for this item) · <b>Edit</b> · <b>Delete</b>.</td></tr>
+  </table>
+
+  <figure>
+    <img src="annotated/05-add-product-modal.png" alt="Add product form">
+    <figcaption>Figure 4.2 — Add New Wood Product: the form auto-scrolls inside the popup — the header (1) is always reachable</figcaption>
+  </figure>
+  <table>
+    <tr><th style="width:12%">No.</th><th>Field</th><th>How to fill it</th></tr>
+    <tr><td><span class="mk">1</span></td><td>Close (×)</td><td>Closes without saving. Esc key also closes.</td></tr>
+    <tr><td><span class="mk">2</span></td><td>Item Name *</td><td>Full material name, e.g. “Teak Sawn Timber Planks (Grade A)”.</td></tr>
+    <tr><td><span class="mk">3</span></td><td>SKU / Code + Wood Type</td><td>Your stock code (e.g. SW-TK-001). Wood Type is a dropdown fed by your Wood Types list — pick yours.</td></tr>
+    <tr><td><span class="mk">4</span></td><td>+ New Wood Type</td><td>Opens the manager (Figure 4.3) to create a new type on the spot.</td></tr>
+    <tr><td><span class="mk">5</span></td><td>Timber Sizing &amp; CFT Calculator</td><td>Type Length (ft), Width (in), Thickness (in), Peace count — Sq.Ft and CFT calculate themselves (formula at top-right of the box).</td></tr>
+    <tr><td><span class="mk">6</span></td><td>Size, Pcs &amp; CFT Tally Sheet</td><td>Optional multi-size breakdown; “Load … PDF Sheet” fills sections you can adjust row-wise.</td></tr>
+    <tr><td><span class="mk">7</span></td><td>Unit / Cost / Selling Price *</td><td>Unit (Peace/Sheet/CFT…), your purchase cost ₹, and the selling price ₹ (required).</td></tr>
+    <tr><td><span class="mk">8</span></td><td>Choose Cloud Storage Drive</td><td>Where this product's documents are archived. The highlighted drive is the current primary; if it's ever full, saves auto-move to the next drive (A→…→H).</td></tr>
+  </table>
+
+  <h2>How to enter a new product (step-by-step)</h2>
+  <ol>
+    <li>Click <b>+ Add New Wood Product</b> (4).</li>
+    <li>Type <b>Item Name</b> and <b>SKU</b>. Choose the <b>Wood Type</b> — if your type doesn't exist yet, tap <b>+ New Wood Type</b> (4), add it there (Figure 4.3), come back and select it.</li>
+    <li>In the green <b>CFT calculator</b> (5), enter Length/Width/Thickness/Peace — watch Sq.Ft and CFT fill in. (For plywood entered by sheet size in feet, Sq.Ft = L×W per sheet.)</li>
+    <li>Optionally open the <b>Tally Sheet</b> (6) if this stock arrived in multiple sizes.</li>
+    <li>Set <b>Unit, Cost Price, Selling Price</b> (7), add Specifics/Description, choose a <b>Drive</b> (8), then Save. The product appears in the catalog instantly for the whole team.</li>
+  </ol>
+
+  <figure>
+    <img src="annotated/14-wood-types-manager.png" alt="Wood types manager">
+    <figcaption>Figure 4.3 — Wood Types manager: the catalog starts empty; you build your own list here</figcaption>
+  </figure>
+  <table>
+    <tr><th style="width:12%">No.</th><th>Control</th><th>What it does</th></tr>
+    <tr><td><span class="mk">1</span></td><td>Close</td><td>Closes the manager.</td></tr>
+    <tr><td><span class="mk">2</span></td><td>Name input</td><td>Type the new wood/timber variety name.</td></tr>
+    <tr><td><span class="mk">3</span></td><td>+ Add &amp; Keep</td><td>Adds the type to your catalog everywhere (products, inventory, billing). It syncs to all devices.</td></tr>
+    <tr><td><span class="mk">4</span></td><td>Filter / Keep in Tabs / Remove</td><td><b>Filter</b> jumps the catalog to that type. <b>Keep in Tabs</b> shows/hides its tab above the product list. <b>Remove</b> deletes the type from your list (existing products keep their data).</td></tr>
+    <tr><td><span class="mk">5</span></td><td>Counts</td><td>Live product count and stock units per type from your real entries.</td></tr>
+  </table>
+</div>
+
+<!-- ================= 5 INVENTORY ================= -->
+<div class="chapter">
+  <h1 class="chapter-title"><span class="no">5.</span> Inventory — Stock In &amp; Stock Out</h1>
+  <figure>
+    <img src="annotated/06-inventory.png" alt="Inventory">
+    <figcaption>Figure 5.1 — Inventory register: inward/outward totals, live balance and health status per item</figcaption>
+  </figure>
+  <table>
+    <tr><th style="width:12%">No.</th><th>Button / Area</th><th>What it does</th></tr>
+    <tr><td><span class="mk">1</span></td><td>Print Table</td><td>Prints the register exactly as shown.</td></tr>
+    <tr><td><span class="mk">2</span></td><td>Stock Sheet (PDF &amp; Print)</td><td>Generates the item/range stock-sheet PDF (micro-size).</td></tr>
+    <tr><td><span class="mk">3</span></td><td>Export Inventory (Excel)</td><td>Compressed .xlsx download.</td></tr>
+    <tr><td><span class="mk">4</span></td><td>Stock In (Input)</td><td>Opens the inward-goods form (green mode).</td></tr>
+    <tr><td><span class="mk">5</span></td><td>Stock Out (Output)</td><td>Opens the dispatch form (Figure 5.2).</td></tr>
+    <tr><td><span class="mk">6</span></td><td>+ Add Item</td><td>Direct “new item” form (same fields as Product form).</td></tr>
+    <tr><td><span class="mk">7</span></td><td>Search + type tabs</td><td>Filter by SKU/name/type or by your wood-type tabs.</td></tr>
+    <tr><td><span class="mk">8</span></td><td>Wood Types</td><td>Same manager as Figure 4.3 — one shared list everywhere.</td></tr>
+    <tr><td><span class="mk">9</span></td><td>Row icons</td><td>Preview · PDF download · Print · WhatsApp · Edit · Delete for that item.</td></tr>
+  </table>
+
+  <figure>
+    <img src="annotated/07-stock-out-modal.png" alt="Stock out form">
+    <figcaption>Figure 5.2 — Stock OUT form: quantity, auto CFT/AVG, size, timber, supplier — selling-price field intentionally removed</figcaption>
+  </figure>
+  <table>
+    <tr><th style="width:12%">No.</th><th>Field</th><th>How to fill it</th></tr>
+    <tr><td><span class="mk">1</span></td><td>Stock IN / Stock OUT toggle</td><td>Choose purchase (IN) or dispatch (OUT); colors switch green/red.</td></tr>
+    <tr><td><span class="mk">2</span></td><td>Select Item / Material *</td><td>Pick from saved stock — available balance shown in the option. Size &amp; Timber auto-fill from the item.</td></tr>
+    <tr><td><span class="mk">3</span></td><td>Quantity *</td><td>Pieces/sheets leaving (OUT) or arriving (IN). OUT is blocked if it exceeds available stock.</td></tr>
+    <tr><td><span class="mk">4</span></td><td>CFT (auto)</td><td>Calculated L×W×T/144 × Qty from the item's dimensions — type over it only if measuring differently. AVG ₹/CFT appears beneath it automatically.</td></tr>
+    <tr><td><span class="mk">5</span></td><td>Size (L × W × T)</td><td>Prefilled from item specs; correct it per load if needed.</td></tr>
+    <tr><td><span class="mk">6</span></td><td>Timber Type</td><td>Prefilled from the item's category; editable per dispatch.</td></tr>
+    <tr><td><span class="mk">7</span></td><td>Supplier / Customer Name</td><td>Who the material goes to (OUT) or comes from (IN mode label changes to Supplier/Vendor).</td></tr>
+    <tr><td><span class="mk">8</span></td><td>Save Voucher to Cloud Drive</td><td>Drive partition for the voucher document (chain failover protects you if a drive fills).</td></tr>
+    <tr><td><span class="mk">9</span></td><td>Record Stock OUT</td><td>Saves, deducts stock, writes the audit voucher + History entry, and syncs to every device.</td></tr>
+  </table>
+  <div class="tip"><b>Stock IN:</b> same form in green — Quantity, Unit Cost Price, PO/Bill Reference, Supplier/Vendor Name, Notes, Drive. The unit-cost field replaces CFT/Size/Timber rows in IN mode.</div>
+</div>
+
+<!-- ================= 6 PENDING ORDERS ================= -->
+<div class="chapter">
+  <h1 class="chapter-title"><span class="no">6.</span> Pending Orders — Challans, AVG &amp; Vendor Orders</h1>
+  <figure>
+    <img src="annotated/08-pending-orders.png" alt="Pending orders overview">
+    <figcaption>Figure 6.1 — Pending Orders overview: KPIs and most-recent stock &amp; purchase activity</figcaption>
+  </figure>
+  <table>
+    <tr><th style="width:12%">No.</th><th>Button / Area</th><th>What it does</th></tr>
+    <tr><td><span class="mk">1</span></td><td>Quick actions (header)</td><td>Order Confirmation · Stock In (+) · Stock Out (−) · Avg Calculator — jump straight to that tab/form.</td></tr>
+    <tr><td><span class="mk">2</span></td><td>+ Vendor Order / Print Sheet / Export Excel</td><td>Create a purchase order · print current sheet · export register.</td></tr>
+    <tr><td><span class="mk">3</span></td><td>Sub-tabs</td><td><b>Overview</b> · <b>Stock In/Out</b> (challans) · <b>Avg (Average)</b> · <b>Vendor Pending Orders</b>.</td></tr>
+    <tr><td><span class="mk">4</span></td><td>KPI cards</td><td>Live counts: inward/outward entries, AVG, PO volume/value and balance payable.</td></tr>
+    <tr><td><span class="mk">5</span></td><td>Recent Stock In/Out list</td><td>Latest challans — “View All” opens the Stock In/Out tab.</td></tr>
+    <tr><td><span class="mk">6</span></td><td>Recent Vendor Orders</td><td>Latest purchase orders with due amount — “View All” opens Vendor Orders.</td></tr>
+  </table>
+
+  <h3>Stock In / Out challans (sub-tab)</h3>
+  <p>Record inward/outward challans with party, material, multi-size tally (Size × Pcs → Sq.Ft/CFT), vehicle &amp; driver, and drive partition. Every challan row supports <b>View PDF · Excel · WhatsApp · Edit · Delete</b> — use Edit to correct quantity/party after saving.</p>
+
+  <figure>
+    <img src="annotated/09-pending-avg.png" alt="AVG calculator">
+    <figcaption>Figure 6.2 — AVG Analysis: AVG = Weighted ÷ CFT, with one-tap fill from existing stock/PO records</figcaption>
+  </figure>
+  <table>
+    <tr><th style="width:12%">No.</th><th>Control</th><th>What it does</th></tr>
+    <tr><td><span class="mk">1</span></td><td>Sub-tabs</td><td>Switch between Overview / Stock In-Out / Avg / Vendor Orders.</td></tr>
+    <tr><td><span class="mk">2</span></td><td>Fill from Stock In</td><td>Pre-fills batch, material and CFT from your latest inward challan.</td></tr>
+    <tr><td><span class="mk">3</span></td><td>Fill from Vendor PO</td><td>Pre-fills from your latest vendor purchase order.</td></tr>
+    <tr><td><span class="mk">4</span></td><td>Calculated Result</td><td>Live AVG result as you type (₹/CFT etc.).</td></tr>
+    <tr><td><span class="mk">5</span></td><td>Weighted Value</td><td>Total ₹ value, kg weight, or weighted sum (numerator).</td></tr>
+    <tr><td><span class="mk">6</span></td><td>Volume in CFT</td><td>Total cubic feet (denominator).</td></tr>
+    <tr><td><span class="mk">7</span></td><td>Average Unit</td><td>₹/CFT (rate), Kg/CFT (density), Inches/CFT or Ratio.</td></tr>
+  </table>
+  <h3>How to save an AVG record</h3>
+  <ol>
+    <li>Fill Date, Batch Ref, Description, Weighted Value and CFT — the result updates live (4).</li>
+    <li>Pick the drive partition, add Notes, tap <b>Save AVG Record to Drive</b>. It appears in the register below with PDF/Excel/WhatsApp actions.</li>
+    <li><b>Edit:</b> pencil icon on any saved row → form re-opens in edit mode (banner + <i>Update AVG Record</i>) → save; the corrected AVG syncs everywhere. <b>Delete:</b> trash icon (confirmation asked).</li>
+  </ol>
+
+  <h3>Vendor Pending Orders (sub-tab)</h3>
+  <p>Create purchase orders (vendor, material with tally sizes, rate, advance paid). The register tracks <b>Total Amount</b> and <b>Balance Due</b>; rows support view/edit/delete/print/export exactly like challans. KPIs on the Overview (6) always reflect live PO totals.</p>
+</div>
+
+<!-- ================= 7 BILLING ================= -->
+<div class="chapter">
+  <h1 class="chapter-title"><span class="no">7.</span> Billing &amp; Invoices</h1>
+  <figure>
+    <img src="annotated/13-invoice-modal.png" alt="Create invoice">
+    <figcaption>Figure 7.1 — Generate Customer Bill: items auto-calculate Sq.Ft from L×W×Peace/144</figcaption>
+  </figure>
+  <table>
+    <tr><th style="width:12%">No.</th><th>Field / Button</th><th>How to fill it</th></tr>
+    <tr><td><span class="mk">1</span></td><td>Customer / Client Name *</td><td>Buyer name printed on the bill.</td></tr>
+    <tr><td><span class="mk">2</span></td><td>WhatsApp No (for PDF Bill)</td><td>Number the PDF will be sent to — 10 digits auto-gets +91.</td></tr>
+    <tr><td><span class="mk">3</span></td><td>Vehicle No + Transport/Driver</td><td>Type a letter to search your fleet; pick the vehicle or type manually.</td></tr>
+    <tr><td><span class="mk">4</span></td><td>+ Add Row</td><td>Adds another material line to the bill items table (5).</td></tr>
+    <tr><td><span class="mk">5</span></td><td>Material (saved stock)</td><td>Type the first letter to pick from saved stock — name, description &amp; specific auto-fill; still editable.</td></tr>
+    <tr><td><span class="mk">6</span></td><td>Length · Width · Peace · Sq.Ft · Rate</td><td>Enter L, W, Peace and Rate — Sq.Ft = L×W×Peace/144 and line Total calculate instantly. Quantity beyond available stock is blocked with an alert.</td></tr>
+    <tr><td><span class="mk">7</span></td><td>Apply GST on this Bill?</td><td><b>No (0%)</b> default, or Yes + enter GST % to add tax on the subtotal.</td></tr>
+    <tr><td><span class="mk">8</span></td><td>Totals box</td><td>Total Peace, Sq.Ft, Subtotal, Discount (editable), Grand Total — always live.</td></tr>
+    <tr><td><span class="mk">9</span></td><td>Issue &amp; Send to WhatsApp (PDF)</td><td>Issues the bill, downloads its micro-PDF, and opens WhatsApp to the customer — attach the downloaded PDF file in the chat.</td></tr>
+    <tr><td><span class="mk">10</span></td><td>Issue Bill</td><td>Issues and opens the printable bill preview (print / edit / share from History).</td></tr>
+  </table>
+  <h3>How to bill (step-by-step)</h3>
+  <ol>
+    <li>Dashboard → <b>+ Create Invoice</b>. Fill customer (1), WhatsApp number (2), address, date, payment method.</li>
+    <li>Set Vehicle/Transport (3) if dispatching now.</li>
+    <li>Add each material row (4–6): pick saved stock, enter Length, Width, Peace, Rate. Check Sq.Ft and Total per row.</li>
+    <li>Choose GST (7) if applicable, enter Discount if any, remarks.</li>
+    <li>Keep <b>“Automatically register stock-out dispatch”</b> ticked so inventory deducts instantly.</li>
+    <li>Tap <b>Issue Bill</b> (print) or <b>Issue &amp; Send to WhatsApp (PDF)</b> (9) — the PDF downloads automatically; attach it in the opened WhatsApp chat.</li>
+  </ol>
+  <h3>Managing bills afterwards</h3>
+  <p>Open <b>History</b> (Chapter 10): print any bill, edit it, or record payments — balance due and Paid/Partial/Unpaid status update everywhere. Every invoice PDF carries the Wixfox branding footer (Chapter 12).</p>
+</div>
+
+<!-- ================= 8 VEHICLES ================= -->
+<div class="chapter">
+  <h1 class="chapter-title"><span class="no">8.</span> Vehicle &amp; Fleet Management</h1>
+  <figure>
+    <img src="annotated/10-vehicles.png" alt="Vehicle management">
+    <figcaption>Figure 8.1 — Fleet cards: status, driver, capacity and one-tap dispatch controls</figcaption>
+  </figure>
+  <table>
+    <tr><th style="width:12%">No.</th><th>Button / Area</th><th>What it does</th></tr>
+    <tr><td><span class="mk">1</span></td><td>WhatsApp Fleet</td><td>Shares fleet status summary on WhatsApp.</td></tr>
+    <tr><td><span class="mk">2</span></td><td>Print Fleet / Export Fleet (Excel)</td><td>Printable fleet list / compressed Excel download.</td></tr>
+    <tr><td><span class="mk">3</span></td><td>+ Add New Vehicle</td><td>Form: vehicle number, type, driver + phone, capacity, status, destination, notes, drive partition.</td></tr>
+    <tr><td><span class="mk">4</span></td><td>Status tabs</td><td>All Fleet · Available · On Delivery · In Maintenance filters.</td></tr>
+    <tr><td><span class="mk">5</span></td><td>Card actions</td><td><b>Pass</b> = gate-pass PDF · <b>Excel</b> = vehicle sheet · <b>Edit</b> · <b>Delete</b>.</td></tr>
+    <tr><td><span class="mk">6</span></td><td>Change Status</td><td>One tap: <b>Available</b> → <b>Dispatch</b> (on delivery, with destination) → <b>Service</b> (maintenance). Status syncs to Dashboard &amp; History.</td></tr>
+  </table>
+  <p><b>How to dispatch:</b> find the vehicle card → tap <b>Dispatch</b> under Change Status → it flips to <i>On Delivery</i> everywhere instantly. When it returns, tap <b>Available</b>.</p>
+</div>
+
+<!-- ================= 9 DATA ================= -->
+<div class="chapter">
+  <h1 class="chapter-title"><span class="no">9.</span> DATA — Cloud Drives A–H + Recycle Bin</h1>
+  <figure>
+    <img src="annotated/11-data-drives.png" alt="DATA drives">
+    <figcaption>Figure 9.1 — Eight active drives share one secure 25 GB pool; Drive I is the recycle bin</figcaption>
+  </figure>
+  <table>
+    <tr><th style="width:12%">No.</th><th>Button / Area</th><th>What it does</th></tr>
+    <tr><td><span class="mk">1</span></td><td>Disaster Recovery Vault</td><td>Full backup/restore center (ZIP, Master JSON, cloud restore link) — see below.</td></tr>
+    <tr><td><span class="mk">2</span></td><td>Excel Manifest / CSV Manifest (Micro)</td><td>Download the complete file register — CSV is the micro-size option.</td></tr>
+    <tr><td><span class="mk">3</span></td><td>Drive Config</td><td>View partition names, labels and shared-pool capacity at a glance.</td></tr>
+    <tr><td><span class="mk">4</span></td><td>Upload Document</td><td>Attach a real file (PDF/image/Excel…): images auto-compress, then pick category + drive and save. The upload lands in that drive's cloud folder and appears here for everyone.</td></tr>
+    <tr><td><span class="mk">5</span></td><td>Simulate Full / Unlock</td><td>Test/dev tool: marks a drive full so saves auto-reroute to the next drive (A→…→H). If all drives are marked full, saves pause and the Boss gets an alarm email. <b>Reset Chain</b> (top-right of the dark panel) clears all marks.</td></tr>
+    <tr><td><span class="mk">6</span></td><td>Usage cards</td><td>Real per-drive usage (KB/MB) summed from actual records, against the shared 25 GB pool.</td></tr>
+  </table>
+  <h3>How to use drives day-to-day</h3>
+  <ol>
+    <li>You normally never “manage” drives: every voucher/invoice/challan you save is archived automatically to the current primary drive, and reroutes itself if needed.</li>
+    <li>Use the <b>filter tabs</b> (All Active 25 GB pool · Drive A…H · Recycle Bin Drive I) plus Search/Category to find any document; click a file to open its cloud link.</li>
+    <li><b>Delete</b> moves a file to <b>Drive I (Recycle Bin)</b> — restore it from there anytime, or permanently wipe the bin from the recycle view.</li>
+    <li><b>Disaster Recovery Vault:</b> download a full ZIP/JSON backup before major changes; to restore on any device, choose “Restore from Backup JSON” and pick the file — all modules re-populate instantly.</li>
+  </ol>
+  <div class="tip">The dark <b>Drive Chain</b> panel is a health/test panel. In daily use just leave it reset — the chain takes care of itself.</div>
+</div>
+
+<!-- ================= 10 HISTORY ================= -->
+<div class="chapter">
+  <h1 class="chapter-title"><span class="no">10.</span> History Vault — Audit Trail</h1>
+  <figure>
+    <img src="annotated/12-history.png" alt="History">
+    <figcaption>Figure 10.1 — Every bill, stock movement and vehicle trip in one chronological audit log</figcaption>
+  </figure>
+  <table>
+    <tr><th style="width:12%">No.</th><th>Control</th><th>What it does</th></tr>
+    <tr><td><span class="mk">1</span></td><td>Table Audit View / 3D Glass Folders</td><td>Switch between the detailed table and the visual folder vault.</td></tr>
+    <tr><td><span class="mk">2</span></td><td>Print Sheet</td><td>Prints the current filtered history.</td></tr>
+    <tr><td><span class="mk">3</span></td><td>Export History (Excel) / Focus to Today</td><td>Compressed Excel of the filtered log, or jump the filter to today only.</td></tr>
+    <tr><td><span class="mk">4</span></td><td>Storage Drive filter</td><td>Show only records archived to a chosen drive (A–H or Recycle).</td></tr>
+    <tr><td><span class="mk">5</span></td><td>Search + date chips</td><td>Search by name, invoice #, vehicle, material, driver or drive; chips filter All/Today/Yesterday/custom date.</td></tr>
+  </table>
+  <p>From any history row you can <b>print the invoice/voucher</b>, open its preview, or <b>delete the entry</b> (confirmation asked — the underlying stock/invoice is removed with it, so double-check first). The Boss Monitor on the Dashboard reads from this same trail.</p>
+</div>
+
+<!-- ================= 11 OC ================= -->
+<div class="chapter">
+  <h1 class="chapter-title"><span class="no">11.</span> Order Confirmation (OC)</h1>
+  <figure>
+    <img src="annotated/15-order-confirmation.png" alt="Order confirmation">
+    <figcaption>Figure 11.1 — Order Confirmation with auto number, drive selector, and the Wixfox branding block beside the signatory</figcaption>
+  </figure>
+  <table>
+    <tr><th style="width:12%">No.</th><th>Button / Area</th><th>What it does</th></tr>
+    <tr><td><span class="mk">1</span></td><td>Edit Details</td><td>Toggle the editable fields (customer, dates, terms, items).</td></tr>
+    <tr><td><span class="mk">2</span></td><td>Print / PDF</td><td>Browser-print the OC (PDF via your printer dialog) — includes the new Terms &amp; Conditions.</td></tr>
+    <tr><td><span class="mk">3</span></td><td>Excel (.xlsx)</td><td>Compressed Excel OC download.</td></tr>
+    <tr><td><span class="mk">4</span></td><td>WhatsApp</td><td>Downloads the OC PDF first, then opens WhatsApp — attach the PDF in the chat.</td></tr>
+    <tr><td><span class="mk">5</span></td><td>Save Drive</td><td>Archives the generated PDF into the chosen drive partition (real cloud upload).</td></tr>
+    <tr><td><span class="mk">6</span></td><td>Target Drive selector</td><td>Choose which drive (A–H) receives the saved OC; chain failover protects you.</td></tr>
+    <tr><td><span class="mk">7</span></td><td>OC No / Date / Delivery</td><td>OC number is auto-generated in one shared sequence for all devices (never duplicates).</td></tr>
+    <tr><td><span class="mk">8</span></td><td>Items table</td><td>Species, W×T×L, Pcs, CFT, Rate, Amount — totals (loading + taxes) compute below automatically.</td></tr>
+  </table>
+  <h3>How to create an OC (step-by-step)</h3>
+  <ol>
+    <li>Click <b>+ Order Confirmation (OC)</b> on the Dashboard (or OC Doc on any product row).</li>
+    <li>Edit Details (1): customer, state, delivery days, payment terms, and item rows (W/T/L/Pcs/CFT/Rate).</li>
+    <li>Pick the <b>target drive</b> (6), then <b>Save Drive</b> (5) to archive it, <b>WhatsApp</b> (4) to send the PDF, or <b>Print/PDF</b> (2).</li>
+  </ol>
+  <h3>Terms &amp; Conditions (current wording)</h3>
+  <ol>
+    <li>Rates quoted are Ex-Factory (godown) unless otherwise agreed in writing; loading charges extra as applicable.</li>
+    <li>Delivery timelines are indicative from confirmation of order/advance and subject to stock availability.</li>
+    <li>Payment must be made within the agreed credit period; overdue payments may attract interest and suspend further dispatches.</li>
+    <li>Quantity/size tolerance of ±5% is acceptable; billing will be as per actual measurement at dispatch.</li>
+    <li>Please inspect material at dispatch/delivery; claims, if any, must be raised within 48 hours with supporting documents.</li>
+    <li>Risk and responsibility transfer on dispatch; all disputes subject to Gandhidham (Kutch) jurisdiction.</li>
+  </ol>
+</div>
+
+<!-- ================= 12 SHARING ================= -->
+<div class="chapter">
+  <h1 class="chapter-title"><span class="no">12.</span> Sharing — PDF, Excel, CSV &amp; WhatsApp</h1>
+  <table>
+    <tr><th style="width:28%">Button</th><th>What happens</th></tr>
+    <tr><td>Issue &amp; Send to WhatsApp (PDF)</td><td>Bill is issued, its micro-PDF downloads to your device, WhatsApp opens on the customer's number — <b>attach the downloaded PDF file</b> in the chat and send.</td></tr>
+    <tr><td>WhatsApp (any module)</td><td>Always downloads/attaches the document PDF first, then opens WhatsApp with the message ready. Never sends a bare link.</td></tr>
+    <tr><td>Print / Print Sheet</td><td>Clean A4 print layout sized for office printing (tables fit width, headers repeat).</td></tr>
+    <tr><td>Export Excel (.xlsx)</td><td>Compressed spreadsheets that stay tiny in cloud storage — same branded headers as the app.</td></tr>
+    <tr><td>CSV Manifest (Micro)</td><td>Smallest register format — ideal for archiving large lists in DATA.</td></tr>
+    <tr><td>Save to Drive / Save Drive</td><td>Archives the generated PDF into the chosen drive partition with a live cloud link for the whole team.</td></tr>
+  </table>
+  <div class="ok"><b>File-size promise:</b> PDFs are text-vector micro files (≈2–6 KB) with the Wixfox footer (www.wixfox.com · +91 85110 83277); Excel is zip-compressed; photos auto-compress on upload. Your 25 GB pool goes a very long way.</div>
+</div>
+
+<!-- ================= 13 DAILY ================= -->
+<div class="chapter">
+  <h1 class="chapter-title"><span class="no">13.</span> Daily Routine &amp; Troubleshooting</h1>
+  <h2>Morning checklist (2 minutes)</h2>
+  <ol>
+    <li>Open the app, confirm your division (top-left), check Dashboard KPIs (7).</li>
+    <li>Boss: scan the Boss Monitor for yesterday's entries. Tap <b>Sync Now</b> if anything looks stale.</li>
+    <li>Stock In today's purchases (Inventory → Stock In) → dispatch sales (Stock Out / Create Invoice).</li>
+    <li>End of day: DATA → <b>Disaster Recovery Vault → Download backup ZIP</b> (weekly is enough).</li>
+  </ol>
+  <h2>Troubleshooting</h2>
+  <table>
+    <tr><th style="width:34%">Problem</th><th>Fix</th></tr>
+    <tr><td>OTP email not in Inbox</td><td>Check <b>All Mail / Promotions / Updates / Spam</b>. Open it once → <b>Report not spam</b>. Codes valid 15 min; resend if expired. Boss can use the WhatsApp “Notify” button on the OTP screen.</td></tr>
+    <tr><td>Login works on one device, not another</td><td>Use the <b>same email + password</b> everywhere (account is shared). On the new device, sign in once — your email then stays remembered there.</td></tr>
+    <tr><td>Data missing on another device</td><td>Wait ~30 seconds (auto-sync), tap <b>Sync Now</b>, or hard-refresh (Ctrl+Shift+R). All real entries sync; nothing is device-only.</td></tr>
+    <tr><td>Modal header looks cut off</td><td>Scroll <i>inside</i> the popup — headers are pinned by the viewport-safe layout. On small screens the popup body scrolls; the Close button stays reachable at its top.</td></tr>
+    <tr><td>“Insufficient stock” on a bill</td><td>Requested quantity exceeds available stock for a linked item — lower the quantity, add stock first, or untick auto stock-deduction if this bill is advance-only.</td></tr>
+    <tr><td>“All drives full” alarm</td><td>Every drive partition was marked full (test locks). DATA → <b>Reset Chain</b>, or Unlock Space on any drive. Real storage is the shared 25 GB pool — check usage cards.</td></tr>
+    <tr><td>Uploaded photo too large</td><td>Nothing to do — images auto-compress to max 1600 px JPEG on upload.</td></tr>
+    <tr><td>Forgot password</td><td>Login → Forgot Password → HQ-inbox OTP → set new password (Chapter 2).</td></tr>
+  </table>
+  <div class="warn"><b>Factory Reset (Reset button, top-right):</b> admin-only emergency button that wipes <i>all</i> records on every device. Never use it in daily work — take a Disaster Recovery backup first if you ever truly need a clean slate.</div>
+  <h2>Support</h2>
+  <p>This CRM was designed, built and is maintained by <b>Wixfox Technologies</b> — we build high-converting websites, apps &amp; CRM software that turn visitors into customers.</p>
+  <p><b>www.wixfox.com</b> &nbsp;|&nbsp; <b>+91 85110 83277</b></p>
+  <p class="small">Manual prepared December 2026 for delivery training. Screens show the live production application (Shashwat Woods division). Amounts/names in screenshots are training samples only.</p>
+</div>
+
+</body>
+</html>

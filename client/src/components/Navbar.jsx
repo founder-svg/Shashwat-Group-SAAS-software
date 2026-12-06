@@ -266,7 +266,7 @@ export default function Navbar({
               type="text"
               readOnly
               value={searchQuery}
-              placeholder="Search products, stock, fleet vehicles, and 4x cloud drives..."
+              placeholder="Search products, stock, fleet vehicles, and cloud drives..."
               className="w-full bg-transparent text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none font-medium truncate cursor-pointer select-none"
             />
 
@@ -423,7 +423,7 @@ export default function Navbar({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search wood products, plywood sheets, vehicle #, or 4x cloud drive files..."
+                placeholder="Search wood products, plywood sheets, vehicle #, or cloud drive files..."
                 className="w-full bg-transparent text-sm sm:text-base text-slate-900 placeholder:text-slate-400 focus:outline-none font-medium"
               />
 

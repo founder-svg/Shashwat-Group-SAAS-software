@@ -42,7 +42,6 @@ export default function Navbar({
   onFactoryReset,
   onOpenWhatsAppReport,
   onOpenOrderConfirmation,
-  onOpenCloudSync,
   onDeleteOwnAccount,
   inventory = [],
   vehicles = [],
@@ -325,22 +324,6 @@ export default function Navbar({
             </button>
           )}
 
-          {/* Cloud Database Multi-Device Sync Button */}
-          {onOpenCloudSync && (
-            <button
-              type="button"
-              onClick={onOpenCloudSync}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold transition shadow-xs cursor-pointer border ${
-                isConfigured
-                  ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200'
-                  : 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-200'
-              }`}
-              title={isConfigured ? 'Shared Team Cloud DB Connected (Click to manage or share sync link)' : 'Connect Shared Supabase Cloud DB for multi-device worker sync'}
-            >
-              {isConfigured ? <Cloud className="w-3.5 h-3.5" /> : <CloudOff className="w-3.5 h-3.5" />}
-              <span className="hidden xl:inline">{isConfigured ? 'Cloud Sync' : 'Setup Sync'}</span>
-            </button>
-          )}
 
           {/* Active Logged-in User Profile with Official Round Framed Shashwat Logo */}
           <div className="flex items-center space-x-2 pl-2 border-l border-[#E5D2CB]">

@@ -36,7 +36,6 @@ export default function Dashboard({
   avgEntries = [],
   onOpenStockMovement,
   onOpenOrderConfirmation,
-  onOpenCloudSync,
   onDeleteUserAccount,
   onRefreshData,
   setActiveTab
@@ -241,7 +240,7 @@ export default function Dashboard({
             </div>
             <div>
               <h4 className="text-base font-bold text-slate-900">
-                Cloud Drives Architecture (Cloudinary)
+                Cloud Drives Architecture
               </h4>
               <p className="text-xs text-slate-500">
                 8 Dedicated Active Storage Drives (Drive A–H) + 1 Dedicated Recycle Bin (Drive I)
@@ -374,7 +373,6 @@ export default function Dashboard({
         challans={challans}
         vendorOrders={vendorOrders}
         avgEntries={avgEntries}
-        onOpenCloudSync={onOpenCloudSync}
         onDeleteUserAccount={onDeleteUserAccount}
         onRefreshData={onRefreshData}
       />

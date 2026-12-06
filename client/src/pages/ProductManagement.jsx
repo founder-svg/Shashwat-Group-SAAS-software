@@ -1053,7 +1053,7 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
                     <input
                       type="text"
                       required
-                      placeholder="Enter new wood type (e.g. Burma Teak, Deodar)..."
+                      placeholder="Enter new wood type..."
                       value={category}
                       onChange={(e) => setCategory(e.target.value)}
                       className="w-full text-xs px-3 py-2 border border-[#BD5338] rounded-xl bg-amber-50/40 focus:outline-none focus:ring-2 focus:ring-[#BD5338]"

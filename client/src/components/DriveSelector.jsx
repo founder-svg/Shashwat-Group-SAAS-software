@@ -7,7 +7,7 @@ export default function DriveSelector({
   selectedDrive = null,
   onChange,
   label = 'Cloud Storage Target Drive',
-  helpText = 'Sequential failover chain: Drive A -> B -> C -> D -> E -> F -> G -> H. Files store in Cloudinary folders per drive.'
+  helpText = 'Sequential failover chain: Drive A -> B -> C -> D -> E -> F -> G -> H. Files store in secure cloud folders per drive.'
 }) {
   const [chainTick, setChainTick] = useState(0);
   const currentValue = selectedDrive || value || 'drive_a';
@@ -156,7 +156,7 @@ export default function DriveSelector({
                 <span className="text-[9px] font-bold text-slate-500">
                   {isFull ? 'Space 0 MB' : 'Available'}
                 </span>
-                <span className="text-[9px] font-mono text-slate-400">Cloudinary</span>
+                <span className="text-[9px] font-mono text-slate-400">Cloud Storage</span>
               </div>
             </button>
           );

@@ -1031,7 +1031,7 @@ export default function Inventory({
                     <input
                       type="text"
                       required
-                      placeholder="e.g. Burma Teak, Deodar, Spruce..."
+                      placeholder="e.g. Enter wood name..."
                       value={category}
                       onChange={(e) => setCategory(e.target.value)}
                       className="w-full text-xs px-3 py-2 border border-[#BD5338] rounded-lg bg-amber-50/40 focus:outline-none focus:ring-2 focus:ring-[#BD5338]"

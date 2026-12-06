@@ -34,7 +34,6 @@ export default function BossWorkMonitor({
   challans = [],
   vendorOrders = [],
   avgEntries = [],
-  onOpenCloudSync,
   onDeleteUserAccount,
   onRefreshData
 }) {
@@ -160,18 +159,16 @@ export default function BossWorkMonitor({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={onOpenCloudSync}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all border ${
+          <div
+            className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 border ${
               isConfigured
-                ? 'bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-100 border-emerald-400/40'
-                : 'bg-amber-500/20 hover:bg-amber-500/30 text-amber-100 border-amber-400/40'
+                ? 'bg-emerald-500/20 text-emerald-100 border-emerald-400/40'
+                : 'bg-amber-500/20 text-amber-100 border-amber-400/40'
             }`}
           >
             {isConfigured ? <Cloud className="w-4 h-4" /> : <CloudOff className="w-4 h-4" />}
-            <span>{isConfigured ? 'Shared Cloud DB Active' : 'Connect Shared Cloud DB'}</span>
-          </button>
+            <span>{isConfigured ? 'Team Sync Active' : 'Local Mode'}</span>
+          </div>
           {onRefreshData && (
             <button
               type="button"
@@ -192,16 +189,12 @@ export default function BossWorkMonitor({
           <div className="flex items-center gap-2">
             <CloudOff className="w-4 h-4 text-amber-600 shrink-0" />
             <span>
-              <strong>Local Device Mode:</strong> Connect Supabase Shared Cloud DB so workers&apos; laptops/phones sync every entry directly to Manan Sir&apos;s screen.
+              <strong>Team Sync:</strong> Entries are saved to the shared company database and appear for the whole team on every device.
             </span>
           </div>
-          <button
-            type="button"
-            onClick={onOpenCloudSync}
-            className="text-xs font-extrabold text-[#A84E24] hover:underline shrink-0 text-left"
-          >
-            Setup Cross-Device Cloud Sync →
-          </button>
+          <span className="text-xs font-bold text-[#A84E24] shrink-0">
+            Ask your administrator to enable team sync →
+          </span>
         </div>
       )}
 

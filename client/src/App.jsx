@@ -31,7 +31,6 @@ import PrintBillModal from './components/PrintBillModal';
 import WhatsAppModal from './components/WhatsAppModal';
 import PublicBillView from './components/PublicBillView';
 import OrderConfirmationModal from './components/OrderConfirmationModal';
-import CloudSyncModal from './components/CloudSyncModal';
 import { clientMicroPdf } from './utils/microPdfGenerator';
 import { formatWhatsAppMessage } from './utils/whatsappUtils';
 
@@ -128,7 +127,6 @@ export default function App() {
   const [loading, setLoading] = useState(true);
 
   // Modal states
-  const [isCloudSyncOpen, setIsCloudSyncOpen] = useState(false);
   const [isInvoiceModalOpen, setIsInvoiceModalOpen] = useState(false);
   const [invoiceToEdit, setInvoiceToEdit] = useState(null);
   const [isStockModalOpen, setIsStockModalOpen] = useState(false);
@@ -745,8 +743,7 @@ export default function App() {
         onLogout={handleLogout}
         onFactoryReset={handleFactoryReset}
         onOpenWhatsAppReport={() => setGlobalWhatsAppReport(true)}
-        onOpenOrderConfirmation={handleOpenOrderConfirmation}
-        onOpenCloudSync={() => setIsCloudSyncOpen(true)}
+        onOpenOrderConfirmation={handleOpenOrderConfirmation}
         onDeleteOwnAccount={handleDeleteUserAccount}
         inventory={inventory}
         vehicles={vehicles}
@@ -788,8 +785,7 @@ export default function App() {
                   vendorOrders={vendorOrders}
                   avgEntries={avgEntries}
                   onOpenStockMovement={openStockModal}
-                  onOpenOrderConfirmation={handleOpenOrderConfirmation}
-                  onOpenCloudSync={() => setIsCloudSyncOpen(true)}
+                  onOpenOrderConfirmation={handleOpenOrderConfirmation}
                   onDeleteUserAccount={handleDeleteUserAccount}
                   onRefreshData={loadAllData}
                   setActiveTab={setActiveTab}
@@ -935,11 +931,6 @@ export default function App() {
       />
 
       {/* Shared Team Cloud Database Setup Modal */}
-      <CloudSyncModal
-        isOpen={isCloudSyncOpen}
-        onClose={() => setIsCloudSyncOpen(false)}
-        onSynced={() => loadAllData()}
-      />
 
       {/* Direct WhatsApp PDF Dispatch Modal */}
       {whatsAppModalInvoice && (

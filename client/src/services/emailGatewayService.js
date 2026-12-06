@@ -216,7 +216,7 @@ async function postToGas(gasUrl, payload) {
     return {
       ok: false,
       provider: 'google_apps_script',
-      error: parsed?.error || `Google Apps Script HTTP ${response.status}. Confirm Web App access is set to "Anyone".`
+      error: parsed?.error || `Email service HTTP ${response.status}. Confirm Web App access is set to "Anyone".`
     };
   }
   return {
@@ -321,15 +321,15 @@ export const emailGatewayService = {
       return {
         ok: false,
         provider: 'google_apps_script',
-        error: 'Enter a valid Google Apps Script Web App URL ending in /exec'
+        error: 'Enter a valid email relay URL ending in /exec'
       };
     }
     try {
       return await postToGas(cleanUrl, {
         action: 'test',
-        subject: '॥ श्री गणेशाय नमः ॥ Shashwat Group CRM - Google Apps Script Connected Successfully',
+        subject: '॥ श्री गणेशाय नमः ॥ Shashwat Group CRM - Email Relay Connected Successfully',
         textBody:
-          `Jay Ganesh!\n\nYour Google Apps Script OTP & Cloud Alert relay is connected and working.\n` +
+          `Jay Ganesh!\n\nYour OTP & Cloud Alert email relay is connected and working.\n` +
           `Time: ${new Date().toLocaleString('en-IN')}\n` +
           `Official Approver Inbox: ${DEFAULT_OFFICIAL_APPROVER}`,
         htmlBody: buildOtpHtmlBody({
@@ -338,7 +338,7 @@ export const emailGatewayService = {
           applicantFullName: 'Shashwat CRM System Check',
           applicantEmail: DEFAULT_OFFICIAL_APPROVER,
           phone: 'Verified Web App Relay',
-          role: 'Google Apps Script (100% Free)',
+          role: 'Email Relay',
           firmName: 'Shashwat Group SaaS CRM'
         })
       });
@@ -346,7 +346,7 @@ export const emailGatewayService = {
       return {
         ok: false,
         provider: 'google_apps_script',
-        error: e?.message || 'Network error testing Google Apps Script relay'
+        error: e?.message || 'Network error testing email relay'
       };
     }
   },
@@ -363,7 +363,7 @@ export const emailGatewayService = {
         htmlBody: `<pre style="font-family:Consolas,monospace;font-size:13px;background:#FFF7ED;border:2px solid #DC2626;padding:16px;border-radius:12px;">${textBody}</pre>`
       });
     } catch (e) {
-      return { ok: false, error: e?.message || 'Failed sending alarm via Google Apps Script' };
+      return { ok: false, error: e?.message || 'Failed sending alarm via email relay' };
     }
   },
 

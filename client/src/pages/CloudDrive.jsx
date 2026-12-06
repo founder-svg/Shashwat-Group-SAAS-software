@@ -531,7 +531,7 @@ export default function CloudDrive({
             type="button"
             onClick={() => setIsDriveConfigOpen(true)}
             className="inline-flex items-center gap-1.5 px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition border border-slate-300 cursor-pointer shadow-xs"
-            title="Configure cloud drive partitions (Cloudinary folders A-H + Recycle)"
+            title="Configure cloud drive partitions (secure cloud folders A-H + Recycle)"
           >
             <Settings className="w-3.5 h-3.5 text-slate-600" />
             <span>Drive Config</span>
@@ -635,8 +635,8 @@ export default function CloudDrive({
                   </p>
 
                   <div className="mt-2 text-[10px] font-mono text-slate-400 space-y-0.5">
-                    <p className="truncate">Acc: {d.email}</p>
-                    <p>Allocation: Shared 25 GB Cloudinary pool</p>
+                    <p className="truncate">Secure cloud partition</p>
+                    <p>Allocation: Shared 25 GB cloud pool</p>
                   </div>
                 </div>
 
@@ -1512,7 +1512,7 @@ export default function CloudDrive({
 
             <form onSubmit={handleUploadSubmit} className="space-y-4 mt-4 text-xs">
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Attach Real File (uploads to Cloudinary + cloud record)</label>
+                <label className="block font-bold text-slate-700 mb-1">Attach Real File (uploads to secure cloud + record)</label>
                 <input
                   type="file"
                   accept=".pdf,image/*,.xlsx,.xls,.doc,.docx,.zip,.txt"
@@ -1528,8 +1528,8 @@ export default function CloudDrive({
                 />
                 <p className="text-[10px] text-slate-500 mt-1">
                   {uploadFile
-                    ? `Selected: ${uploadFile.name} (${(uploadFile.size / 1024).toFixed(1)} KB) — will upload to Cloudinary folder “Shashwat-CRM/${uploadCategory}”.`
-                    : 'Optional: choosing a file uploads its real bytes to Cloudinary (images auto-compressed). Leaving it empty creates a cloud-synced record only.'}
+                    ? `Selected: ${uploadFile.name} (${(uploadFile.size / 1024).toFixed(1)} KB) — will upload to secure cloud folder “Shashwat-CRM/${uploadCategory}”.`
+                    : 'Optional: choosing a file uploads its real bytes to secure cloud (images auto-compressed). Leaving it empty creates a cloud-synced record only.'}
                 </p>
               </div>
 
@@ -1722,7 +1722,7 @@ export default function CloudDrive({
 
             <div className="my-4 space-y-4 text-xs">
               <p className="text-slate-600">
-                Files are distributed across <strong>8 active drive partitions (A–H, 25 GB pool quota each)</strong> with automatic chain failover, plus <strong>Drive I</strong> as the dedicated Recycle Bin. Each partition maps to its own cloud folder (`shashwat-crm/&lt;drive&gt;/&lt;category&gt;/` on Cloudinary, falling back to Supabase Storage) — the provider's total pool (Cloudinary 25 GB free) is shared across all partitions.
+                Files are distributed across <strong>8 active drive partitions (A–H, 25 GB pool quota each)</strong> with automatic chain failover, plus <strong>Drive I</strong> as the dedicated Recycle Bin. Each partition maps to its own secure cloud folder — the total pool (25 GB) is shared across all partitions.
               </p>
 
               <div className="space-y-3">
@@ -1742,15 +1742,9 @@ export default function CloudDrive({
                       </span>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
-                      <div>
-                        <span className="text-slate-500 block">Partition Email (display):</span>
-                        <span className="font-mono font-semibold text-slate-800">{d.email}</span>
-                      </div>
-                      <div>
-                        <span className="text-slate-500 block">Cloud Folder Path:</span>
-                        <span className="font-mono text-slate-600 truncate block">{d.folder_id}</span>
-                      </div>
+                    <div className="text-[11px]">
+                      <span className="text-slate-500">Capacity:</span>{' '}
+                      <span className="font-mono font-semibold text-slate-800">{d.total_gb} GB pool (shared)</span>
                     </div>
                   </div>
                 ))}

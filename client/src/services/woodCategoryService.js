@@ -1,8 +1,8 @@
 // Shared Wood Types & Categories Registry across Product Management, Inventory, Billing & Pending Orders
 import { supabase, isConfigured } from '../config/supabaseClient';
 
-const STORAGE_KEY = 'shashwat_wood_categories_v1';
-const REMOVED_KEY = 'shashwat_wood_categories_removed_v1';
+const STORAGE_KEY = 'shashwat_wood_categories_v2';
+const REMOVED_KEY = 'shashwat_wood_categories_removed_v2';
 
 function pushCategoriesToCloud(list) {
   if (!isConfigured || !supabase || !Array.isArray(list)) return;
@@ -21,32 +21,7 @@ function pushCategoriesToCloud(list) {
     .catch(() => {});
 }
 
-const DEFAULT_CATEGORIES = [
-  // Wood / Timber Varieties
-  { id: 'cat-teak', name: 'Teak Wood (Sagwan)', nature: 'wood', kept: true, isCustom: false },
-  { id: 'cat-pine', name: 'Pine Wood (Imported)', nature: 'wood', kept: true, isCustom: false },
-  { id: 'cat-nz-pine', name: 'NZ Pine', nature: 'wood', kept: true, isCustom: false },
-  { id: 'cat-sal', name: 'Sal Wood', nature: 'wood', kept: true, isCustom: false },
-  { id: 'cat-sheesham', name: 'Sheesham (Rosewood)', nature: 'wood', kept: false, isCustom: false },
-  { id: 'cat-babool', name: 'Babool (Acacia)', nature: 'wood', kept: false, isCustom: false },
-  { id: 'cat-meranti', name: 'Meranti Hardwood', nature: 'wood', kept: false, isCustom: false },
-  { id: 'cat-planks', name: 'Hardwood Sawn Planks', nature: 'wood', kept: false, isCustom: false },
-  { id: 'cat-battens', name: 'Softwood Timber Battens', nature: 'wood', kept: false, isCustom: false },
-  { id: 'cat-logs', name: 'Round Timber Logs', nature: 'wood', kept: false, isCustom: false },
-  { id: 'cat-beams', name: 'Wooden Beams & Scantlings', nature: 'wood', kept: false, isCustom: false },
-  { id: 'cat-general', name: 'General Timber', nature: 'wood', kept: false, isCustom: false },
-
-  // Plywood / Engineered Panel Varieties (for Ashapura Division)
-  { id: 'cat-bwp', name: 'Marine Plywood (BWP - 710)', nature: 'plywood', kept: true, isCustom: false },
-  { id: 'cat-mr', name: 'Commercial Plywood (MR - 303)', nature: 'plywood', kept: true, isCustom: false },
-  { id: 'cat-doors', name: 'Flush Doors (Pine/Hardwood Core)', nature: 'plywood', kept: true, isCustom: false },
-  { id: 'cat-bwr', name: 'Boiling Water Resistant (BWR - 303)', nature: 'plywood', kept: false, isCustom: false },
-  { id: 'cat-calibrated', name: 'Calibrated Plywood', nature: 'plywood', kept: false, isCustom: false },
-  { id: 'cat-blockboard', name: 'Blockboards (Pine/Hardwood)', nature: 'plywood', kept: false, isCustom: false },
-  { id: 'cat-shuttering', name: 'Shuttering Film-Faced Plywood', nature: 'plywood', kept: false, isCustom: false },
-  { id: 'cat-mdf', name: 'MDF / HDF Engineered Boards', nature: 'plywood', kept: false, isCustom: false },
-  { id: 'cat-veneers', name: 'Architectural Laminates & Veneers', nature: 'plywood', kept: false, isCustom: false },
-];
+const DEFAULT_CATEGORIES = []; // No pre-loaded wood types - customer adds their own via the Wood Types button.
 
 function notifyChange() {
   if (typeof window !== 'undefined') {

@@ -515,11 +515,11 @@ export const authService = {
       const detail = firstErr.error || 'Email gateway did not accept the OTP request.';
       if (firstErr.needsActivation) {
         throw new Error(
-          `OTP not sent (${detail}). Click "Connect Google Apps Script OTP (Free)" below to connect info@shashwatashapurawoods.com via Apps Script (works across GitHub Pages, localhost & Windows Desktop App).`
+          `OTP not sent (${detail}). Click "please ask the admin desk to check the email service and try again.`
         );
       }
       throw new Error(
-        `OTP email failed to deliver (${detail}). Click "Connect Google Apps Script OTP (Free)" below to paste your Google Apps Script Web App URL.`
+        `OTP email failed to deliver (${detail}). Please ask the admin desk to check the email service and try again.`
       );
     }
 

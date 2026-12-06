@@ -56,12 +56,6 @@ export default function WoodCategoryManagerModal({
     }
   };
 
-  const handleReset = () => {
-    if (window.confirm('Restore default Shashwat Woods & Timber categories?')) {
-      woodCategoryService.resetDefaults();
-      refresh();
-    }
-  };
 
   // Compute stock stats per category name
   const getStatsForCategory = (catName) => {
@@ -118,15 +112,6 @@ export default function WoodCategoryManagerModal({
               <Sparkles className="w-3.5 h-3.5 text-[#BD5338]" />
               <span>Add New Wood / Timber Variety to Stock Catalog</span>
             </label>
-            <button
-              type="button"
-              onClick={handleReset}
-              className="text-[11px] font-bold text-slate-500 hover:text-[#BD5338] inline-flex items-center gap-1 cursor-pointer"
-              title="Restore default wood types"
-            >
-              <RotateCcw className="w-3 h-3" />
-              <span>Restore Defaults</span>
-            </button>
           </div>
 
           <div className="flex flex-col sm:flex-row gap-2">
@@ -135,7 +120,7 @@ export default function WoodCategoryManagerModal({
               required
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
-              placeholder="e.g. Burma Teak, African Mahogany, Deodar, Gurjan, Spruce Pine..."
+              placeholder="Enter wood type name..."
               className="flex-1 text-xs px-3 py-2.5 bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#BD5338] font-medium"
             />
             {isAshapura && (

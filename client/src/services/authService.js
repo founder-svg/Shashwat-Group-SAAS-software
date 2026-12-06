@@ -256,6 +256,15 @@ export const authService = {
         (u) => u && !revoked.has(String(u.email || '').toLowerCase())
       );
       localStorage.setItem(REGISTERED_USERS_KEY, JSON.stringify(merged));
+      // Self-healing backfill: push any local-only accounts (e.g. created before
+      // the cloud table existed, or whose first cloud save failed) so the same
+      // login works on other devices/browsers after the next sync.
+      const cloudEmails = new Set((data || []).map((ru) => String(ru.email || '').toLowerCase()));
+      merged.forEach((u) => {
+        if (u && u.email && !cloudEmails.has(u.email.toLowerCase())) {
+          this.saveUserToCloud(u).catch(() => {});
+        }
+      });
       return merged;
     } catch (e) {
       return local;

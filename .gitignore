@@ -29,9 +29,14 @@ docs/assets/
 docs/index.html
 docs/404.html
 docs/_redirects
-# NOTE: root index.html / assets/ / 404.html ARE tracked on purpose for now -
-# GitHub Pages is currently set to branch/root source. After switching Pages
-# source to "GitHub Actions" (see docs/LIVE-SETUP.md), these can be removed.
+# Root build copies are ignored now that GitHub Pages source = GitHub Actions
+# (the workflow builds client/dist and deploys that artifact directly).
+/assets/
+/icons/
+/index.html
+/404.html
+/manifest.webmanifest
+/sw.js
 
 # Private customer documents (kept locally, never committed)
 private-documents/

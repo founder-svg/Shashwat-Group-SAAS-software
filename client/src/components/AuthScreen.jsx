@@ -37,11 +37,23 @@ export default function AuthScreen({ firm, onBackToFirms, onLoginSuccess, initia
   const [lastName, setLastName] = useState('');
   const [role, setRole] = useState(EMPLOYEE_ROLES[0] || 'Worker / Data Entry Operator');
   const [phone, setPhone] = useState('');
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(() => {
+    try { return localStorage.getItem('shashwat_remembered_login_email') || ''; } catch (e) { return ''; }
+  });
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [approverChoice, setApproverChoice] = useState('info'); // Single official approver: info@shashwatashapurawoods.com
   const [rememberMe, setRememberMe] = useState(true);
+
+  // Persist/clear the remembered login email (email only - never the password;
+  // passwords are left to the browser/OS password manager via autocomplete).
+  const persistRememberedLogin = (loginEmail) => {
+    try {
+      const clean = String(loginEmail || '').trim().toLowerCase();
+      if (rememberMe && clean) localStorage.setItem('shashwat_remembered_login_email', clean);
+      else localStorage.removeItem('shashwat_remembered_login_email');
+    } catch (e) {}
+  };
 
   // OTP states
   const [otpCode, setOtpCode] = useState('');
@@ -110,7 +122,7 @@ export default function AuthScreen({ firm, onBackToFirms, onLoginSuccess, initia
       setDispatchDetails(details);
       setTimer(60);
       setOtpCode('');
-      setInfoMsg(`Approval OTP sent strictly to ${details.targetEmails.join(' & ')} (NOT to ${email}). Request the 6-digit code from Manan Sir / Admin Desk.`);
+      setInfoMsg(`Approval OTP sent strictly to ${details.targetEmails.join(' & ')} (NOT to ${email}). Ask Manan Sir / HQ Desk for the code — Gmail may place it under All Mail or the Promotions/Updates tab, not only Primary Inbox.`);
       setMode('otp_signup');
     } catch (err) {
       setErrorMsg(err.message || 'Failed to dispatch verification code. Please try again.');
@@ -151,6 +163,7 @@ export default function AuthScreen({ firm, onBackToFirms, onLoginSuccess, initia
         firm
       );
 
+      persistRememberedLogin(email);
       setInfoMsg('Account approved & created successfully! Opening Shashwat Group CRM...');
       setTimeout(() => {
         onLoginSuccess(newUser, firm);
@@ -175,6 +188,7 @@ export default function AuthScreen({ firm, onBackToFirms, onLoginSuccess, initia
     setLoading(true);
     try {
       const user = await authService.authenticate(email, password, firm);
+      persistRememberedLogin(email);
       setInfoMsg(`Welcome back, ${user.name}! Opening command center...`);
       setTimeout(() => {
         onLoginSuccess(user, firm);
@@ -399,6 +413,8 @@ export default function AuthScreen({ firm, onBackToFirms, onLoginSuccess, initia
                   <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
                   <input
                     type="email"
+                    name="username"
+                    autoComplete="username"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
@@ -425,6 +441,8 @@ export default function AuthScreen({ firm, onBackToFirms, onLoginSuccess, initia
                   <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
                   <input
                     type={showPassword ? 'text' : 'password'}
+                    name="password"
+                    autoComplete="current-password"
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
@@ -447,10 +465,15 @@ export default function AuthScreen({ firm, onBackToFirms, onLoginSuccess, initia
                   <input
                     type="checkbox"
                     checked={rememberMe}
-                    onChange={(e) => setRememberMe(e.target.checked)}
+                    onChange={(e) => {
+                      setRememberMe(e.target.checked);
+                      if (!e.target.checked) {
+                        try { localStorage.removeItem('shashwat_remembered_login_email'); } catch (err) {}
+                      }
+                    }}
                     className="rounded border-[#E5D2CB] text-[#BD5338] focus:ring-[#BD5338]"
                   />
-                  <span>Keep me signed in</span>
+                  <span>Remember my email on this device</span>
                 </label>
                 <span className="text-[10px] font-mono text-slate-400">v2.4 Secured</span>
               </div>
@@ -699,7 +722,7 @@ export default function AuthScreen({ firm, onBackToFirms, onLoginSuccess, initia
                   ))}
                 </div>
                 <p className="text-[10px] text-slate-500 mt-1.5 leading-snug">
-                  Applicant: <strong>{firstName} {lastName}</strong> ({email}). Ask Manan Sir / HQ Desk for the 6-digit code from sender <strong>Shashwat Group CRM Security</strong> (valid 15 min).
+                  Applicant: <strong>{firstName} {lastName}</strong> ({email}). Ask Manan Sir / HQ Desk for the 6-digit code (valid 15 min). If he cannot see it in the Primary Inbox, it is usually under Gmail <strong>All Mail</strong> or the <strong>Promotions/Updates</strong> tab — opening it once and tapping <strong>“Report not spam”</strong> makes future codes land in the Inbox.
                 </p>
               </div>
 
@@ -737,7 +760,7 @@ export default function AuthScreen({ firm, onBackToFirms, onLoginSuccess, initia
                   )}
                 </div>
                 <p className="text-[10px] text-slate-400">
-                  Sent via {dispatchDetails?.provider === 'google_apps_script' ? 'Google Apps Script' : 'Mail Relay'} at {dispatchDetails?.sentAt || 'just now'} to info@shashwatashapurawoods.com (check Inbox / Updates / Spam).
+                  Sent via {dispatchDetails?.provider === 'google_apps_script' ? 'Google Apps Script' : 'Mail Relay'} at {dispatchDetails?.sentAt || 'just now'} to info@shashwatashapurawoods.com (check All Mail / Promotions / Updates / Spam — Gmail often files automatic mail there first).
                 </p>
               </div>
 

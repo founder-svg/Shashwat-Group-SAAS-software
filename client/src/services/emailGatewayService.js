@@ -179,28 +179,23 @@ export function getShareableOtpConfigLink() {
 }
 
 function buildOtpHtmlBody({ actionLabel, code, applicantFullName, applicantEmail, phone, role, firmName }) {
+  // Intentionally simple/plain HTML (deliverability: heavily-styled OTP mail
+  // is frequently filed by Gmail under Promotions/All Mail instead of Inbox).
   return `
-    <div style="font-family:Segoe UI,Arial,sans-serif;max-width:520px;margin:0 auto;border:2px solid #BD5338;border-radius:16px;overflow:hidden;background:#FAF6F3;">
-      <div style="background:linear-gradient(135deg,#23120B,#8A341E);color:#fff;padding:18px 22px;text-align:center;">
-        <div style="font-size:12px;letter-spacing:2px;color:#F7D6CB;font-weight:700;">॥ श्री गणेशाय नमः ॥</div>
-        <h2 style="margin:6px 0 0;font-size:18px;letter-spacing:0.5px;">Shashwat Group SaaS CRM</h2>
-        <div style="font-size:12px;color:#FDE68A;margin-top:4px;">${actionLabel}</div>
-      </div>
-      <div style="padding:22px;background:#ffffff;">
-        <p style="font-size:13px;color:#334155;margin-top:0;">Namaste Admin Desk,</p>
-        <p style="font-size:13px;color:#334155;">A team member has requested <strong>${actionLabel}</strong> for <strong>${firmName}</strong>:</p>
-        <div style="background:#FDF7F5;border:1px solid #E5D2CB;border-radius:12px;padding:12px 14px;font-size:12px;color:#1E293B;line-height:1.7;">
-          <div><strong>Name:</strong> ${applicantFullName}</div>
-          <div><strong>Email:</strong> ${applicantEmail}</div>
-          <div><strong>Phone:</strong> ${phone || 'Not provided'}</div>
-          <div><strong>Role:</strong> ${role}</div>
-        </div>
-        <div style="margin:20px 0;text-align:center;background:#FAF6F3;border:2px dashed #BD5338;border-radius:14px;padding:16px;">
-          <div style="font-size:11px;text-transform:uppercase;letter-spacing:1.5px;color:#8A341E;font-weight:700;">6-Digit Approval OTP</div>
-          <div style="font-size:32px;font-weight:900;letter-spacing:8px;color:#BD5338;margin-top:6px;font-family:monospace;">${code}</div>
-          <div style="font-size:11px;color:#64748B;margin-top:6px;">Valid for 10 minutes. Share ONLY with verified staff.</div>
-        </div>
-      </div>
+    <div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;background:#ffffff;color:#222222;">
+      <p style="font-size:14px;">॥ श्री गणेशाय नमः ॥</p>
+      <h2 style="font-size:17px;margin:6px 0;">Shashwat Group SaaS CRM</h2>
+      <p style="font-size:13px;">Namaste Admin Desk,</p>
+      <p style="font-size:13px;">A team member has requested <strong>${actionLabel}</strong> for <strong>${firmName}</strong>:</p>
+      <p style="font-size:13px;line-height:1.7;">
+        Name: ${applicantFullName}<br>
+        Email: ${applicantEmail}<br>
+        Phone: ${phone || 'Not provided'}<br>
+        Role: ${role}
+      </p>
+      <p style="font-size:13px;">Approval code (valid 15 minutes, share only with this verified staff member):</p>
+      <p style="font-size:28px;font-weight:bold;font-family:monospace;letter-spacing:6px;margin:10px 0;">${code}</p>
+      <p style="font-size:12px;color:#555555;">If you did not expect this, please ignore this email.</p>
     </div>
   `;
 }
@@ -291,7 +286,7 @@ async function sendViaFormSubmit(cfg, emailPayload) {
       Applicant_Phone: emailPayload.phone || 'Not provided',
       Requested_Role: emailPayload.role,
       Approval_OTP_Code: emailPayload.code,
-      Security_Notice: 'Valid for 10 minutes. Share this 6-digit code ONLY with the verified staff member above.',
+      Security_Notice: 'Valid for 15 minutes. Share this 6-digit code ONLY with the verified staff member above.',
       message: emailPayload.textBody
     })
   });
@@ -408,7 +403,10 @@ export const emailGatewayService = {
     role
   }) {
     const cfg = getEmailGatewayConfig();
-    const subject = `Shashwat Group - ${actionLabel} Code: ${code} (${applicantFullName})`;
+    // NOTE: keep the OTP code OUT of the subject line - verification-code
+    // subjects are a common phishing pattern and Gmail files them under
+    // Promotions/All Mail instead of the Primary Inbox.
+    const subject = `Shashwat Group CRM - ${actionLabel} for ${applicantFullName}`;
     const textBody =
       `Namaste,\n\nA team member requested ${actionLabel} in Shashwat Group CRM.\n\n` +
       `Applicant Details:\n` +

@@ -12,6 +12,10 @@
 //    - Who has access: "Anyone"
 // 5. Click "Deploy" -> Authorize Gmail access once ("Allow")
 // 6. Copy the Web App URL (ends with /exec) and paste it inside Shashwat CRM
+// 7. IMPORTANT (Drive uploads): select "testDriveUpload" from the function
+//    dropdown at the top and click Run ONCE, then click "Allow" on Google's
+//    Drive permission screen. Deploying alone does NOT grant Drive access -
+//    without this step drive_upload fails with a permission error.
 // ==============================================================================
 
 var OFFICIAL_HQ_EMAIL = 'info@shashwatashapurawoods.com';
@@ -94,7 +98,7 @@ function doPost(e) {
       subject: subject,
       body: textBody,
       htmlBody: htmlBody,
-      name: 'Shashwat Group'
+      name: 'Shashwat Group CRM'
     });
 
     return ContentService
@@ -115,4 +119,22 @@ function doPost(e) {
       }))
       .setMimeType(ContentService.MimeType.JSON);
   }
+}
+
+// ONE-TIME OWNER AUTHORIZATION TEST:
+// In the Apps Script editor, select this function from the dropdown and click
+// Run once. Google will ask to allow Drive access - click Allow. After that,
+// the Web App drive_upload action (used by the CRM) works for everyone.
+function testDriveUpload() {
+  var text = 'Shashwat Group CRM Google Drive setup test. You can delete this file.';
+  var bytes = Utilities.newBlob(text, 'text/plain', 'crm-setup-test-delete-me.txt').getBytes();
+  var blob = Utilities.newBlob(bytes, 'text/plain', 'crm-setup-test-delete-me.txt');
+  var roots = DriveApp.getFoldersByName('Shashwat-CRM');
+  var root = roots.hasNext() ? roots.next() : DriveApp.createFolder('Shashwat-CRM');
+  var subs = root.getFoldersByName('Operations');
+  var sub = subs.hasNext() ? subs.next() : root.createFolder('Operations');
+  var created = sub.createFile(blob);
+  created.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  Logger.log('Drive test file created: ' + created.getUrl());
+  return created.getUrl();
 }

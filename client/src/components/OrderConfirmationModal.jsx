@@ -70,7 +70,8 @@ export default function OrderConfirmationModal({
   useEffect(() => {
     if (isOpen && !wasOpenRef.current) {
       wasOpenRef.current = true;
-      const generatedNo = initialData.ocNumber || orderConfirmationEngine.generateOcNumber();
+      (async () => {
+      const generatedNo = initialData.ocNumber || await orderConfirmationEngine.generateOcNumber();
       const todayStr = initialData.ocDate || new Date().toISOString().split('T')[0];
       setOcNumber(generatedNo);
       setOcDate(todayStr);
@@ -97,6 +98,7 @@ export default function OrderConfirmationModal({
           amount: Number(it.amount || 0)
         })));
       }
+      })();
     } else if (!isOpen) {
       wasOpenRef.current = false;
     }

@@ -343,6 +343,23 @@ export default function InvoiceModal({
       return;
     }
 
+    // Oversell guard (new invoices with auto stock deduction): quantity per
+    // line must not exceed available stock of the linked inventory item.
+    if (!invoiceToEdit && autoDeductStock) {
+      for (const it of items) {
+        if (!it.itemId) continue;
+        const linked = (inventoryItems || []).find(inv => inv.id === it.itemId);
+        if (!linked) continue;
+        const unitKey = String(linked.unit || '').toLowerCase();
+        const wantsSqft = ['sqft', 'sq.ft', 'cft'].includes(unitKey);
+        const wanted = wantsSqft ? (Number(it.sqft) || 0) : (Number(it.pieces) || 0);
+        if (wanted > Number(linked.current_stock || 0)) {
+          alert(`Insufficient stock for "${linked.name}": available ${linked.current_stock} ${linked.unit}, requested ${wanted}. Lower the quantity or turn off auto stock deduction.`);
+          return;
+        }
+      }
+    }
+
     const formattedItems = items.map(it => ({
       itemId: it.itemId || null,
       vehicleNo: (it.vehicleNo || vehicleNo || '').trim(),

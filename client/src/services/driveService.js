@@ -782,6 +782,23 @@ export const driveService = {
     return d || MULTI_DRIVES[0];
   },
 
+  // Save a generated document record (used by Order Confirmation engine).
+  // Accepts the legacy payload shape {file_name/name, file_size_kb,
+  // folder_category, notes} plus optional fileBlob for a real cloud upload.
+  // Returns the saved file record (with drive_id) or null on failure.
+  async saveGeneratedDoc(payload = {}, preferredDrive = null) {
+    const result = await this.addFileRecord({
+      fileName: payload.file_name || payload.name || 'document.pdf',
+      folderCategory: payload.folder_category || payload.folderCategory || 'Operations',
+      fileSizeKB: payload.file_size_kb || payload.fileSizeKB || 5,
+      driveId: preferredDrive || payload.drive_id || payload.driveId || null,
+      title: payload.notes || payload.title || payload.file_name || payload.name,
+      fileBlob: payload.fileBlob || payload.blob || null,
+      mimeType: payload.mimeType || null
+    });
+    return result?.data || null;
+  },
+
   async syncCrmRecord({ fileName, folderCategory = 'Operations', fileSizeKB = 4.5, driveId, title, fileBlob = null, mimeType = null }) {
     const targetDrive = driveId || driveService.getDefaultTargetDrive();
     return await driveService.addFileRecord({

@@ -273,9 +273,12 @@ export default function App() {
 
   const handleLoginSuccess = (authenticatedUser, firm) => {
     const fresh = ensureFreshFirmLogo(firm);
-    setUser(authenticatedUser);
+    // Never persist the password in the session object (register() returns a
+    // full user record; the stored session must be password-free).
+    const { password: _discardedPassword, ...safeUser } = authenticatedUser || {};
+    setUser(safeUser);
     setSelectedFirm(fresh);
-    localStorage.setItem('shashwat_user', JSON.stringify(authenticatedUser));
+    localStorage.setItem('shashwat_user', JSON.stringify(safeUser));
     localStorage.setItem('shashwat_firm', JSON.stringify(fresh));
   };
 

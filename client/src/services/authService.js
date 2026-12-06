@@ -271,9 +271,19 @@ export const authService = {
         map.set(mapped.email.toLowerCase(), mapped);
       });
       const revoked = new Set(getRevokedEmails());
-      const merged = Array.from(map.values()).filter(
+      let merged = Array.from(map.values()).filter(
         (u) => u && !revoked.has(String(u.email || '').toLowerCase())
       );
+      // Tombstone filter: accounts previously synced to the cloud but now
+      // absent from it were deleted on another device - drop them here too
+      // instead of resurrecting them (and never backfill them back).
+      const cloudEmailsEarly = new Set((data || []).map((ru) => String(ru.email || '').toLowerCase()));
+      const tombstoned = new Set(
+        Array.from(getCloudSyncedEmails()).filter((e) => !cloudEmailsEarly.has(e))
+      );
+      if (tombstoned.size > 0) {
+        merged = merged.filter((u) => !tombstoned.has(String(u.email || '').toLowerCase()));
+      }
       localStorage.setItem(REGISTERED_USERS_KEY, JSON.stringify(merged));
       // Self-healing backfill: push local-only accounts (created before the
       // cloud table existed, or whose first cloud save failed) so the same
@@ -439,7 +449,7 @@ export const authService = {
       existing.updatedAt = new Date().toISOString();
 
       localStorage.setItem(REGISTERED_USERS_KEY, JSON.stringify(users));
-      localStorage.setItem(ACTIVE_SESSION_USER_KEY, JSON.stringify(existing));
+      localStorage.setItem(ACTIVE_SESSION_USER_KEY, JSON.stringify({ ...existing, password: undefined }));
       if (selectedFirm) {
         localStorage.setItem(ACTIVE_SESSION_FIRM_KEY, JSON.stringify(selectedFirm));
       }
@@ -465,7 +475,7 @@ export const authService = {
 
     users.push(newUser);
     localStorage.setItem(REGISTERED_USERS_KEY, JSON.stringify(users));
-    localStorage.setItem(ACTIVE_SESSION_USER_KEY, JSON.stringify(newUser));
+    localStorage.setItem(ACTIVE_SESSION_USER_KEY, JSON.stringify({ ...newUser, password: undefined }));
     if (selectedFirm) {
       localStorage.setItem(ACTIVE_SESSION_FIRM_KEY, JSON.stringify(selectedFirm));
     }

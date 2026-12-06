@@ -6,20 +6,48 @@
 
 import { excelExporter } from './excelExport';
 import { driveService } from '../services/driveService';
+import { supabase, isConfigured } from '../config/supabaseClient';
+import { clientMicroPdf } from './microPdfGenerator';
 
 export const orderConfirmationEngine = {
   // Generate sequential OC Number: e.g. OC/26-27/0130
-  generateOcNumber() {
+  // Cloud-backed counter (pending_orders_sync/system_oc_seq) so every device
+  // continues ONE sequence instead of issuing duplicates; local fallback offline.
+  async generateOcNumber() {
     const yearCode = '26-27';
-    let seq = 130;
+    const localNext = () => {
+      let seq = 130;
+      try {
+        const stored = localStorage.getItem('shashwat_oc_seq');
+        if (stored) seq = parseInt(stored, 10) + 1;
+      } catch (e) {}
+      try { localStorage.setItem('shashwat_oc_seq', String(seq)); } catch (e) {}
+      return seq;
+    };
     try {
-      const stored = localStorage.getItem('shashwat_oc_seq');
-      if (stored) {
-        seq = parseInt(stored, 10) + 1;
+      if (isConfigured && supabase) {
+        const { data } = await supabase
+          .from('pending_orders_sync')
+          .select('payload')
+          .eq('id', 'system_oc_seq')
+          .maybeSingle();
+        const next = Number(data?.payload?.seq || 129) + 1;
+        const { error } = await supabase
+          .from('pending_orders_sync')
+          .upsert([{
+            id: 'system_oc_seq',
+            record_type: 'system_config',
+            firm_id: 'shashwat_group',
+            payload: { seq: next },
+            updated_at: new Date().toISOString()
+          }], { onConflict: 'id' });
+        if (!error) {
+          try { localStorage.setItem('shashwat_oc_seq', String(next)); } catch (e) {}
+          return `OC/${yearCode}/${String(next).padStart(4, '0')}`;
+        }
       }
-    } catch (e) {}
-    localStorage.setItem('shashwat_oc_seq', String(seq));
-    return `OC/${yearCode}/${String(seq).padStart(4, '0')}`;
+    } catch (e) { /* fall through to local sequence */ }
+    return `OC/${yearCode}/${String(localNext()).padStart(4, '0')}`;
   },
 
   // Generate Quote Reference: e.g. Q/26-27/0130
@@ -104,11 +132,26 @@ export const orderConfirmationEngine = {
       const ocNo = ocData.ocNumber || 'OC-Draft';
       const fileName = `Order_Confirmation_${ocNo.replace(/\//g, '-')}.pdf`;
       
+      // Generate the real PDF bytes so the saved cloud file is the actual
+      // document (falls back to a metadata-only record if generation fails).
+      let pdfBlob = null;
+      let pdfSizeKB = 45;
+      try {
+        const gen = clientMicroPdf.generateOrderConfirmationPdfBlob({
+          ocData,
+          firm: { name: ocData.firmName || '', id: ocData.firmId || '' }
+        });
+        pdfBlob = gen.blob;
+        pdfSizeKB = gen.sizeKB;
+      } catch (genErr) { /* metadata-only fallback */ }
+
       const filePayload = {
         name: fileName,
         file_name: fileName,
         file_type: 'ORDER_CONFIRMATION_PDF',
-        file_size_kb: 45,
+        file_size_kb: pdfSizeKB,
+        fileBlob: pdfBlob,
+        mimeType: 'application/pdf',
         folder_category: 'Order Confirmations',
         reference_number: ocNo,
         notes: `Order Confirmation for ${ocData.customerName || 'Customer'} - Amount: ₹${ocData.grandTotal || 0}`

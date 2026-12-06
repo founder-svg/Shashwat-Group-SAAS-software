@@ -183,7 +183,9 @@ export const billingService = {
     const taxAmount = Number(((subtotal * activeTaxRate) / 100).toFixed(2));
     const cleanDiscount = Number((parseFloat(discountAmount) || 0).toFixed(2));
     const totalAmount = Number((subtotal + taxAmount - cleanDiscount).toFixed(2));
-    const invoiceNumber = `INV-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
+    // Time-based suffix: unique across devices/users (a 4-digit random alone
+    // collided easily when the whole team bills from different phones).
+    const invoiceNumber = `INV-${new Date().getFullYear()}-${Date.now().toString().slice(-6)}`;
 
     // Build complete invoice object
     const actor = getActiveUserActor();

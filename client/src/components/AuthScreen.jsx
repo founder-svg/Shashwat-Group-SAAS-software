@@ -269,13 +269,6 @@ export default function AuthScreen({ firm, onBackToFirms, onLoginSuccess, initia
     }
   };
 
-  // Quick 1-click Demo Fill
-  const fillDemoAccount = (accEmail, accPass) => {
-    setEmail(accEmail);
-    setPassword(accPass);
-    setErrorMsg('');
-    setInfoMsg(`Autofilled demo credentials for ${accEmail}`);
-  };
 
   return (
     <div className="min-h-screen bg-[#FAF6F3] text-slate-900 flex flex-col justify-center items-center p-4 selection:bg-[#BD5338] selection:text-white">
@@ -486,38 +479,9 @@ export default function AuthScreen({ firm, onBackToFirms, onLoginSuccess, initia
                 {loading ? 'Authenticating...' : 'Sign In to CRM'}
               </button>
 
-              {/* 1-Click Quick Demo Accounts Bar */}
-              <div className="pt-3 border-t border-[#F0E4DE]">
-                <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2 text-center">
-                  Quick Access (Boss &amp; Worker Accounts)
-                </p>
-                <div className="flex flex-wrap gap-1.5 justify-center">
-                  <button
-                    type="button"
-                    onClick={() => fillDemoAccount('info@shashwatashapurawoods.com', 'shashwat@123')}
-                    className="px-2.5 py-1 rounded-lg bg-[#FDF7F5] border border-[#BD5338]/40 text-[10px] font-black text-[#8A341E] hover:bg-[#FBECE7] transition cursor-pointer"
-                    title="Sign in as Manan Sir / Info HQ (Boss)"
-                  >
-                    👑 Manan Sir / Info HQ (Boss)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => fillDemoAccount('akashu069@gmail.com', 'shashwat@123')}
-                    className="px-2 py-1 rounded-lg bg-slate-50 border border-slate-200 text-[10px] font-bold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
-                    title="Sign in as Akash (Worker)"
-                  >
-                    👷 Akash (Worker)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => fillDemoAccount('woods@shashwatgroup.com', 'shashwat@123')}
-                    className="px-2 py-1 rounded-lg bg-slate-50 border border-slate-200 text-[10px] font-bold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
-                    title="Sign in as Timber Stock Lead"
-                  >
-                    🌲 Timber Staff
-                  </button>
-                </div>
-              </div>
+              <p className="text-[11px] text-slate-500 text-center leading-relaxed pt-1">
+                First time here? Use <strong>Create Account</strong> — the boss approval OTP is sent to the official HQ email (info@shashwatashapurawoods.com), then your login works on every device.
+              </p>
             </form>
           )}
 

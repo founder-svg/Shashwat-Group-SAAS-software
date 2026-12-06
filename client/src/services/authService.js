@@ -117,79 +117,10 @@ function writeStoredOtpChallenges(list) {
   }
 }
 
-// Default pre-seeded Boss & Worker personnel accounts
-const DEFAULT_AUTHORIZED_USERS = [
-  {
-    id: 'usr-info-boss',
-    email: 'info@shashwatashapurawoods.com',
-    password: 'shashwat@123',
-    firstName: 'Manan Sir',
-    lastName: '(HQ Boss)',
-    name: 'Manan Sir • Info HQ (Boss)',
-    phone: '+91-9998255525',
-    role: 'Boss / Owner (Manan Sir)',
-    accountType: 'boss',
-    firmId: 'shashwat_ashapura_woods',
-    firmName: 'Shashwat Ashapura Woods',
-    createdAt: '2026-01-01T00:00:00.000Z'
-  },
-  {
-    id: 'usr-akash-worker',
-    email: 'akashu069@gmail.com',
-    password: 'shashwat@123',
-    firstName: 'Akash',
-    lastName: 'Patel',
-    name: 'Akash Patel',
-    phone: '+91-9876543210',
-    role: 'Worker / Data Entry Operator',
-    accountType: 'worker',
-    firmId: 'shashwat_woods',
-    firmName: 'Shashwat Woods',
-    createdAt: '2026-01-01T00:00:00.000Z'
-  },
-  {
-    id: 'usr-admin-001',
-    email: 'admin@shashwatgroup.com',
-    password: 'shashwat@123',
-    firstName: 'Shashwat',
-    lastName: 'Admin',
-    name: 'Shashwat Administrator',
-    phone: '+91-9822001122',
-    role: 'Administrator (HQ)',
-    accountType: 'boss',
-    firmId: 'shashwat_woods',
-    firmName: 'Shashwat Woods',
-    createdAt: '2026-01-01T00:00:00.000Z'
-  },
-  {
-    id: 'usr-woods-003',
-    email: 'woods@shashwatgroup.com',
-    password: 'shashwat@123',
-    firstName: 'Ramesh',
-    lastName: 'Prajapati',
-    name: 'Ramesh Prajapati',
-    phone: '+91-9822003344',
-    role: 'Inventory & Stock Manager',
-    accountType: 'worker',
-    firmId: 'shashwat_woods',
-    firmName: 'Shashwat Woods',
-    createdAt: '2026-01-01T00:00:00.000Z'
-  },
-  {
-    id: 'usr-ashapura-004',
-    email: 'ashapura@shashwatgroup.com',
-    password: 'shashwat@123',
-    firstName: 'Dinesh',
-    lastName: 'Panchal',
-    name: 'Dinesh Panchal',
-    phone: '+91-9822005566',
-    role: 'Fleet & Vehicle Dispatcher',
-    accountType: 'worker',
-    firmId: 'shashwat_ashapura_woods',
-    firmName: 'Shashwat Ashapura Woods',
-    createdAt: '2026-01-01T00:00:00.000Z'
-  }
-];
+// No seeded accounts (factory-reset delivery): the first account is created
+// via Create Account + Boss OTP approval. DEFAULT_AUTHORIZED_USERS stays as
+// an empty list so getRegisteredUsers() logic remains intact.
+const DEFAULT_AUTHORIZED_USERS = [];
 
 function determineAccountType(email, role) {
   const e = (email || '').toLowerCase();

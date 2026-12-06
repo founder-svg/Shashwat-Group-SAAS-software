@@ -635,6 +635,10 @@ export default function App() {
       localStorage.removeItem('shashwat_deleted_invoice_ids');
       localStorage.removeItem('shashwat_deleted_vehicle_ids');
       localStorage.removeItem('shashwat_deleted_pending_ids');
+      localStorage.removeItem('shashwat_registered_users');
+      localStorage.removeItem('shashwat_cloud_synced_user_emails');
+      localStorage.removeItem('shashwat_revoked_users');
+      localStorage.removeItem('shashwat_remembered_login_email');
 
       // 2. If Supabase cloud database is connected, delete remote rows (preserving system config)
       if (isConfigured && supabase) {
@@ -647,6 +651,8 @@ export default function App() {
           await supabase.from('drive_files').delete().neq('id', '00000000-0000-0000-0000-000000000000');
           await supabase.from('pending_orders_sync').delete().neq('record_type', 'system_config');
           await supabase.from('work_activity_logs').delete().neq('id', '00000000-0000-0000-0000-000000000000');
+          await supabase.from('crm_users').delete().neq('id', '__factory_reset_none__');
+          await supabase.from('wood_categories').delete().neq('id', '__factory_reset_none__');
         } catch (dbErr) {
           console.warn('Database clear notice:', dbErr);
         }
@@ -671,26 +677,8 @@ export default function App() {
     }
   };
 
-  const handleReloadDemoData = () => {
-    localStorage.removeItem('shashwat_factory_reset_done');
-    localStorage.removeItem('shashwat_inventory_cache');
-    localStorage.removeItem('shashwat_transactions_cache');
-    localStorage.removeItem('shashwat_invoices_cache');
-    localStorage.removeItem('shashwat_vehicles_cache');
-    localStorage.removeItem('shashwat_drive_cache');
-    localStorage.removeItem('shashwat_pending_challans_cache');
-    localStorage.removeItem('shashwat_pending_vendor_orders_cache');
-    localStorage.removeItem('shashwat_pending_avg_entries_cache');
-    localStorage.removeItem('shashwat_work_activity_log');
-    localStorage.removeItem('shashwat_drive_chain_states');
-    localStorage.removeItem('shashwat_deleted_inventory_ids');
-    localStorage.removeItem('shashwat_deleted_transaction_ids');
-    localStorage.removeItem('shashwat_deleted_invoice_ids');
-    localStorage.removeItem('shashwat_deleted_vehicle_ids');
-    localStorage.removeItem('shashwat_deleted_pending_ids');
-    loadAllData();
-    alert('Shashwat Group Demo Data loaded successfully!\n\nProducts (Timber & Plywoods), registered fleet vehicles, stock inward/outward records, and commercial bills are now active.');
-  };
+  // (Demo-data reload removed for client delivery - the system starts empty
+  // and only real entries are ever created.)
 
   // --------------------------------------------------------------------------
   // PUBLIC BILL VIEWER: When customer opens WhatsApp download/view link
@@ -756,7 +744,6 @@ export default function App() {
         onToggleDivision={handleToggleDivision}
         onLogout={handleLogout}
         onFactoryReset={handleFactoryReset}
-        onReloadDemoData={handleReloadDemoData}
         onOpenWhatsAppReport={() => setGlobalWhatsAppReport(true)}
         onOpenOrderConfirmation={handleOpenOrderConfirmation}
         onOpenCloudSync={() => setIsCloudSyncOpen(true)}

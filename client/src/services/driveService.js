@@ -115,38 +115,8 @@ export const ACTIVE_DRIVE_IDS = [
 function getCachedFiles() {
   return readCachedList({
     key: LOCAL_DRIVE_KEY,
-    seedFn: () => {
-      const demo = getDemoDriveFiles().map((f, idx) => {
-        let driveId = 'drive_a';
-        if (idx === 1) driveId = 'drive_b';
-        if (idx === 2) driveId = 'drive_c';
-        if (idx === 3) driveId = 'drive_d';
-        return {
-          ...f,
-          drive_id: f.drive_id || driveId,
-          is_deleted: f.is_deleted || false,
-          folder_category: f.folder_category || f.category || 'Operations'
-        };
-      });
-
-      demo.push({
-        id: 'df-recycle-demo',
-        firm_id: 'shashwat_woods',
-        title: 'Archived Antarjal Sawmill Maintenance Log (Q1)',
-        file_name: 'Sawmill_Antarjal_Maintenance_Q1.pdf',
-        folder_category: 'Operations',
-        file_size_kb: 195,
-        uploaded_by: 'Maintenance Team',
-        uploaded_at: '2026-11-20',
-        drive_id: 'recycle_bin',
-        original_drive: 'drive_a',
-        is_deleted: true,
-        deleted_at: '2026-11-26 14:30',
-        web_view_link: 'https://drive.google.com'
-      });
-
-      return demo;
-    }
+    // Factory-reset delivery: no demo files are seeded on fresh devices.
+    seedFn: () => []
   });
 }
 

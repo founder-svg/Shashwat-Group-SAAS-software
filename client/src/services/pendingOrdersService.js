@@ -351,13 +351,13 @@ export const pendingOrdersService = {
     return null;
   },
 
-  deleteVendorOrder(id) {
+  async deleteVendorOrder(id) {
     let list = this.getVendorOrders();
     const existing = list.find(o => o.id === id);
     list = list.filter(o => o.id !== id);
     this.saveVendorOrders(list);
     trackDeletedSyncId(DELETED_PENDING_IDS_KEY, id);
-    deletePendingSyncCloud(id);
+    const res = await deletePendingSyncCloud(id);
     if (existing) {
       workActivityService.logActivity({
         module: 'Pending Orders',
@@ -366,7 +366,10 @@ export const pendingOrdersService = {
         firmId: existing.firm_id
       });
     }
-    return true;
+    if (res.error) {
+      return { success: false, error: { message: res.error.message || 'Server delete failed. Please check connection and try again.' } };
+    }
+    return { success: true };
   },
 
   syncVendorOrderToHistory(order) {
@@ -495,13 +498,13 @@ export const pendingOrdersService = {
     return updated;
   },
 
-  deleteAvgEntry(id) {
+  async deleteAvgEntry(id) {
     let list = this.getAvgEntries();
     const existing = list.find(a => a.id === id);
     list = list.filter(a => a.id !== id);
     this.saveAvgEntries(list);
     trackDeletedSyncId(DELETED_PENDING_IDS_KEY, id);
-    deletePendingSyncCloud(id);
+    const res = await deletePendingSyncCloud(id);
     if (existing) {
       workActivityService.logActivity({
         module: 'Pending Orders',
@@ -510,7 +513,10 @@ export const pendingOrdersService = {
         firmId: existing.firm_id
       });
     }
-    return true;
+    if (res.error) {
+      return { success: false, error: { message: res.error.message || 'Server delete failed. Please check connection and try again.' } };
+    }
+    return { success: true };
   },
 
   syncAvgToHistory(entry) {

@@ -347,10 +347,13 @@ export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfi
     setChTallySections([]);
   };
 
-  const handleDeleteChallan = (id) => {
+  const handleDeleteChallan = async (id) => {
     if (confirm('Are you sure you want to delete this record?')) {
-      pendingOrdersService.deleteChallan(id);
+      const res = await pendingOrdersService.deleteChallan(id);
       setChallans(pendingOrdersService.getChallans());
+      if (res?.error) {
+        alert(`Deleted on this device, but the server delete failed (${res.error.message}). Please check your connection and delete it again so it is removed everywhere.`);
+      }
       if (onRefreshHistory) onRefreshHistory();
     }
   };
@@ -422,10 +425,13 @@ export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfi
     }, 60);
   };
 
-  const handleDeleteAvg = (id) => {
+  const handleDeleteAvg = async (id) => {
     if (confirm('Are you sure you want to delete this AVG analysis record?')) {
-      pendingOrdersService.deleteAvgEntry(id);
+      const res = await pendingOrdersService.deleteAvgEntry(id);
       setAvgEntries(pendingOrdersService.getAvgEntries());
+      if (res?.error) {
+        alert(`Deleted on this device, but the server delete failed (${res.error.message}). Please check your connection and delete it again so it is removed everywhere.`);
+      }
       if (onRefreshHistory) onRefreshHistory();
     }
   };

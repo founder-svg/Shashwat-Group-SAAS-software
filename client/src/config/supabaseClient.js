@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js';
+﻿import { createClient } from '@supabase/supabase-js';
 
 const SB_URL_KEY = 'shashwat_supabase_url';
 const SB_KEY_KEY = 'shashwat_supabase_anon_key';
@@ -21,17 +21,42 @@ if (typeof window !== 'undefined') {
   } catch (e) {}
 }
 
+// Committed public defaults (Supabase anon/public key - designed to ship in
+// browsers; data is protected by Row Level Security, see
+// database/migrations/2026-12-08_cloud_sync_fixes.sql). These guarantee every
+// deployment (GitHub Pages / Netlify / local) connects to the SAME shared
+// project even when CI secrets are missing, so data, users and deletes are
+// shared across all devices by default. Build env vars and the runtime
+// (?sb_url= link / saved config) still override them.
+const FALLBACK_SUPABASE_URL = 'https://ymunsylwdfyswbppsnux.supabase.co';
+const FALLBACK_SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InltdW5zeWx3ZGZ5c3dicHBzbnV4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0MDU5NjksImV4cCI6MjExMTk4MTk2OX0.wy3GzixCDKBq5uqnQsbsW7YO53Chvs5iqHiU8tpcEQw';
+
+function usableUrl(v) {
+  const s = String(v || '').trim();
+  return s.startsWith('https://') && !s.includes('YOUR-PROJECT') && !s.includes('__FALLBACK') ? s : '';
+}
+function usableKey(v) {
+  const s = String(v || '').trim();
+  return s && !s.includes('eyJhbGciOi...') && !s.includes('PASTE_YOUR') && !s.includes('__FALLBACK') ? s : '';
+}
+
 export function getSupabaseConfig() {
-  const envUrl = import.meta.env.VITE_SUPABASE_URL || '';
-  const envKey = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
-  const lsUrl = (typeof window !== 'undefined' && localStorage.getItem(SB_URL_KEY)) || '';
-  const lsKey = (typeof window !== 'undefined' && localStorage.getItem(SB_KEY_KEY)) || '';
+  const envUrl = usableUrl(import.meta.env.VITE_SUPABASE_URL);
+  const envKey = usableKey(import.meta.env.VITE_SUPABASE_ANON_KEY);
+  const lsUrl = usableUrl(typeof window !== 'undefined' && localStorage.getItem(SB_URL_KEY));
+  const lsKey = usableKey(typeof window !== 'undefined' && localStorage.getItem(SB_KEY_KEY));
+  const fbUrl = usableUrl(FALLBACK_SUPABASE_URL);
+  const fbKey = usableKey(FALLBACK_SUPABASE_ANON_KEY);
 
-  const url = (envUrl && !envUrl.includes('YOUR-PROJECT') ? envUrl : lsUrl).trim();
-  const anonKey = (envKey && !envKey.includes('eyJhbGciOi...') ? envKey : lsKey).trim();
-  const configured = Boolean(url && anonKey && !url.includes('YOUR-PROJECT') && url.startsWith('https://'));
+  // Runtime (explicitly shared via setup link) wins, then build env, then
+  // committed public defaults. Previously env always won, which silently
+  // broke the 1-click cross-device setup link on the live build.
+  const url = lsUrl || envUrl || fbUrl;
+  const anonKey = lsKey || envKey || fbKey;
+  const configured = Boolean(url && anonKey);
+  const source = lsUrl ? 'runtime' : (envUrl ? 'env' : (fbUrl ? 'embedded-default' : 'none'));
 
-  return { url, anonKey, configured, source: envUrl && !envUrl.includes('YOUR-PROJECT') ? 'env' : (lsUrl ? 'runtime' : 'none') };
+  return { url, anonKey, configured, source };
 }
 
 let currentConfig = getSupabaseConfig();

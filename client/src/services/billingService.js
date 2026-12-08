@@ -3,7 +3,7 @@ import { inventoryService } from './inventoryService';
 import { vehicleService } from './vehicleService';
 import { getDemoInvoices } from '../data/demoData';
 import { getActiveUserActor } from './workActivityService';
-import { readCachedList, isUuid, trackDeletedSyncId, getDeletedSyncIds } from '../utils/cacheHelpers';
+import { readCachedList, isUuid, trackDeletedSyncId, getDeletedSyncIds, cloudDeleteWithRetry, cloudUpdateWithRetry } from '../utils/cacheHelpers';
 
 const LOCAL_INVOICE_KEY = 'shashwat_invoices_cache';
 const DELETED_INVOICE_KEY = 'shashwat_deleted_invoice_ids';
@@ -25,6 +25,76 @@ function saveCachedInvoices(invoices) {
   try {
     localStorage.setItem(LOCAL_INVOICE_KEY, JSON.stringify(invoices));
   } catch (e) {}
+}
+
+function buildCloudInvoicePayload(inv) {
+  const itemsTag = Array.isArray(inv.items) && inv.items.length > 0 && !(inv.notes || '').includes('<!--ITEMS:')
+    ? `<!--ITEMS:${JSON.stringify(inv.items.map((it) => ({
+        itemName: it.itemName || it.item_name,
+        itemDescription: it.itemDescription || it.item_description || it.specific || '',
+        vehicleNo: it.vehicleNo || it.vehicle_no || inv.vehicle_no || '',
+        length: Number(it.length) || 0,
+        width: Number(it.width) || 0,
+        thickness: Number(it.thickness) || 0,
+        unitPrice: Number(it.unitPrice ?? it.unit_price) || 0,
+        totalPrice: Number(it.totalPrice ?? it.total_price) || 0,
+        pieces: Number(it.pieces ?? it.quantity) || 1,
+        totalCft: Number(it.totalCft || it.total_cft) || 0
+      })))}-->`
+    : '';
+  return {
+    invoice_number: inv.invoice_number,
+    customer_name: inv.customer_name,
+    customer_email: inv.customer_email || null,
+    customer_phone: inv.customer_phone || inv.whatsapp_no || null,
+    customer_address: inv.customer_address || null,
+    vehicle_no: inv.vehicle_no || null,
+    transport: inv.transport || null,
+    whatsapp_no: inv.whatsapp_no || inv.customer_phone || null,
+    invoice_date: inv.invoice_date && String(inv.invoice_date).trim() ? String(inv.invoice_date).trim() : new Date().toISOString().split('T')[0],
+    due_date: inv.due_date && String(inv.due_date).trim() ? String(inv.due_date).trim() : null,
+    subtotal: Number(inv.subtotal) || 0,
+    tax_rate: Number(inv.tax_rate) || 0,
+    tax_amount: Number(inv.tax_amount) || 0,
+    discount_amount: Number(inv.discount_amount) || 0,
+    total_amount: Number(inv.total_amount) || 0,
+    amount_paid: Number(inv.amount_paid) || 0,
+    balance_due: Number(inv.balance_due) || 0,
+    status: inv.status || 'ISSUED',
+    payment_method: inv.payment_method || 'Bank Transfer',
+    notes: `${inv.notes || ''}${itemsTag ? (inv.notes ? '\n' : '') + itemsTag : ''}`
+  };
+}
+
+// Push device-local invoices to Supabase (self-healing, idempotent by
+// invoice_number adoption on unique conflicts). Retried on every load.
+async function backfillLocalInvoicesToCloud(invoices) {
+  if (!isConfigured || !supabase || !Array.isArray(invoices)) return invoices;
+  for (const inv of invoices) {
+    if (!inv || isUuid(inv.id) || !inv.invoice_number) continue;
+    try {
+      const payload = buildCloudInvoicePayload(inv);
+      const { data, error } = await supabase.from('invoices').insert([payload]).select().single();
+      if (!error && data) {
+        inv.id = data.id;
+        const rows = (inv.items || []).map((it) => ({
+          invoice_id: data.id,
+          item_id: isUuid(it.itemId || it.item_id) ? (it.itemId || it.item_id) : null,
+          item_name: it.itemDescription || it.item_description ? `${it.itemName || it.item_name} (${it.itemDescription || it.item_description})` : (it.itemName || it.item_name || 'Item'),
+          quantity: Number(it.quantity ?? it.pieces) || 1,
+          unit_price: Number(it.unitPrice ?? it.unit_price) || 0,
+          total_price: Number(it.totalPrice ?? it.total_price) || 0
+        }));
+        if (rows.length) await supabase.from('invoice_items').insert(rows);
+        continue;
+      }
+      if (error && (error.code === '23505' || /duplicate|unique/i.test(error.message || ''))) {
+        const { data: byNum } = await supabase.from('invoices').select('id').eq('invoice_number', inv.invoice_number).limit(1);
+        if (byNum && byNum[0]) inv.id = byNum[0].id;
+      }
+    } catch (e) { /* retried on next load */ }
+  }
+  return invoices;
 }
 
 export const billingService = {
@@ -112,10 +182,14 @@ export const billingService = {
           return new Date(b.invoice_date || 0) - new Date(a.invoice_date || 0);
         });
 
-      // Update cache with merged records to ensure persistence
-      saveCachedInvoices(merged);
+      // Push device-local invoices (temporary ids from a failed/offline
+      // first save) to the cloud so billing is shared across devices, then
+      // persist ids. Previously a failed first save left the invoice only
+      // in this browser forever - and its cloud delete was skipped entirely.
+      const synced = await backfillLocalInvoicesToCloud(merged);
+      saveCachedInvoices(synced);
 
-      return { data: merged, error: null };
+      return { data: synced, error: null };
     } catch (err) {
       console.warn('Network error, showing local invoices:', err);
       return { data: cached, error: null };
@@ -315,6 +389,16 @@ export const billingService = {
 
         if (!invErr && invData) {
           newInvoice.id = invData.id;
+          // Persist the cloud UUID into the cache NOW. Mutating the object
+          // alone left the stored copy with the temporary `inv-...` id, so a
+          // delete in the same session skipped the cloud delete (UUID guard)
+          // and the invoice resurrected on next load.
+          const current = getCachedInvoices();
+          const cIdx = current.findIndex((i) => i.invoice_number === invoiceNumber);
+          if (cIdx !== -1) {
+            current[cIdx] = { ...current[cIdx], id: invData.id };
+            saveCachedInvoices(current);
+          }
 
           // Insert line items
           const lineItemRows = computedItems.map(it => ({
@@ -367,18 +451,16 @@ export const billingService = {
     }
 
     if (isConfigured && supabase && isUuid(invoiceId)) {
-      try {
-        await supabase
-          .from('invoices')
-          .update({
-            amount_paid: updatedInv ? updatedInv.amount_paid : payVal,
-            balance_due: updatedInv ? updatedInv.balance_due : 0,
-            status: updatedInv ? updatedInv.status : 'PAID',
-            payment_method: paymentMethod,
-            updated_at: new Date()
-          })
-          .eq('id', invoiceId);
-      } catch (e) {}
+      const res = await cloudUpdateWithRetry(supabase, 'invoices', 'id', invoiceId, {
+        amount_paid: updatedInv ? updatedInv.amount_paid : payVal,
+        balance_due: updatedInv ? updatedInv.balance_due : 0,
+        status: updatedInv ? updatedInv.status : 'PAID',
+        payment_method: paymentMethod,
+        updated_at: new Date()
+      });
+      if (res.error) {
+        return { data: updatedInv, error: { message: res.error.message || 'Cloud payment sync failed (saved on this device)' } };
+      }
     }
 
     return { data: updatedInv, error: null };
@@ -407,6 +489,9 @@ export const billingService = {
           .from('invoices')
           .update(cloudUpdates)
           .eq('id', invoiceId);
+        if (error) {
+          return { data: updatedInv, error: { message: error.message || 'Cloud update failed (saved on this device only)' } };
+        }
         if (!error && Array.isArray(updates.items)) {
           // Replace line items so edits sync fully to other devices
           await supabase.from('invoice_items').delete().eq('invoice_id', invoiceId);
@@ -435,11 +520,25 @@ export const billingService = {
     trackDeletedSyncId(DELETED_INVOICE_KEY, invoiceId);
     if (removed?.invoice_number) trackDeletedSyncId(DELETED_INVOICE_KEY, removed.invoice_number);
 
-    if (isConfigured && supabase && isUuid(invoiceId)) {
-      try {
-        await supabase.from('invoice_items').delete().eq('invoice_id', invoiceId);
-        await supabase.from('invoices').delete().eq('id', invoiceId);
-      } catch (e) {}
+    if (isConfigured && supabase) {
+      // Resolve the cloud row even when called with a temporary local id
+      // (invoice_number is unique per firm in practice) - previously the
+      // UUID guard skipped the cloud delete and the invoice came back.
+      let cloudId = isUuid(invoiceId) ? invoiceId : null;
+      if (!cloudId && removed?.invoice_number) {
+        try {
+          const { data } = await supabase.from('invoices').select('id').eq('invoice_number', removed.invoice_number).limit(1);
+          if (data && data[0]) cloudId = data[0].id;
+        } catch (e) { /* fall through: tombstone still hides it locally */ }
+      }
+      if (cloudId) {
+        const itemsRes = await cloudDeleteWithRetry(supabase, 'invoice_items', 'invoice_id', cloudId);
+        const invRes = await cloudDeleteWithRetry(supabase, 'invoices', 'id', cloudId);
+        const err = invRes.error || itemsRes.error;
+        if (err) {
+          return { error: { message: err.message || 'Server delete failed. Please check connection and try again.' } };
+        }
+      }
     }
 
     return { data: { success: true }, error: null };

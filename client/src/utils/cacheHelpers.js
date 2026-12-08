@@ -64,3 +64,38 @@ export function getDeletedSyncIds(storageKey) {
     return new Set();
   }
 }
+
+// ---------------------------------------------------------------------------
+// Verified cloud writes. Supabase-js never throws on API/RLS failures - it
+// resolves with `{ error }`. Every old `await supabase...delete()` wrapped in
+// `catch {}` therefore "succeeded" silently when the server rejected the
+// delete, and the record came back on the next sync / other device. These
+// helpers check the returned error and retry once, then report failure so
+// callers can surface it instead of pretending the delete worked.
+// ---------------------------------------------------------------------------
+async function withRetry(operation) {
+  let lastError = null;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const { error } = await operation();
+      if (!error) return { error: null };
+      lastError = error;
+    } catch (e) {
+      lastError = e;
+    }
+    if (attempt === 0) {
+      await new Promise((r) => setTimeout(r, 600));
+    }
+  }
+  return { error: lastError };
+}
+
+export function cloudDeleteWithRetry(sb, table, column, value) {
+  if (!sb) return Promise.resolve({ error: null, skipped: true });
+  return withRetry(() => sb.from(table).delete().eq(column, value));
+}
+
+export function cloudUpdateWithRetry(sb, table, column, value, updates) {
+  if (!sb) return Promise.resolve({ error: null, skipped: true });
+  return withRetry(() => sb.from(table).update(updates).eq(column, value));
+}

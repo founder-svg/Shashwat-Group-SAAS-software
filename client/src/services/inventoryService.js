@@ -2,7 +2,7 @@ import { supabase, isConfigured } from '../config/supabaseClient';
 import { getDemoInventory, getDemoTransactions } from '../data/demoData';
 import { driveService } from './driveService';
 import { getActiveUserActor } from './workActivityService';
-import { readCachedList, isUuid, trackDeletedSyncId, getDeletedSyncIds } from '../utils/cacheHelpers';
+import { readCachedList, isUuid, trackDeletedSyncId, getDeletedSyncIds, cloudDeleteWithRetry } from '../utils/cacheHelpers';
 import { parseSpecsFromDescription, isPlywoodItem } from '../utils/woodCalculator';
 
 // Local storage cache for offline demo mode
@@ -84,12 +84,85 @@ function enrichItemWithWoodSpecs(item) {
 // carry UI-only keys (drive_id, initial_stock, specifics, tally_sections...)
 // whose presence made every cloud insert fail silently (local-only products).
 const INVENTORY_CLOUD_COLUMNS = ['sku', 'name', 'description', 'length', 'width', 'thickness', 'cft', 'category', 'item_type', 'unit', 'cost_price', 'selling_price', 'current_stock', 'min_reorder_level', 'firm_id', 'peace', 'sqft'];
+function transactionCompositeKey(t) {
+  return `${t?.reference_number || ''}|${t?.item_id || ''}|${t?.transaction_type || ''}|${Number(t?.quantity) || 0}`;
+}
+
+// Push device-local stock transactions (temporary ids) to Supabase so the
+// History Vault is shared across devices, mirroring backfillLocalItemsToCloud.
+async function backfillLocalTransactionsToCloud(list, cloudKeys) {
+  if (!isConfigured || !supabase || !Array.isArray(list)) return list;
+  for (const t of list) {
+    if (!t || isUuid(t.id) || !isUuid(t.item_id)) continue;
+    if (cloudKeys && cloudKeys.has(transactionCompositeKey(t))) continue;
+    try {
+      const { data, error } = await supabase
+        .from('stock_transactions')
+        .insert([{
+          item_id: t.item_id,
+          transaction_type: t.transaction_type === 'STOCK_OUT' ? 'STOCK_OUT' : 'STOCK_IN',
+          quantity: Number(t.quantity) || 0,
+          unit_cost: Number(t.unit_cost) || 0,
+          total_cost: Number(t.total_cost) || 0,
+          balance_after: Number(t.balance_after) || 0,
+          reference_number: t.reference_number || null,
+          party_name: t.party_name || null,
+          notes: t.notes || null
+        }])
+        .select()
+        .single();
+      if (!error && data) t.id = data.id;
+    } catch (e) { /* retried on next load */ }
+  }
+  return list;
+}
+
 function toCloudInventoryPayload(source) {
   const out = {};
   for (const k of INVENTORY_CLOUD_COLUMNS) {
     if (source && source[k] !== undefined) out[k] = source[k];
   }
   return out;
+}
+
+// Push device-local items (temporary `local-...` ids from a failed/offline
+// first save) to Supabase so they exist on every device. Runs during load;
+// failures are retried on the next load instead of being lost forever.
+async function backfillLocalItemsToCloud(items) {
+  if (!isConfigured || !supabase || !Array.isArray(items)) return items;
+  for (const item of items) {
+    if (!item || isUuid(item.id)) continue;
+    const payload = toCloudInventoryPayload({
+      ...item,
+      current_stock: Number(item.current_stock) || 0,
+      cost_price: Number(item.cost_price) || 0,
+      selling_price: Number(item.selling_price) || 0,
+      min_reorder_level: Number(item.min_reorder_level) || 10
+    });
+    if (!payload.sku || !payload.name) continue;
+    try {
+      const { data, error } = await supabase
+        .from('inventory_items')
+        .insert([payload])
+        .select()
+        .single();
+      if (!error && data) {
+        item.id = data.id;
+        continue;
+      }
+      // Same SKU already exists in cloud (created on another device): adopt
+      // the cloud id so the local duplicate merges instead of multiplying.
+      if (error && (error.code === '23505' || /duplicate|unique/i.test(error.message || ''))) {
+        const { data: bySku } = await supabase
+          .from('inventory_items')
+          .select('id')
+          .eq('sku', payload.sku)
+          .limit(1);
+        if (bySku && bySku[0]) item.id = bySku[0].id;
+      }
+    } catch (e) { /* retried on next load */ }
+  }
+  return items;
 }
 
 export const inventoryService = {
@@ -121,12 +194,15 @@ export const inventoryService = {
 
       // Cross-device delete handling: a UUID item that exists in this device's
       // cache but is absent from the cloud was deleted on another device -
-      // drop it here instead of resurrecting it. Local/demo (non-UUID) items
-      // are kept (they intentionally live only in local test mode).
+      // drop it here instead of resurrecting it. Local-only (non-UUID) items
+      // are kept and pushed to the cloud below (self-healing backfill for
+      // records whose first cloud save failed while offline).
       const merged = Array.from(itemMap.values()).filter(
         (i) => !(isUuid(i.id) && !cloudIds.has(String(i.id)))
       );
-      return { data: merged, error: null };
+      const synced = await backfillLocalItemsToCloud(merged);
+      saveCachedItems(synced);
+      return { data: synced, error: null };
     } catch (e) {
       return { data: cached, error: null };
     }
@@ -448,6 +524,7 @@ export const inventoryService = {
     }
 
     // Try updating Supabase cleanly when item ID is a real cloud UUID
+    let cloudError = null;
     try {
       let { data, error } = await supabase
         .from('inventory_items')
@@ -456,6 +533,7 @@ export const inventoryService = {
         .select()
         .single();
 
+      if (error) cloudError = error;
       if (error && (error.message?.includes('column') || error.code === '42703')) {
         const cleanPayload = {
           sku: payload.sku,
@@ -481,15 +559,22 @@ export const inventoryService = {
         if (fallbackRes.data) {
           return { data: enrichItemWithWoodSpecs({ ...updatedLocal, ...fallbackRes.data }), error: null };
         }
+        if (fallbackRes.error) cloudError = fallbackRes.error;
       }
       if (!error && data) {
         return { data: enrichItemWithWoodSpecs({ ...updatedLocal, ...data }), error: null };
       }
     } catch (e) {
+      cloudError = e;
       console.warn('Supabase updateItem sync notice (saved locally):', e);
     }
 
-    return { data: enrichItemWithWoodSpecs(updatedLocal || payload), error: null };
+    // Saved locally; tell the caller the cloud copy may be stale instead of
+    // pretending sync succeeded (App warns the user).
+    return {
+      data: enrichItemWithWoodSpecs(updatedLocal || payload),
+      error: cloudError ? { message: cloudError.message || 'Cloud update failed (saved on this device only)' } : null
+    };
   },
 
   async deleteItem(id) {
@@ -499,9 +584,16 @@ export const inventoryService = {
     trackDeletedSyncId(DELETED_ITEMS_KEY, id);
 
     if (isConfigured && supabase && isUuid(id)) {
-      try {
-        await supabase.from('inventory_items').delete().eq('id', id);
-      } catch (e) {}
+      // Verified delete (error-checked + one retry). Dependents first so
+      // schemas without FK cascade also succeed. On failure the local
+      // tombstone keeps it hidden here, but the caller is told it failed
+      // instead of the old silent "success" that let it resurrect elsewhere.
+      const transRes = await cloudDeleteWithRetry(supabase, 'stock_transactions', 'item_id', id);
+      const itemRes = await cloudDeleteWithRetry(supabase, 'inventory_items', 'id', id);
+      const err = itemRes.error || transRes.error;
+      if (err) {
+        return { error: { message: err.message || 'Server delete failed. Please check connection and try again.' } };
+      }
     }
     return { data: { success: true }, error: null };
   },
@@ -513,9 +605,10 @@ export const inventoryService = {
     trackDeletedSyncId(DELETED_TRANS_KEY, id);
 
     if (isConfigured && supabase && isUuid(id)) {
-      try {
-        await supabase.from('stock_transactions').delete().eq('id', id);
-      } catch (e) {}
+      const res = await cloudDeleteWithRetry(supabase, 'stock_transactions', 'id', id);
+      if (res.error) {
+        return { error: { message: res.error.message || 'Server delete failed. Please check connection and try again.' } };
+      }
     }
     return { data: { success: true }, error: null };
   },
@@ -535,8 +628,17 @@ export const inventoryService = {
         return { data: cached, error: null };
       }
       const deletedIds = getDeletedSyncIds(DELETED_TRANS_KEY);
+      const cloudIds = new Set(data.map(t => String(t.id)));
+      const compositeKey = (t) =>
+        `${t.reference_number || ''}|${t.item_id || ''}|${t.transaction_type || ''}|${Number(t.quantity) || 0}`;
+      const cloudKeys = new Set(data.map(compositeKey));
       const map = new Map();
-      cached.forEach(t => map.set(t.id, t));
+      cached.forEach(t => {
+        if (deletedIds.has(String(t.id))) return;
+        // Deleted on another device: drop cached cloud rows now absent upstream.
+        if (isUuid(t.id) && !cloudIds.has(String(t.id))) return;
+        map.set(t.id, t);
+      });
       data.forEach(t => {
         if (!deletedIds.has(String(t.id))) {
           map.set(t.id, {
@@ -547,7 +649,20 @@ export const inventoryService = {
           });
         }
       });
-      return { data: Array.from(map.values()), error: null };
+      // Drop local rows that duplicate a cloud row (same business key but a
+      // temporary local id), push remaining local-only rows to the cloud,
+      // persist the merge, and return newest-first.
+      let merged = Array.from(map.values()).filter(
+        (t) => isUuid(t.id) || !cloudKeys.has(compositeKey(t))
+      );
+      merged = await backfillLocalTransactionsToCloud(merged, cloudKeys);
+      merged.sort((a, b) => {
+        const ta = Date.parse(String(a.created_at || a.transaction_date || '').replace(' ', 'T')) || 0;
+        const tb = Date.parse(String(b.created_at || b.transaction_date || '').replace(' ', 'T')) || 0;
+        return tb - ta;
+      });
+      saveCachedTransactions(merged);
+      return { data: merged, error: null };
     } catch (e) {
       return { data: cached, error: null };
     }

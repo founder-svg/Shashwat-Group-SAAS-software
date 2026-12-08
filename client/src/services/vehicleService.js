@@ -2,7 +2,7 @@ import { supabase, isConfigured } from '../config/supabaseClient';
 import { getDemoVehicles } from '../data/demoData';
 import { driveService } from './driveService';
 import { getActiveUserActor } from './workActivityService';
-import { readCachedList, isUuid, trackDeletedSyncId, getDeletedSyncIds } from '../utils/cacheHelpers';
+import { readCachedList, isUuid, trackDeletedSyncId, getDeletedSyncIds, cloudDeleteWithRetry, cloudUpdateWithRetry } from '../utils/cacheHelpers';
 
 const LOCAL_VEHICLE_KEY = 'shashwat_vehicles_cache';
 const DELETED_VEHICLE_KEY = 'shashwat_deleted_vehicle_ids';
@@ -30,6 +30,22 @@ function toCloudVehiclePayload(source) {
     if (source && source[k] !== undefined) out[k] = source[k];
   }
   return out;
+}
+
+async function backfillLocalVehiclesToCloud(vehicles) {
+  if (!isConfigured || !supabase || !Array.isArray(vehicles)) return vehicles;
+  for (const v of vehicles) {
+    if (!v || isUuid(v.id) || !v.vehicle_number) continue;
+    try {
+      const { data, error } = await supabase
+        .from('vehicles')
+        .insert([toCloudVehiclePayload(v)])
+        .select()
+        .single();
+      if (!error && data) v.id = data.id;
+    } catch (e) { /* retried on next load */ }
+  }
+  return vehicles;
 }
 
 export const vehicleService = {
@@ -64,7 +80,11 @@ export const vehicleService = {
       const merged = Array.from(map.values()).filter(
         (v) => !(isUuid(v.id) && !cloudIds.has(String(v.id)))
       );
-      return { data: merged, error: null };
+      // Self-healing: push device-local vehicles whose first cloud save
+      // failed, then persist the merge so deletes stick offline too.
+      const synced = await backfillLocalVehiclesToCloud(merged);
+      saveCachedVehicles(synced);
+      return { data: synced, error: null };
     } catch (e) {
       return { data: cached, error: null };
     }
@@ -127,12 +147,17 @@ export const vehicleService = {
     }
 
     if (isConfigured && supabase && isUuid(id)) {
-      try {
-        await supabase
-          .from('vehicles')
-          .update({ status, current_destination: currentDestination, updated_at: new Date() })
-          .eq('id', id);
-      } catch (e) {}
+      const res = await cloudUpdateWithRetry(supabase, 'vehicles', 'id', id, {
+        status,
+        current_destination: currentDestination,
+        updated_at: new Date()
+      });
+      if (res.error) {
+        return {
+          data: item || { id, status, currentDestination },
+          error: { message: res.error.message || 'Cloud status update failed (saved on this device)' }
+        };
+      }
     }
 
     return { data: item || { id, status, currentDestination }, error: null };
@@ -149,12 +174,13 @@ export const vehicleService = {
     }
 
     if (isConfigured && supabase && isUuid(id)) {
-      try {
-        await supabase
-          .from('vehicles')
-          .update({ ...toCloudVehiclePayload(vehicleData), updated_at: new Date() })
-          .eq('id', id);
-      } catch (e) {}
+      const res = await cloudUpdateWithRetry(supabase, 'vehicles', 'id', id, {
+        ...toCloudVehiclePayload(vehicleData),
+        updated_at: new Date()
+      });
+      if (res.error) {
+        return { data: updatedV || vehicleData, error: { message: res.error.message || 'Cloud update failed (saved on this device only)' } };
+      }
     }
 
     return { data: updatedV || vehicleData, error: null };
@@ -162,14 +188,17 @@ export const vehicleService = {
 
   async deleteVehicle(id) {
     let list = getCachedVehicles();
+    const target = list.find(v => v.id === id || v.vehicle_number === id);
     list = list.filter(v => v.id !== id && v.vehicle_number !== id);
     saveCachedVehicles(list);
     trackDeletedSyncId(DELETED_VEHICLE_KEY, id);
+    if (target?.vehicle_number) trackDeletedSyncId(DELETED_VEHICLE_KEY, target.vehicle_number);
 
     if (isConfigured && supabase && isUuid(id)) {
-      try {
-        await supabase.from('vehicles').delete().eq('id', id);
-      } catch (e) {}
+      const res = await cloudDeleteWithRetry(supabase, 'vehicles', 'id', id);
+      if (res.error) {
+        return { error: { message: res.error.message || 'Server delete failed. Please check connection and try again.' } };
+      }
     }
 
     return { data: { success: true }, error: null };

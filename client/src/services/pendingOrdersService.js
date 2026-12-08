@@ -10,29 +10,44 @@ const LOCAL_AVG_ENTRIES_KEY = 'shashwat_pending_avg_entries_cache';
 const DELETED_PENDING_IDS_KEY = 'shashwat_deleted_pending_ids';
 
 function pushPendingSyncCloud(recordType, record) {
-  if (!isConfigured || !supabase || !record?.id) return Promise.resolve();
-  return supabase
-    .from('pending_orders_sync')
-    .upsert([{
-      id: String(record.id),
-      record_type: recordType,
-      firm_id: record.firm_id || 'shashwat_woods',
-      payload: record,
-      created_by_email: record.created_by_email || null,
-      updated_at: new Date().toISOString()
-    }], { onConflict: 'id' })
-    .then(() => {})
-    .catch(() => {});
+  if (!isConfigured || !supabase || !record?.id) return Promise.resolve({ error: null });
+  const row = {
+    id: String(record.id),
+    record_type: recordType,
+    firm_id: record.firm_id || 'shashwat_woods',
+    payload: record,
+    created_by_email: record.created_by_email || null,
+    updated_at: new Date().toISOString()
+  };
+  // One retry: a single transient failure previously stranded the record
+  // on this device only (syncFromCloud now also backfills local records).
+  const attempt = () => supabase.from('pending_orders_sync').upsert([row], { onConflict: 'id' });
+  return attempt()
+    .then(({ error }) => {
+      if (!error) return { error: null };
+      return new Promise((resolve) => setTimeout(resolve, 600)).then(() => attempt());
+    })
+    .then((res) => ({ error: res?.error || null }))
+    .catch((e) => ({ error: e }));
 }
 
-function deletePendingSyncCloud(id) {
-  if (!isConfigured || !supabase || !id) return;
-  supabase
-    .from('pending_orders_sync')
-    .delete()
-    .eq('id', String(id))
-    .then(() => {})
-    .catch(() => {});
+// Verified delete: awaited by callers, error-checked (Supabase returns
+// `{ error }` instead of throwing) and retried once. Fire-and-forget
+// deletes were lost whenever the user navigated/closed the tab quickly.
+async function deletePendingSyncCloud(id) {
+  if (!isConfigured || !supabase || !id) return { error: null };
+  let lastError = null;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const { error } = await supabase.from('pending_orders_sync').delete().eq('id', String(id));
+      if (!error) return { error: null };
+      lastError = error;
+    } catch (e) {
+      lastError = e;
+    }
+    if (attempt === 0) await new Promise((r) => setTimeout(r, 600));
+  }
+  return { error: lastError };
 }
 
 export function getTodayYMD(offsetDays = 0) {
@@ -109,6 +124,16 @@ export const pendingOrdersService = {
         this.saveChallans(mergedChallans);
         this.saveVendorOrders(mergedOrders);
         this.saveAvgEntries(mergedAvg);
+
+        // Self-healing backfill: records that only exist on this device
+        // (first cloud push failed) are re-pushed so all devices converge.
+        const cloudIds = new Set(data.map((r) => String(r.id)));
+        const backfill = (list, type) => list.forEach((rec) => {
+          if (rec?.id && !cloudIds.has(String(rec.id))) pushPendingSyncCloud(type, rec);
+        });
+        backfill(mergedChallans, 'challan');
+        backfill(mergedOrders, 'vendor_order');
+        backfill(mergedAvg, 'avg_entry');
 
         return { challans: mergedChallans, vendorOrders: mergedOrders, avgEntries: mergedAvg };
       }
@@ -199,13 +224,13 @@ export const pendingOrdersService = {
     return null;
   },
 
-  deleteChallan(id) {
+  async deleteChallan(id) {
     let list = this.getChallans();
     const existing = list.find(c => c.id === id);
     list = list.filter(c => c.id !== id);
     this.saveChallans(list);
     trackDeletedSyncId(DELETED_PENDING_IDS_KEY, id);
-    deletePendingSyncCloud(id);
+    const res = await deletePendingSyncCloud(id);
     if (existing) {
       workActivityService.logActivity({
         module: 'Pending Orders',
@@ -214,7 +239,10 @@ export const pendingOrdersService = {
         firmId: existing.firm_id
       });
     }
-    return true;
+    if (res.error) {
+      return { success: false, error: { message: res.error.message || 'Server delete failed. Please check connection and try again.' } };
+    }
+    return { success: true };
   },
 
   syncChallanToHistory(challan) {

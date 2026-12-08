@@ -613,7 +613,31 @@ export default function App() {
         details: `Qty: ${quantity} • Party: ${partyName || '-'}`,
         firmId: selectedFirm?.id
       });
-      loadAllData();
+
+      // INSTANT LOCAL STATE SYNC: reflect the movement in React state right
+      // away so the Dashboard KPIs / activity feed update immediately instead
+      // of waiting for the full cloud re-sync round-trip.
+      try {
+        if (type === 'STOCK_IN') {
+          const movedItem = res.data?.item;
+          if (movedItem?.id) {
+            setInventory(prev => prev.map(i => (i.id === movedItem.id ? { ...i, current_stock: movedItem.current_stock ?? i.current_stock } : i)));
+          }
+          if (res.data?.transaction) {
+            setTransactions(prev => [res.data.transaction, ...prev.filter(t => t.id !== res.data.transaction.id)].filter(t => t));
+          }
+        } else {
+          const movedItem = res.data?.item;
+          if (movedItem?.id) {
+            setInventory(prev => prev.map(i => (i.id === movedItem.id ? { ...i, current_stock: movedItem.current_stock ?? i.current_stock } : i)));
+          }
+          if (res.data?.transaction) {
+            setTransactions(prev => [res.data.transaction, ...prev.filter(t => t.id !== res.data.transaction.id)].filter(t => t));
+          }
+        }
+      } catch (e) { /* state sync is best-effort; silent reload below reconciles */ }
+
+      loadAllData({ silent: true });
     }
   };
 

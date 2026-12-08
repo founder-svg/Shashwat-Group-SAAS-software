@@ -27,7 +27,6 @@ import {
 import { 
   calculateCft, 
   calculatePlywoodSqFt, 
-  calculatePlywoodSheetPrice, 
   formatDimensions, 
   formatPlywoodDimensions,
   isPlywoodItem 
@@ -99,9 +98,6 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
   const [plySqFt, setPlySqFt] = useState('32');
   const [ratePerSqFt, setRatePerSqFt] = useState('');
   const [coreType, setCoreType] = useState('Gurjan Core');
-
-  const [costPrice, setCostPrice] = useState('');
-  const [sellingPrice, setSellingPrice] = useState('');
   const [minReorderLevel, setMinReorderLevel] = useState('10');
   const [productDriveId, setProductDriveId] = useState(() => driveService.getDefaultTargetDrive());
   const [tallySections, setTallySections] = useState([]);
@@ -133,8 +129,6 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
   const [editRatePerSqFt, setEditRatePerSqFt] = useState('');
   const [editCoreType, setEditCoreType] = useState('');
 
-  const [editCostPrice, setEditCostPrice] = useState('');
-  const [editSellingPrice, setEditSellingPrice] = useState('');
   const [editMinReorderLevel, setEditMinReorderLevel] = useState('10');
   const [editProductDriveId, setEditProductDriveId] = useState('drive_a');
 
@@ -165,7 +159,6 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
       setEditUnit(editingItem.unit || (isPly ? 'Sheet' : 'Peace'));
       setEditProductDriveId(editingItem.drive_id || 'drive_a');
       setEditPeace(editingItem.peace !== undefined ? editingItem.peace.toString() : (editingItem.pieces ? editingItem.pieces.toString() : '1'));
-
       if (isPly) {
         setEditPlyLength(editingItem.length !== undefined ? editingItem.length.toString() : '8');
         setEditPlyWidth(editingItem.width !== undefined ? editingItem.width.toString() : '4');
@@ -181,9 +174,6 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
         setEditSqft(editingItem.sqft !== undefined ? editingItem.sqft.toString() : '');
       }
 
-      setEditCostPrice(editingItem.cost_price !== undefined ? editingItem.cost_price.toString() : '');
-      const resolvedEditSell = editingItem.selling_price ?? editingItem.unit_price ?? editingItem.sheet_price ?? '';
-      setEditSellingPrice(resolvedEditSell !== '' ? resolvedEditSell.toString() : '');
       setEditRatePerSqFt('');
       setEditCustomCategoryMode(false);
       setEditMinReorderLevel(editingItem.min_reorder_level !== undefined ? editingItem.min_reorder_level.toString() : '10');
@@ -243,12 +233,8 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
       const totalSqFt = singleSqft * pCount;
       setPlySqFt(singleSqft > 0 ? singleSqft.toString() : '');
       setSqft(totalSqFt > 0 ? totalSqFt.toString() : '');
-      if (ratePerSqFt && singleSqft > 0) {
-        const sheetPrice = calculatePlywoodSheetPrice(ratePerSqFt, singleSqft);
-        setSellingPrice(sheetPrice.toString());
-      }
     }
-  }, [plyLength, plyWidth, peace, ratePerSqFt, productNature]);
+  }, [plyLength, plyWidth, peace, productNature]);
 
   useEffect(() => {
     if (editingItem && editProductNature === 'plywood' && (!editingItem.tally_sections || editingItem.tally_sections.length === 0)) {
@@ -257,12 +243,8 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
       const totalSqFt = singleSqft * pCount;
       setEditPlySqFt(singleSqft > 0 ? singleSqft.toString() : '');
       setEditSqft(totalSqFt > 0 ? totalSqFt.toString() : '');
-      if (editRatePerSqFt && singleSqft > 0) {
-        const sheetPrice = calculatePlywoodSheetPrice(editRatePerSqFt, singleSqft);
-        setEditSellingPrice(sheetPrice.toString());
-      }
     }
-  }, [editPlyLength, editPlyWidth, editPeace, editRatePerSqFt, editProductNature]);
+  }, [editPlyLength, editPlyWidth, editPeace, editProductNature]);
 
   // Plywood Preset Selection Handler
   const handlePlywoodPresetSelect = (preset) => {
@@ -391,8 +373,6 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
       category: finalCategory,
       item_type: itemType,
       unit: finalUnit,
-      cost_price: parseFloat(costPrice) || 0,
-      selling_price: parseFloat(sellingPrice) || 0,
       current_stock: peaceCount || 0,
       initial_stock: peaceCount || 0,
       min_reorder_level: parseFloat(minReorderLevel) || 10,
@@ -416,8 +396,6 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
     setPeace('1');
     setSqft('');
     setCft('');
-    setCostPrice('');
-    setSellingPrice('');
     setRatePerSqFt('');
     setTallySections([]);
   };
@@ -474,8 +452,6 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
         category: editCategory,
         item_type: editItemType,
         unit: editUnit,
-        cost_price: parseFloat(editCostPrice) || 0,
-        selling_price: parseFloat(editSellingPrice) || 0,
         min_reorder_level: parseFloat(editMinReorderLevel) || 10,
         drive_id: editProductDriveId || 'drive_a',
         tally_sections: finalEditTally,
@@ -570,7 +546,7 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
                 length: p.length ? `${p.length}'` : "16.0'",
                 pcs: Number(p.peace ?? p.pieces ?? p.pcs ?? 500),
                 cft: Number(p.cft || 100),
-                rate: Number(p.selling_price ?? p.unit_price ?? p.sheet_price ?? 700)
+                rate: Number(p.rate ?? p.selling_price ?? p.unit_price ?? p.sheet_price ?? 700)
               }))
             })}
             className="flex items-center space-x-1.5 px-3.5 py-2.5 bg-[#BD5338] hover:bg-[#A74229] text-white rounded-xl text-xs font-black transition shadow-sm cursor-pointer"
@@ -734,8 +710,6 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
                 <th className="py-3 px-4 text-center">Dimensions</th>
                 <th className="py-3 px-4 text-center">CFT / Sq.Ft</th>
                 <th className="py-3 px-4">Category</th>
-                <th className="py-3 px-4 text-right">Cost Price (₹)</th>
-                <th className="py-3 px-4 text-right">Selling Price (₹)</th>
                 <th className="py-3 px-4 text-center">Unit</th>
                 <th className="py-3 px-4 text-center no-print">Actions</th>
               </tr>
@@ -743,15 +717,13 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
             <tbody className="divide-y divide-slate-100">
               {filteredProducts.length === 0 ? (
                 <tr>
-                  <td colSpan={isAshapura ? 10 : 9} className="py-10 text-center text-slate-400">
+                  <td colSpan={isAshapura ? 8 : 7} className="py-10 text-center text-slate-400">
                     No products found matching criteria. Click &quot;+ Add&quot; to register new catalog items.
                   </td>
                 </tr>
               ) : (
                 filteredProducts.map((p) => {
                   const isPly = isPlywoodItem(p);
-                  const cost = Number(p.cost_price || 0);
-                  const selling = Number(p.selling_price ?? p.unit_price ?? p.sheet_price ?? 0);
                   const itemVolume = p.cft || (isPly ? calculatePlywoodSqFt(p.length, p.width) : calculateCft(p.length, p.width, p.thickness));
 
                   return (
@@ -835,12 +807,6 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
                         </span>
                       </td>
 
-                      <td className="py-3.5 px-4 text-right font-medium text-slate-600 whitespace-nowrap">
-                        ₹{cost.toFixed(2)}
-                      </td>
-                      <td className="py-3.5 px-4 text-right font-black text-slate-900 whitespace-nowrap">
-                        ₹{selling.toFixed(2)}
-                      </td>
                       <td className="py-3.5 px-4 text-center font-bold text-slate-600 uppercase text-[10px]">
                         {p.unit || (isPly ? 'Sheet' : 'CFT')}
                       </td>
@@ -887,7 +853,7 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
                                   length: p.length ? `${p.length}'` : "16.0'",
                                   pcs: Number(p.peace ?? p.pieces ?? p.pcs ?? 500),
                                   cft: Number(p.cft || 100),
-                                  rate: Number(p.selling_price ?? p.unit_price ?? p.sheet_price ?? 700)
+                                  rate: Number(p.rate ?? p.selling_price ?? p.unit_price ?? p.sheet_price ?? 700)
                                 }]
                               })}
                               className="inline-flex items-center justify-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-black text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-300 shadow-2xs transition cursor-pointer w-full"
@@ -1333,59 +1299,30 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
                 defaultLength={length || '8'}
               />
 
-              {/* Unit & Pricing */}
-              <div className="grid grid-cols-3 gap-2">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Unit</label>
-                  <select
-                    value={unit}
-                    onChange={(e) => setUnit(e.target.value)}
-                    className="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl bg-white"
-                  >
-                    {productNature === 'plywood' ? (
-                      <>
-                        <option value="Sheet">Sheet (Full)</option>
-                        <option value="Peace">Peace / Pieces</option>
-                        <option value="Sq.Ft">Sq.Ft (Square Feet)</option>
-                      </>
-                    ) : (
-                      <>
-                        <option value="Peace">Peace / Pieces</option>
-                        <option value="CFT">CFT (Cubic Feet)</option>
-                        <option value="Sq.Ft">Sq.Ft (Square Feet)</option>
-                        <option value="cu.m">Cu.M (Cubic Meter)</option>
-                        <option value="meter">Running Meters</option>
-                      </>
-                    )}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Cost Price (₹)</label>
-                  <input
-                    type="number"
-                    step="any"
-                    placeholder="0.00"
-                    value={costPrice}
-                    onChange={(e) => setCostPrice(e.target.value)}
-                    className="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Selling Price (₹) *
-                  </label>
-                  <input
-                    type="number"
-                    step="any"
-                    required
-                    placeholder="0.00"
-                    value={sellingPrice}
-                    onChange={(e) => setSellingPrice(e.target.value)}
-                    className="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl font-bold text-slate-900"
-                  />
-                </div>
+              {/* Unit (Cost / Selling price fields removed from CRM) */}
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Unit</label>
+                <select
+                  value={unit}
+                  onChange={(e) => setUnit(e.target.value)}
+                  className="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl bg-white"
+                >
+                  {productNature === 'plywood' ? (
+                    <>
+                      <option value="Sheet">Sheet (Full)</option>
+                      <option value="Peace">Peace / Pieces</option>
+                      <option value="Sq.Ft">Sq.Ft (Square Feet)</option>
+                    </>
+                  ) : (
+                    <>
+                      <option value="Peace">Peace / Pieces</option>
+                      <option value="CFT">CFT (Cubic Feet)</option>
+                      <option value="Sq.Ft">Sq.Ft (Square Feet)</option>
+                      <option value="cu.m">Cu.M (Cubic Meter)</option>
+                      <option value="meter">Running Meters</option>
+                    </>
+                  )}
+                </select>
               </div>
 
               {/* Specifics & Technical Attributes */}
@@ -1691,37 +1628,15 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
                 defaultLength={editLength || '8'}
               />
 
-              {/* Prices & Unit */}
-              <div className="grid grid-cols-3 gap-2">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Unit</label>
-                  <input
-                    type="text"
-                    value={editUnit}
-                    onChange={(e) => setEditUnit(e.target.value)}
-                    className="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Cost Price (₹)</label>
-                  <input
-                    type="number"
-                    step="any"
-                    value={editCostPrice}
-                    onChange={(e) => setEditCostPrice(e.target.value)}
-                    className="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Selling Price (₹)</label>
-                  <input
-                    type="number"
-                    step="any"
-                    value={editSellingPrice}
-                    onChange={(e) => setEditSellingPrice(e.target.value)}
-                    className="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl font-bold"
-                  />
-                </div>
+              {/* Unit (Cost / Selling price fields removed from CRM) */}
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Unit</label>
+                <input
+                  type="text"
+                  value={editUnit}
+                  onChange={(e) => setEditUnit(e.target.value)}
+                  className="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl"
+                />
               </div>
 
               <div>

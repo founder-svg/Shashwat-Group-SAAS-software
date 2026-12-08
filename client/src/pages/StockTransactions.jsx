@@ -1311,6 +1311,7 @@ export default function StockTransactions({
                   <th className="py-3 px-4">Material / Item</th>
                   <th className="py-3 px-3 text-center">Storage Drive</th>
                   <th className="py-3 px-4 text-center">Inward Quantity</th>
+                  <th className="py-3 px-4 text-center">CFT</th>
                   <th className="py-3 px-4 text-center">Balance After</th>
                   <th className="py-3 px-4">Ref Number</th>
                   <th className="py-3 px-4">Supplier / Source</th>
@@ -1322,7 +1323,7 @@ export default function StockTransactions({
               <tbody className="divide-y divide-slate-100">
                 {stockInList.length === 0 ? (
                   <tr>
-                    <td colSpan="9" className="py-10 text-center text-slate-400 text-xs">
+                    <td colSpan="10" className="py-10 text-center text-slate-400 text-xs">
                       No stock inward (Stock In) records found for <strong className="text-slate-600">{getDateFilterLabel()}</strong>.
                     </td>
                   </tr>
@@ -1337,6 +1338,9 @@ export default function StockTransactions({
                       </td>
                       <td className="py-3 px-4 text-center font-mono font-bold text-emerald-700">
                         +{t.quantity} {t.unit || 'pcs'}
+                      </td>
+                      <td className="py-3 px-4 text-center font-mono text-slate-600">
+                        {t.cft || '-'}
                       </td>
                       <td className="py-3 px-4 text-center font-mono font-bold text-slate-800">
                         {t.balance_after} {t.unit || 'pcs'}
@@ -1421,6 +1425,7 @@ export default function StockTransactions({
               <thead className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase tracking-wider text-[11px] shadow-2xs">
                 <tr>
                   <th className="py-3 px-4">Dispatched Material</th>
+                  <th className="py-3 px-4 text-center">CFT</th>
                   <th className="py-3 px-3 text-center">Storage Drive</th>
                   <th className="py-3 px-4 text-center">Quantity Deducted</th>
                   <th className="py-3 px-4 text-center">Remaining Balance</th>
@@ -1434,7 +1439,7 @@ export default function StockTransactions({
               <tbody className="divide-y divide-slate-100">
                 {stockOutList.length === 0 ? (
                   <tr>
-                    <td colSpan="9" className="py-10 text-center text-slate-400 text-xs">
+                    <td colSpan="10" className="py-10 text-center text-slate-400 text-xs">
                       No stock dispatch (Stock Out) records found for <strong className="text-slate-600">{getDateFilterLabel()}</strong>.
                     </td>
                   </tr>
@@ -1443,6 +1448,9 @@ export default function StockTransactions({
                     <tr key={t.id} className="hover:bg-rose-50/40 transition">
                       <td className="py-3 px-4 font-bold text-slate-900">
                         {t.item_name}
+                      </td>
+                      <td className="py-3 px-4 text-center font-mono text-slate-600">
+                        {t.cft || '-'}
                       </td>
                       <td className="py-3 px-3 text-center">
                         {getDriveBadge(t.drive_id)}

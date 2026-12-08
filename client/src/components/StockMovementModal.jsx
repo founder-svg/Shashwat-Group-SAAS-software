@@ -7,7 +7,6 @@ export default function StockMovementModal({ isOpen, onClose, onSave, inventoryI
   const [type, setType] = useState(initialType);
   const [itemId, setItemId] = useState('');
   const [quantity, setQuantity] = useState('');
-  const [unitCost, setUnitCost] = useState('');
   const [referenceNumber, setReferenceNumber] = useState('');
   const [partyName, setPartyName] = useState('');
   const [notes, setNotes] = useState('');
@@ -25,7 +24,6 @@ export default function StockMovementModal({ isOpen, onClose, onSave, inventoryI
       setType(initialType);
       setItemId('');
       setQuantity('');
-      setUnitCost('');
       setReferenceNumber('');
       setPartyName('');
       setNotes('');
@@ -113,7 +111,7 @@ export default function StockMovementModal({ isOpen, onClose, onSave, inventoryI
       type,
       itemId,
       quantity: qty,
-      unitCost: parseFloat(unitCost) || (selectedItem ? Number(selectedItem.cost_price ?? selectedItem.unit_price ?? 0) : 0),
+      unitCost: selectedItem ? Number(selectedItem.cost_price ?? selectedItem.unit_price ?? 0) : 0,
       referenceNumber: referenceNumber || (isStockIn ? `PO-${Date.now().toString().slice(-4)}` : `DISP-${Date.now().toString().slice(-4)}`),
       partyName: partyName || (isStockIn ? 'Supplier' : 'Customer'),
       driveId: movementDriveId || driveService.getDefaultTargetDrive(),
@@ -145,9 +143,9 @@ export default function StockMovementModal({ isOpen, onClose, onSave, inventoryI
               {isStockIn ? 'Stock In (Inward Goods Input)' : 'Stock Out (Dispatch Output)'}
             </h2>
           </div>
-          <button 
+          <button
             type="button"
-            onClick={onClose} 
+            onClick={onClose}
             className="flex items-center gap-1 px-3 py-1 bg-black/30 hover:bg-black/50 text-white font-bold text-xs rounded-xl border border-white/20 transition cursor-pointer"
             title="Close (Esc)"
           >
@@ -196,7 +194,7 @@ export default function StockMovementModal({ isOpen, onClose, onSave, inventoryI
             </select>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className={isStockIn ? '' : 'grid grid-cols-2 gap-3'}>
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Quantity {selectedItem ? `(${selectedItem.unit})` : ''} *
@@ -212,21 +210,7 @@ export default function StockMovementModal({ isOpen, onClose, onSave, inventoryI
                 className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg focus:outline-none"
               />
             </div>
-            {isStockIn ? (
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Unit Cost Price (₹)
-                </label>
-                <input
-                  type="number"
-                  step="any"
-                  placeholder={selectedItem ? selectedItem.cost_price : '0.00'}
-                  value={unitCost}
-                  onChange={(e) => setUnitCost(e.target.value)}
-                  className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg focus:outline-none"
-                />
-              </div>
-            ) : (
+            {!isStockIn && (
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   CFT (auto L×W×T/144 × Qty)

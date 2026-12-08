@@ -91,7 +91,6 @@ export const excelExporter = {
   exportProductsToExcel(products = [], firm = {}) {
     const wb = XLSX.utils.book_new();
     const rows = products.map((p, idx) => {
-      const price = Number(p.selling_price ?? p.unit_price ?? p.sheet_price ?? 0);
       return {
         'Sr. No.': idx + 1,
         'SKU / Code': p.sku || 'N/A',
@@ -106,8 +105,6 @@ export const excelExporter = {
         'Sq. Ft': p.sqft ?? p.sq_ft ?? 0,
         'CFT Volume': p.cft || 0,
         'Unit': p.unit || 'CFT',
-        'Cost Price (₹)': Number(p.cost_price || 0),
-        'Selling Price (₹)': price,
         'Current Stock': Number(p.current_stock || 0),
         'Storage Drive': (p.drive_id || p.storage_drive || 'Drive A').toUpperCase(),
         'Description / Specifics': p.description || p.specifics || 'N/A'
@@ -137,8 +134,6 @@ export const excelExporter = {
       ['Peace / Pcs', product.peace ?? product.pieces ?? product.pcs ?? 1],
       ['Sq. Ft', product.sqft ?? product.sq_ft ?? 0],
       ['CFT Volume', product.cft || 0],
-      ['Selling Price (₹)', Number(product.selling_price ?? product.unit_price ?? product.sheet_price ?? 0)],
-      ['Cost Price (₹)', Number(product.cost_price || 0)],
       ['Current Stock', `${product.current_stock || 0} ${product.unit || 'CFT'}`],
       ['Assigned Cloud Drive', (product.drive_id || product.storage_drive || 'Drive A').toUpperCase()],
       ['Description', product.description || 'N/A'],
@@ -359,7 +354,6 @@ export const excelExporter = {
     const wb = XLSX.utils.book_new();
     const rows = items.map((it, idx) => {
       const reorderLvl = Number(it.min_reorder_level ?? it.min_stock ?? 10);
-      const sellPrice = Number(it.selling_price ?? it.unit_price ?? it.sheet_price ?? 0);
       const curStock = Number(it.current_stock || 0);
       return {
         'Sr. No.': idx + 1,
@@ -370,9 +364,6 @@ export const excelExporter = {
         'Unit': it.unit || 'CFT',
         'Min Stock Alert': reorderLvl,
         'Stock Health': curStock <= reorderLvl ? 'LOW STOCK' : 'HEALTHY',
-        'Cost Price (₹)': Number(it.cost_price || 0),
-        'Selling Price (₹)': sellPrice,
-        'Total Value (₹)': curStock * sellPrice,
         'Storage Drive': (it.drive_id || it.storage_drive || 'Drive A').toUpperCase(),
         'Last Restocked': formatDate(it.last_restocked || it.updated_at)
       };
@@ -403,7 +394,7 @@ export const excelExporter = {
     if (item) {
       const sellPrice = Number(item.selling_price ?? item.unit_price ?? item.sheet_price ?? 0);
       aoa.push(['Item SKU:', item.sku || 'N/A', 'Current Balance:', `${item.current_stock ?? 0} ${item.unit || 'pcs'}`]);
-      aoa.push(['Category:', item.category || 'Timber', 'Selling Rate:', `₹${sellPrice.toFixed(2)}`]);
+      aoa.push(['Category:', item.category || 'Timber', 'CFT:', Number(item.cft || 0).toFixed(3)]);
       aoa.push([]);
     } else if (Array.isArray(inventory) && inventory.length > 0) {
       aoa.push(['Total Catalog Items:', inventory.length, 'Total Transactions:', filteredTrans.length]);
@@ -518,7 +509,7 @@ export const excelExporter = {
       'Weighted Value': Number(a.weighted_value || 0),
       'CFT Volume': Number(a.cft ?? a.cft_volume ?? 0),
       'Calculated AVG (Weighted / CFT)': Number(a.avg ?? a.calculated_avg ?? 0),
-      'Unit': a.unit || '₹ / CFT',
+      'Unit': a.unit || 'CFT',
       'Storage Drive': (a.drive_id || 'Drive A').toUpperCase(),
       'Notes': a.notes || ''
     }));
@@ -632,7 +623,7 @@ export const excelExporter = {
       'Weighted Value': Number(a.weighted_value || 0),
       'Total CFT Volume': Number(a.cft ?? a.cft_volume ?? 0),
       'Calculated AVG Rate': Number(a.avg ?? a.calculated_avg ?? 0),
-      'Measurement Unit': a.unit || '₹ / CFT',
+      'Measurement Unit': a.unit || 'CFT',
       'Storage Drive': (a.drive_id || 'Drive A').toUpperCase(),
       'Remarks': a.notes || ''
     }));

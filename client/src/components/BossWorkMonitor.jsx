@@ -268,9 +268,9 @@ export default function BossWorkMonitor({
         </div>
 
         <div className="overflow-x-auto rounded-2xl border border-slate-200">
-          <table className="w-full text-left border-collapse text-xs">
+          <table className="w-full text-left border-collapse text-xs min-w-[760px]">
             <thead>
-              <tr className="bg-slate-50 text-slate-500 font-bold uppercase tracking-wider border-b border-slate-200">
+              <tr className="bg-slate-50 text-slate-500 font-bold uppercase tracking-wider border-b border-slate-200 whitespace-nowrap">
                 <th className="px-4 py-3">User / Role</th>
                 <th className="px-3 py-3 text-center"><span className="inline-flex items-center gap-1"><Package className="w-3.5 h-3.5" /> Products</span></th>
                 <th className="px-3 py-3 text-center"><span className="inline-flex items-center gap-1"><ArrowUpDown className="w-3.5 h-3.5" /> Stock In/Out</span></th>

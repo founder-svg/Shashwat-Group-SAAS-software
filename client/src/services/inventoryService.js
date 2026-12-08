@@ -504,8 +504,6 @@ export const inventoryService = {
     const payload = {
       ...updates,
       description: formattedDesc,
-      cost_price: Number(updates.cost_price) || 0,
-      selling_price: Number(updates.selling_price) || 0,
       min_reorder_level: Number(updates.min_reorder_level) || 10,
       updated_at: new Date()
     };

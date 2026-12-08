@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Boxes,
   AlertTriangle,
+  Activity,
   ArrowDownRight,
   ArrowUpRight,
   HardDrive,
@@ -54,21 +55,51 @@ export default function Dashboard({
   const cleanInventory = inventory.filter(i => !firm?.id || !i.firm_id || i.firm_id === firm.id);
   const cleanInvoices = invoices.filter(i => !firm?.id || !i.firm_id || i.firm_id === firm.id);
 
-  // Stock movements
-  const totalStockInQty = cleanTransactions
-    .filter(t => t.transaction_type === 'STOCK_IN')
-    .reduce((acc, t) => acc + (Number(t.quantity) || 0), 0);
+  // Stock movements (robust: case-insensitive type + numeric coercion)
+  const stockInTransactions = useMemo(
+    () => cleanTransactions.filter((t) => String(t?.transaction_type || '').toUpperCase() === 'STOCK_IN'),
+    [cleanTransactions]
+  );
+  const stockOutTransactions = useMemo(
+    () => cleanTransactions.filter((t) => String(t?.transaction_type || '').toUpperCase() === 'STOCK_OUT'),
+    [cleanTransactions]
+  );
 
-  const totalStockOutQty = cleanTransactions
-    .filter(t => t.transaction_type === 'STOCK_OUT')
-    .reduce((acc, t) => acc + (Number(t.quantity) || 0), 0);
+  const totalStockInQty = useMemo(
+    () => stockInTransactions.reduce((acc, t) => acc + (Number(t?.quantity) || 0), 0),
+    [stockInTransactions]
+  );
 
-  const lowStockItems = cleanInventory.filter(i => Number(i.current_stock || i.quantity || 0) <= Number(i.min_reorder_level || 25));
+  const totalStockOutQty = useMemo(
+    () => stockOutTransactions.reduce((acc, t) => acc + (Number(t?.quantity) || 0), 0),
+    [stockOutTransactions]
+  );
+
+  const lowStockItems = cleanInventory.filter(i => Number(i.current_stock ?? i.quantity ?? 0) <= Number(i.min_reorder_level ?? 25));
   const availableVehicles = cleanVehicles.filter(v => (v.status || '').toLowerCase() === 'available');
   const onRouteVehicles = cleanVehicles.filter(v => {
     const s = (v.status || '').toLowerCase();
     return s === 'on_delivery' || s.includes('route') || s.includes('transit');
   });
+
+  // Latest stock movements for the live activity feed (newest first)
+  const recentStockMovements = useMemo(
+    () => [...cleanTransactions]
+      .sort((a, b) => new Date(b.created_at || b.transaction_date || 0) - new Date(a.created_at || a.transaction_date || 0))
+      .slice(0, 8),
+    [cleanTransactions]
+  );
+
+  const formatDashboardTime = (iso) => {
+    if (!iso) return '-';
+    try {
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return String(iso);
+      return d.toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+    } catch (e) {
+      return String(iso);
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -221,6 +252,22 @@ export default function Dashboard({
           </span>
         </div>
 
+        {/* KPI: TOTAL PEACE / PIECES IN STOCK */}
+        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between">
+          <div className="flex justify-between items-start">
+            <div>
+              <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Total Pieces</p>
+              <h3 className="text-2xl font-black text-slate-900 mt-2">
+                {cleanInventory.reduce((sum, item) => sum + Number(item.peace || 0), 0)} <span className="text-xs font-semibold text-slate-500">Peace</span>
+              </h3>
+            </div>
+            <div className="p-2.5 bg-emerald-50 text-emerald-600 rounded-xl border border-emerald-100">
+              <Sparkles className="w-4 h-4" />
+            </div>
+          </div>
+          <span className="text-[10px] text-emerald-600">{cleanInventory.length} products contributing</span>
+        </div>
+
         {/* KPI 4: FLEET VEHICLES & LOGISTICS */}
         <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between">
           <div className="flex justify-between items-start">
@@ -239,6 +286,66 @@ export default function Dashboard({
             <span className="text-blue-600 font-bold">{onRouteVehicles.length} In Transit</span>
           </span>
         </div>
+      </div>
+
+      {/* ===================================================================== */}
+      {/* 2B. LIVE STOCK IN / STOCK OUT ACTIVITY FEED (REAL-TIME AUDIT)         */}
+      {/* ===================================================================== */}
+      <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3 border-b border-slate-200">
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 bg-amber-50 text-amber-600 rounded-xl border border-amber-100">
+              <Activity className="w-5 h-5" />
+            </div>
+            <div>
+              <h4 className="text-base font-bold text-slate-900">Live Stock In / Out Activity</h4>
+              <p className="text-xs text-slate-500">
+                Every warehouse inward (Stock In) and customer dispatch (Stock Out) recorded on this firm&apos;s ledger.
+              </p>
+            </div>
+          </div>
+          <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">
+            {stockInTransactions.length} Inward • {stockOutTransactions.length} Outward Records
+          </span>
+        </div>
+
+        {recentStockMovements.length === 0 ? (
+          <div className="py-8 text-center text-xs text-slate-400">
+            No stock movements recorded yet. Use &quot;Stock In (+)&quot; or &quot;Stock Out (-)&quot; from the command center to record the first warehouse movement.
+          </div>
+        ) : (
+          <div className="mt-3 divide-y divide-slate-100">
+            {recentStockMovements.map((t) => {
+              const isIn = String(t?.transaction_type || '').toUpperCase() === 'STOCK_IN';
+              return (
+                <div key={t.id || `${t.reference_number}-${t.created_at}`} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wide border ${
+                      isIn
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        : 'bg-rose-50 text-rose-700 border-rose-200'
+                    }`}>
+                      {isIn ? <ArrowDownRight className="w-3 h-3" /> : <ArrowUpRight className="w-3 h-3" />}
+                      {isIn ? 'Stock In' : 'Stock Out'}
+                    </span>
+                    <p className="text-xs font-bold text-slate-800 truncate">
+                      {t.item_name || t.inventory_items?.name || 'Stock Material'}
+                    </p>
+                    <p className="text-xs font-black font-mono text-slate-900">
+                      {isIn ? '+' : '-'}{Number(t.quantity || 0)} <span className="text-slate-500 font-bold">{t.unit || 'pcs'}</span>
+                      {t.pieces ? <span className="text-slate-500 font-bold"> • {t.pieces} pcs</span> : null}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-3 text-[11px] text-slate-500">
+                    <span className="font-semibold text-slate-700">Ref: {t.reference_number || '-'}</span>
+                    <span className="font-semibold text-slate-700">Party: {t.party_name || '-'}</span>
+                    <span className="font-medium">{formatDashboardTime(t.created_at || t.transaction_date)}</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* ===================================================================== */}

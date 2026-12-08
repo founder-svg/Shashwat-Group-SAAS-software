@@ -127,7 +127,7 @@ export default function Navbar({
       })
       .map((item) => {
         const qty = Number(item.current_stock ?? item.quantity ?? item.stock ?? 0);
-        const rate = Number(item.selling_price ?? item.unit_price ?? item.rate ?? 0);
+        const rate = Number(item.rate ?? item.selling_price ?? item.unit_price ?? 0);
         return {
           type: 'stock_low',
           title: `Low Stock Notice: ${item.name || item.product_name}`,
@@ -578,7 +578,7 @@ export default function Navbar({
                             {item.category || (isAshapura ? 'Plywood' : 'Timber')}
                           </span>
                           <span className="font-mono text-xs font-bold text-slate-900">
-                            ₹{Number(item.selling_price ?? item.unit_price ?? item.rate ?? 0).toLocaleString('en-IN')}/{item.unit || 'pc'}
+                            ₹{Number(item.rate ?? item.selling_price ?? item.unit_price ?? 0).toLocaleString('en-IN')}/{item.unit || 'pc'}
                           </span>
                         </div>
                         <p className="text-xs font-bold text-slate-900 truncate">{item.name || item.product_name}</p>

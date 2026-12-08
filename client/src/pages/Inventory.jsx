@@ -76,8 +76,6 @@ export default function Inventory({
   const [editCategory, setEditCategory] = useState('');
   const [editItemType, setEditItemType] = useState('raw_material');
   const [editUnit, setEditUnit] = useState('pcs');
-  const [editCost, setEditCost] = useState('');
-  const [editSelling, setEditSelling] = useState('');
   const [editStock, setEditStock] = useState('0');
   const [editMinReorder, setEditMinReorder] = useState('10');
   const [editLength, setEditLength] = useState('');
@@ -95,8 +93,6 @@ export default function Inventory({
   const [category, setCategory] = useState('');
   const [itemType, setItemType] = useState('raw_material');
   const [unit, setUnit] = useState('Peace');
-  const [costPrice, setCostPrice] = useState('');
-  const [sellingPrice, setSellingPrice] = useState('');
   const [initialStock, setInitialStock] = useState('0');
   const [minReorderLevel, setMinReorderLevel] = useState('10');
   const [length, setLength] = useState('');
@@ -115,9 +111,6 @@ export default function Inventory({
     setEditCategory(item.category || 'Raw Materials');
     setEditItemType(item.item_type || 'raw_material');
     setEditUnit(item.unit || 'pcs');
-    setEditCost(item.cost_price !== undefined ? item.cost_price.toString() : '0');
-    const resolvedSell = item.selling_price ?? item.unit_price ?? item.sheet_price ?? 0;
-    setEditSelling(resolvedSell.toString());
     setEditStock(item.current_stock !== undefined ? item.current_stock.toString() : '0');
     setEditMinReorder(item.min_reorder_level !== undefined ? item.min_reorder_level.toString() : '10');
     setEditLength(item.length !== undefined ? item.length.toString() : '');
@@ -215,8 +208,6 @@ export default function Inventory({
       sqft: Number(computedSq).toFixed(2),
       cft: finalCft || undefined,
       specifics: specifics.trim(),
-      cost_price: parseFloat(costPrice) || 0,
-      selling_price: parseFloat(sellingPrice) || 0,
       current_stock: parsedInitStock,
       initial_stock: parsedInitStock,
       min_reorder_level: parseFloat(minReorderLevel) || 10,
@@ -230,8 +221,6 @@ export default function Inventory({
     setShowAddModal(false);
     setSku('');
     setName('');
-    setCostPrice('');
-    setSellingPrice('');
     setInitialStock('0');
     setLength('');
     setWidth('');
@@ -286,8 +275,6 @@ export default function Inventory({
       sqft: Number(editComputedSq).toFixed(2),
       cft: editFinalCft,
       specifics: editSpecifics.trim(),
-      cost_price: parseFloat(editCost) || 0,
-      selling_price: parseFloat(editSelling) || 0,
       current_stock: parseFloat(editStock) || 0,
       min_reorder_level: parseFloat(editMinReorder) || 10,
       drive_id: editItemDriveId || 'drive_a',
@@ -407,7 +394,7 @@ export default function Inventory({
                 length: p.length ? `${p.length}'` : "16.0'",
                 pcs: Number(p.peace || p.pcs || p.current_stock || 100),
                 cft: Number(p.cft || 50),
-                rate: Number(p.selling_price || 700)
+                rate: Number(p.rate ?? p.selling_price ?? p.unit_price ?? p.sheet_price ?? 700)
               }))
             })}
             className="flex items-center space-x-1.5 px-3.5 py-2 bg-[#BD5338] hover:bg-[#A74229] text-white rounded-lg text-xs font-black transition shadow-sm cursor-pointer"
@@ -480,8 +467,6 @@ export default function Inventory({
                 <th className="py-3 px-3 text-center text-emerald-700 bg-emerald-50/50">Stock In (+)</th>
                 <th className="py-3 px-3 text-center text-rose-700 bg-rose-50/50">Stock Out (-)</th>
                 <th className="py-3 px-3 text-center">Available Stock</th>
-                <th className="py-3 px-3 text-right">Cost Price (₹)</th>
-                <th className="py-3 px-3 text-right">Selling Price (₹)</th>
                 <th className="py-3 px-3 text-center">Status</th>
                 <th className="py-3 px-3 text-center no-print">Actions</th>
               </tr>
@@ -489,7 +474,7 @@ export default function Inventory({
             <tbody className="divide-y divide-slate-100">
               {filteredInventory.length === 0 ? (
                 <tr>
-                  <td colSpan="10" className="py-8 text-center text-slate-400">
+                  <td colSpan="8" className="py-8 text-center text-slate-400">
                     No inventory items found. Click "Add Item" to add products to the warehouse.
                   </td>
                 </tr>
@@ -553,16 +538,6 @@ export default function Inventory({
                           {item.current_stock}
                         </span>{' '}
                         <span className="text-[11px] font-normal text-slate-500">{item.unit}</span>
-                      </td>
-
-                      {/* Cost Price */}
-                      <td className="py-3 px-3 text-right text-slate-600 whitespace-nowrap">
-                        ₹{Number(item.cost_price || 0).toFixed(2)}
-                      </td>
-
-                      {/* Selling Price */}
-                      <td className="py-3 px-3 text-right font-bold text-slate-900 whitespace-nowrap">
-                        ₹{Number(item.selling_price ?? item.unit_price ?? item.sheet_price ?? 0).toFixed(2)}
                       </td>
 
                       {/* Status */}
@@ -809,29 +784,6 @@ export default function Inventory({
                     <option value="box">Boxes (box)</option>
                     <option value="liter">Liters (liter)</option>
                   </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Cost Price (₹)</label>
-                  <input
-                    type="number"
-                    step="any"
-                    value={editCost}
-                    onChange={(e) => setEditCost(e.target.value)}
-                    className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Selling Price (₹)</label>
-                  <input
-                    type="number"
-                    step="any"
-                    value={editSelling}
-                    onChange={(e) => setEditSelling(e.target.value)}
-                    className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg focus:outline-none"
-                  />
                 </div>
               </div>
 
@@ -1100,31 +1052,6 @@ export default function Inventory({
                     <option value="box">Boxes (box)</option>
                     <option value="liter">Liters (liter)</option>
                   </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Cost Price (₹)</label>
-                  <input
-                    type="number"
-                    step="any"
-                    placeholder="0.00"
-                    value={costPrice}
-                    onChange={(e) => setCostPrice(e.target.value)}
-                    className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Selling Price (₹)</label>
-                  <input
-                    type="number"
-                    step="any"
-                    placeholder="0.00"
-                    value={sellingPrice}
-                    onChange={(e) => setSellingPrice(e.target.value)}
-                    className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg focus:outline-none"
-                  />
                 </div>
               </div>
 

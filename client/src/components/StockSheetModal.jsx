@@ -252,8 +252,8 @@ export default function StockSheetModal({
                   <span className="font-semibold text-slate-800">{item.category || 'General'}</span>
                 </div>
                 <div>
-                  <span className="text-[10px] uppercase font-bold text-slate-500 block">Pricing:</span>
-                  <span className="font-mono text-slate-700">Cost: ₹{Number(item.cost_price || 0).toFixed(2)} | Sell: ₹{Number(item.selling_price || 0).toFixed(2)}</span>
+                  <span className="text-[10px] uppercase font-bold text-slate-500 block">Measurement / Volume:</span>
+                  <span className="font-mono text-slate-700">{item.cft !== undefined && item.cft !== null ? `${Number(item.cft).toFixed(3)} CFT` : (item.unit || 'pcs')}</span>
                 </div>
               </div>
 
@@ -300,6 +300,7 @@ export default function StockSheetModal({
                         <th className="py-2 px-2 text-center">Movement</th>
                         <th className="py-2 px-2.5">Ref / Voucher</th>
                         <th className="py-2 px-3">Party / Supplier / Client</th>
+                        <th className="py-2 px-2.5 text-right">CFT</th>
                         <th className="py-2 px-2.5 text-right text-emerald-800">Stock In (+)</th>
                         <th className="py-2 px-2.5 text-right text-rose-800">Stock Out (-)</th>
                         <th className="py-2 px-3 text-right font-black">Balance</th>
@@ -308,7 +309,7 @@ export default function StockSheetModal({
                     <tbody className="divide-y divide-slate-200">
                       {singleStats.transactions.length === 0 ? (
                         <tr>
-                          <td colSpan="8" className="py-6 text-center text-slate-400">
+                          <td colSpan="9" className="py-6 text-center text-slate-400">
                             No movement records registered yet. Available balance: {singleStats.currentStock} {item.unit || 'pcs'}.
                           </td>
                         </tr>
@@ -329,6 +330,9 @@ export default function StockSheetModal({
                               </td>
                               <td className="py-2 px-2.5 font-mono font-bold text-slate-800">{t.reference_number || '-'}</td>
                               <td className="py-2 px-3 font-semibold text-slate-900">{t.party_name || '-'}</td>
+                              <td className="py-2 px-2.5 text-right font-mono font-bold text-slate-800">
+                                {Number(t.cft || 0).toFixed(3)}
+                              </td>
                               <td className="py-2 px-2.5 text-right font-mono font-bold text-emerald-700">
                                 {isIn ? `+${qty}` : '-'}
                               </td>
@@ -388,13 +392,13 @@ export default function StockSheetModal({
                       <th className="py-2.5 px-2 text-center w-10">Sr.</th>
                       <th className="py-2.5 px-3">SKU Code</th>
                       <th className="py-2.5 px-3">Product / Material</th>
+                      <th className="py-2.5 px-3 text-center">CFT</th>
                       <th className="py-2.5 px-3">Category</th>
                       <th className="py-2.5 px-2.5 text-center">Opening</th>
                       <th className="py-2.5 px-2.5 text-center text-emerald-800">Stock In (+)</th>
                       <th className="py-2.5 px-2.5 text-center text-rose-800">Stock Out (-)</th>
                       <th className="py-2.5 px-3 text-center font-black">Available Balance</th>
                       <th className="py-2.5 px-2 text-center">Unit</th>
-                      <th className="py-2.5 px-3 text-right">Selling Price</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200">
@@ -413,6 +417,7 @@ export default function StockSheetModal({
                               </span>
                             )}
                           </td>
+                          <td className="py-2 px-3 text-right font-mono font-bold text-slate-800">{Number(it.cft || 0).toFixed(3)}</td>
                           <td className="py-2 px-3 text-slate-600">{it.category || 'General'}</td>
                           <td className="py-2 px-2.5 text-center font-mono text-slate-600">{s.initialStock}</td>
                           <td className="py-2 px-2.5 text-center font-mono font-bold text-emerald-700">+{s.totalIn}</td>
@@ -421,20 +426,17 @@ export default function StockSheetModal({
                             {s.currentStock}
                           </td>
                           <td className="py-2 px-2 text-center text-slate-500 text-[10px]">{it.unit || 'pcs'}</td>
-                          <td className="py-2 px-3 text-right font-mono font-semibold text-slate-800">
-                            ₹{Number(it.selling_price || 0).toFixed(2)}
-                          </td>
                         </tr>
                       );
                     })}
                   </tbody>
                   <tfoot>
                     <tr className="bg-slate-100 font-black border-t-2 border-slate-900 text-xs text-slate-950">
-                      <td colSpan="5" className="py-2.5 px-3 text-right uppercase">Master Warehouse Totals:</td>
+                      <td colSpan="6" className="py-2.5 px-3 text-right uppercase">Master Warehouse Totals:</td>
                       <td className="py-2.5 px-2.5 text-center font-mono text-emerald-800">+{grandTotalIn}</td>
                       <td className="py-2.5 px-2.5 text-center font-mono text-rose-800">-{grandTotalOut}</td>
                       <td className="py-2.5 px-3 text-center font-mono text-slate-950">{grandCurrentStock}</td>
-                      <td colSpan="2"></td>
+                      <td className="py-2.5 px-2 text-center text-slate-500"></td>
                     </tr>
                   </tfoot>
                 </table>

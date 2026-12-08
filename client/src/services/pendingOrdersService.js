@@ -437,7 +437,7 @@ export const pendingOrdersService = {
       cft: Number(entry.cft) || 0,
       avg: computedAvg,
       formula: 'AVG = weighted / cft',
-      unit: entry.unit || '₹ / CFT',
+      unit: entry.unit || 'CFT',
       drive_id: targetDrive,
       created_by_email: actor.user_email,
       created_by_name: actor.user_name,

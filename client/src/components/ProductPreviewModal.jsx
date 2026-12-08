@@ -16,7 +16,6 @@ import {
   CheckCircle2, 
   Sparkles,
   FileText,
-  BadgePercent,
   Download,
   Cloud,
   Check,
@@ -87,10 +86,6 @@ export default function ProductPreviewModal({
       ? ((Number(lengthVal) * Number(widthVal) * Number(thicknessVal)) / 144 * Number(peaceVal)).toFixed(3)
       : null
   );
-
-  const cost = Number(product.cost_price || product.unit_price || 0);
-  const selling = Number(product.selling_price || product.sheet_price || (cost * 1.15) || 0);
-  const margin = cost > 0 && selling > cost ? (((selling - cost) / cost) * 100).toFixed(1) : null;
 
   // Drive mapping
   const driveId = (product.drive_id || 'drive_a').toLowerCase();
@@ -425,29 +420,10 @@ export default function ProductPreviewModal({
               </div>
             </div>
 
-            {/* Commercial Pricing Card */}
+            {/* Commercial Rate Card (Cost / Selling price fields removed from CRM) */}
             <div className="bg-emerald-50/60 p-3.5 rounded-xl border border-emerald-200 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-emerald-950 flex items-center gap-1.5">
-                  <BadgePercent className="w-4 h-4 text-emerald-600" />
-                  Pricing &amp; Margins
-                </span>
-                {margin && (
-                  <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded border border-emerald-200">
-                    +{margin}% Margin
-                  </span>
-                )}
-              </div>
               <div className="bg-white p-2.5 rounded-lg border border-emerald-100 space-y-1">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-medium text-slate-600">Cost Price:</span>
-                  <span className="text-xs font-bold font-mono text-slate-700">₹{cost.toFixed(2)}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-black text-slate-900">Selling Price:</span>
-                  <span className="text-sm font-black font-mono text-emerald-700">₹{selling.toFixed(2)}</span>
-                </div>
-                <div className="flex items-center justify-between text-[10px] text-slate-500">
+                <div className="flex items-center justify-between text-[11px] text-slate-600">
                   <span>Unit of Rate:</span>
                   <span className="uppercase font-bold text-slate-700">Per {product.unit || 'Peace'}</span>
                 </div>

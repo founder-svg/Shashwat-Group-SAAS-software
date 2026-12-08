@@ -494,9 +494,8 @@ class ClientMicroPdfGenerator {
       streamCommands.push(`BT /F2 8 Tf 45 687 Td (SKU Code) Tj ET`);
       streamCommands.push(`BT /F2 8 Tf 130 687 Td (Product / Material) Tj ET`);
       streamCommands.push(`BT /F2 8 Tf 280 687 Td (Category) Tj ET`);
-      streamCommands.push(`BT /F2 8 Tf 410 687 Td (Cost) Tj ET`);
-      streamCommands.push(`BT /F2 8 Tf 460 687 Td (Selling) Tj ET`);
-      streamCommands.push(`BT /F2 8 Tf 510 687 Td (In-Stock) Tj ET`);
+      streamCommands.push(`BT /F2 8 Tf 410 687 Td (CFT) Tj ET`);
+      streamCommands.push(`BT /F2 8 Tf 460 687 Td (In-Stock) Tj ET`);
 
       let currentY = 660;
       inventory.slice(0, 20).forEach(it => {
@@ -505,9 +504,8 @@ class ClientMicroPdfGenerator {
         streamCommands.push(`BT /F2 8 Tf 45 ${currentY} Td (${this.escapePdfText(it.sku || '-')}) Tj ET`);
         streamCommands.push(`BT /F1 8 Tf 130 ${currentY} Td (${this.escapePdfText(String(it.name || 'Item').slice(0, 24))}) Tj ET`);
         streamCommands.push(`BT /F1 8 Tf 280 ${currentY} Td (${this.escapePdfText(String(it.category || '').slice(0, 18))}) Tj ET`);
-        streamCommands.push(`BT /F1 8 Tf 405 ${currentY} Td (Rs. ${Number(it.cost_price || 0).toFixed(0)}) Tj ET`);
-        streamCommands.push(`BT /F2 8 Tf 455 ${currentY} Td (Rs. ${Number(it.selling_price ?? it.unit_price ?? it.sheet_price ?? 0).toFixed(0)}) Tj ET`);
-        streamCommands.push(`BT /F2 8 Tf 500 ${currentY} Td (${Number(it.current_stock || 0)} ${this.escapePdfText(String(it.unit || 'pcs').slice(0, 6))}) Tj ET`);
+        streamCommands.push(`BT /F1 8 Tf 405 ${currentY} Td (${this.escapePdfText(Number(it.cft || 0).toFixed(3))}) Tj ET`);
+        streamCommands.push(`BT /F2 8 Tf 455 ${currentY} Td (${Number(it.current_stock || 0)} ${this.escapePdfText(String(it.unit || 'pcs').slice(0, 6))}) Tj ET`);
         currentY -= 16;
       });
     }
@@ -661,7 +659,7 @@ class ClientMicroPdfGenerator {
     streamCommands.push(`BT /F1 9.5 Tf 55 685 Td (Category: ${this.escapePdfText(product.category || 'General Timber')}) Tj ET`);
     streamCommands.push(`BT /F1 9.5 Tf 55 665 Td (Item Type: ${this.escapePdfText(product.item_type?.replace('_', ' ') || 'Finished Good')}) Tj ET`);
     streamCommands.push(`BT /F1 9.5 Tf 55 645 Td (Measurement Unit: ${this.escapePdfText(product.unit || 'pcs')}) Tj ET`);
-    streamCommands.push(`BT /F2 11 Tf 55 625 Td (Standard Selling Price: Rs. ${Number(product.selling_price || 0).toFixed(2)}) Tj ET`);
+    streamCommands.push(`BT /F2 11 Tf 55 625 Td (Commercial Grade: Standard) Tj ET`);
 
     streamCommands.push(`BT /F2 9.5 Tf 340 705 Td (Current Stock Balance: ${product.current_stock || 0} ${this.escapePdfText(product.unit || 'pcs')}) Tj ET`);
     streamCommands.push(`BT /F1 9.5 Tf 340 685 Td (Minimum Reorder Alert: ${product.min_reorder_level || 10}) Tj ET`);
@@ -1390,7 +1388,7 @@ class ClientMicroPdfGenerator {
     streamCommands.push(`BT /F2 8 Tf 46 729 Td (SKU) Tj ET`);
     streamCommands.push(`BT /F2 8 Tf 135 729 Td (Product Name) Tj ET`);
     streamCommands.push(`BT /F2 8 Tf 325 729 Td (Category) Tj ET`);
-    streamCommands.push(`BT /F2 8 Tf 425 729 Td (Price) Tj ET`);
+    streamCommands.push(`BT /F2 8 Tf 425 729 Td (Rate) Tj ET`);
     streamCommands.push(`BT /F2 8 Tf 490 729 Td (Stock) Tj ET`);
 
     let y = 702;
@@ -1399,7 +1397,7 @@ class ClientMicroPdfGenerator {
       streamCommands.push(`BT /F2 8 Tf 46 ${y} Td (${this.escapePdfText(String(p.sku || '-').slice(0, 14))}) Tj ET`);
       streamCommands.push(`BT /F1 8 Tf 135 ${y} Td (${this.escapePdfText(String(p.name || 'Timber').slice(0, 32))}) Tj ET`);
       streamCommands.push(`BT /F1 8 Tf 325 ${y} Td (${this.escapePdfText(String(p.category || 'Timber').slice(0, 16))}) Tj ET`);
-      streamCommands.push(`BT /F2 8 Tf 425 ${y} Td (Rs.${Number(p.selling_price || 0).toFixed(0)}) Tj ET`);
+      streamCommands.push(`BT /F2 8 Tf 425 ${y} Td (Rs.${Number(p.rate ?? p.selling_price ?? p.unit_price ?? 0).toFixed(0)}) Tj ET`);
       streamCommands.push(`BT /F1 8 Tf 490 ${y} Td (${Number(p.current_stock || 0)} ${this.escapePdfText(p.unit || 'pcs')}) Tj ET`);
       y -= 18;
     });

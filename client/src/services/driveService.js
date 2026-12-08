@@ -195,7 +195,12 @@ async function mergeCloudDriveFiles() {
       .select('*')
       .order('created_at', { ascending: false });
     if (error || !Array.isArray(data)) return local;
-    const cloud = data.map(fromCloudDriveRow);
+    // Tombstones: never resurrect a file whose permanent delete is pending
+    // or failed on the server (cloud row wins elsewhere by design).
+    const deletedIds = getDeletedSyncIds(DELETED_DRIVE_KEY);
+    const cloud = data
+      .filter((row) => !deletedIds.has(String(row.id)))
+      .map(fromCloudDriveRow);
     // Refresh signed URLs for private Supabase Storage files (stored link expires;
     // the bucket object path in drive_file_id is permanent).
     try {
@@ -240,17 +245,15 @@ async function cloudDriveInsert(file) {
 }
 
 async function cloudDriveUpdate(file) {
-  if (!isConfigured || !supabase || !isUuid(file?.id)) return;
-  try {
-    await supabase.from('drive_files').update(toCloudDriveRow(file)).eq('id', file.id);
-  } catch (e) { /* local copy already saved */ }
+  if (!isConfigured || !supabase || !isUuid(file?.id)) return { error: null };
+  // Verified: previously the returned `{ error }` was ignored, so a failed
+  // soft-delete silently reverted on the next cloud merge (file came back).
+  return cloudUpdateWithRetry(supabase, 'drive_files', 'id', file.id, toCloudDriveRow(file));
 }
 
 async function cloudDriveDelete(id) {
-  if (!isConfigured || !supabase || !isUuid(id)) return;
-  try {
-    await supabase.from('drive_files').delete().eq('id', id);
-  } catch (e) { /* local copy already saved */ }
+  if (!isConfigured || !supabase || !isUuid(id)) return { error: null };
+  return cloudDeleteWithRetry(supabase, 'drive_files', 'id', id);
 }
 
 // --- Real file-bytes storage providers (in priority order) ---
@@ -646,7 +649,8 @@ export const driveService = {
     if (idx !== -1) {
       files[idx].drive_id = targetDriveId;
       saveCachedFiles(files);
-      await cloudDriveUpdate(files[idx]);
+      const res = await cloudDriveUpdate(files[idx]);
+      if (res.error) return { data: files[idx], error: { message: res.error.message || 'Cloud update failed (saved on this device only)' } };
       return { data: files[idx], error: null };
     }
     return { error: { message: 'File not found' } };
@@ -658,7 +662,8 @@ export const driveService = {
     if (idx !== -1) {
       files[idx] = { ...files[idx], ...updates };
       saveCachedFiles(files);
-      await cloudDriveUpdate(files[idx]);
+      const res = await cloudDriveUpdate(files[idx]);
+      if (res.error) return { data: files[idx], error: { message: res.error.message || 'Cloud update failed (saved on this device only)' } };
       return { data: files[idx], error: null };
     }
     return { error: { message: 'File not found' } };

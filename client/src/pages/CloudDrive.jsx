@@ -96,11 +96,11 @@ export default function CloudDrive({
   const [isGeneratingZip, setIsGeneratingZip] = useState(false);
 
   const refreshFiles = async () => {
-    const res = await driveService.getAllFilesRaw();
-    if (res.data) {
-      setLocalFiles(res.data);
-      setStats(driveService.getMultiDriveStats());
-    }
+    // Cloud-merged list (not cache-only) so deletes made before a failed
+    // sync - or on other devices - are reflected correctly.
+    const files = await driveService.syncFilesFromCloud();
+    setLocalFiles(files || []);
+    setStats(driveService.getMultiDriveStats());
   };
 
   useEffect(() => {
@@ -338,9 +338,16 @@ export default function CloudDrive({
 
   // Delete / Soft delete action
   const handleDeleteAction = async (file) => {
+    const alertIfFailed = (res) => {
+      if (res?.error) {
+        alert(`The server delete failed (${res.error.message}). The file was removed on this device; please check your connection and try again so it is removed everywhere.`);
+        return true;
+      }
+      return false;
+    };
     if (file.is_deleted) {
       if (confirm(`Permanently delete "${file.file_name}" from Drive I (Recycle Bin)? This cannot be undone.`)) {
-        await driveService.deleteFile(file.id, true);
+        const res = await driveService.deleteFile(file.id, true);
         await workActivityService.logActivity({
           module: 'Cloud Drives',
           action: 'PERMANENT_DELETE_FILE',
@@ -349,10 +356,11 @@ export default function CloudDrive({
         });
         refreshFiles();
         if (onReloadData) onReloadData();
+        alertIfFailed(res);
       }
     } else {
       if (confirm(`Move "${file.file_name}" to Drive I (Recycle Bin)?`)) {
-        await driveService.deleteFile(file.id, false);
+        const res = await driveService.deleteFile(file.id, false);
         await workActivityService.logActivity({
           module: 'Cloud Drives',
           action: 'MOVED_TO_RECYCLE_BIN',
@@ -361,13 +369,17 @@ export default function CloudDrive({
         });
         refreshFiles();
         if (onReloadData) onReloadData();
+        alertIfFailed(res);
       }
     }
   };
 
   // Restore action
   const handleRestoreAction = async (file) => {
-    await driveService.restoreFile(file.id);
+    const res = await driveService.restoreFile(file.id);
+    if (res?.error) {
+      alert(`Cloud restore failed (${res.error.message}). It was restored on this device only.`);
+    }
     await workActivityService.logActivity({
       module: 'Cloud Drives',
       action: 'RESTORED_FILE',

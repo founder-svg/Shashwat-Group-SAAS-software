@@ -582,6 +582,12 @@ export const driveService = {
     return { data: getCachedFiles(), error: null };
   },
 
+  // Full cloud-merged list (active + recycle bin) for pages that must not
+  // serve stale cache-only data after a delete on another device.
+  async syncFilesFromCloud() {
+    return mergeCloudDriveFiles();
+  },
+
   async addFileRecord({ fileName, folderCategory, fileSizeKB, driveId = null, webViewLink, title, fileBlob = null, mimeType = null }) {
     const files = getCachedFiles();
     const targetDrive = this.getActiveTargetDriveForSave(driveId);
@@ -678,9 +684,13 @@ export const driveService = {
     if (permanent || files[idx].is_deleted) {
       // Permanently remove from Recycle Bin
       const cloudId = files[idx].id;
+      trackDeletedSyncId(DELETED_DRIVE_KEY, cloudId);
       files = files.filter(f => f.id !== fileId);
       saveCachedFiles(files);
-      await cloudDriveDelete(cloudId);
+      const res = await cloudDriveDelete(cloudId);
+      if (res.error) {
+        return { error: { message: res.error.message || 'Server delete failed. Please check connection and try again.' } };
+      }
       return { data: { success: true, permanent: true }, error: null };
     } else {
       // Soft-delete to Drive I Recycle Bin
@@ -689,7 +699,10 @@ export const driveService = {
       files[idx].drive_id = 'recycle_bin';
       files[idx].deleted_at = new Date().toISOString().replace('T', ' ').slice(0, 16);
       saveCachedFiles(files);
-      await cloudDriveUpdate(files[idx]);
+      const res = await cloudDriveUpdate(files[idx]);
+      if (res.error) {
+        return { error: { message: res.error.message || 'Server delete failed. Please check connection and try again.' } };
+      }
       return { data: { success: true, file: files[idx] }, error: null };
     }
   },
@@ -703,7 +716,8 @@ export const driveService = {
       files[idx].drive_id = files[idx].original_drive || 'drive_a';
       delete files[idx].deleted_at;
       saveCachedFiles(files);
-      await cloudDriveUpdate(files[idx]);
+      const res = await cloudDriveUpdate(files[idx]);
+      if (res.error) return { data: files[idx], error: { message: res.error.message || 'Cloud restore failed (saved on this device only)' } };
       return { data: files[idx], error: null };
     }
     return { error: { message: 'File not found' } };
@@ -713,9 +727,17 @@ export const driveService = {
   async emptyRecycleBin() {
     let files = getCachedFiles();
     const cloudIds = files.filter(f => f.is_deleted || f.drive_id === 'recycle_bin').map(f => f.id).filter(isUuid);
+    cloudIds.forEach((cid) => trackDeletedSyncId(DELETED_DRIVE_KEY, cid));
     files = files.filter(f => !f.is_deleted && f.drive_id !== 'recycle_bin');
     saveCachedFiles(files);
-    for (const cid of cloudIds) { await cloudDriveDelete(cid); }
+    let firstError = null;
+    for (const cid of cloudIds) {
+      const res = await cloudDriveDelete(cid);
+      if (res.error && !firstError) firstError = res.error;
+    }
+    if (firstError) {
+      return { error: { message: firstError.message || 'Some files could not be deleted on the server. Please try emptying the bin again.' } };
+    }
     return { data: { success: true }, error: null };
   },
 

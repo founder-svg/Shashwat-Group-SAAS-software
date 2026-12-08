@@ -542,10 +542,13 @@ export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfi
     setVoTallySections([]);
   };
 
-  const handleDeleteVendorOrder = (id) => {
+  const handleDeleteVendorOrder = async (id) => {
     if (confirm('Are you sure you want to delete this vendor pending order?')) {
-      pendingOrdersService.deleteVendorOrder(id);
+      const res = await pendingOrdersService.deleteVendorOrder(id);
       setVendorOrders(pendingOrdersService.getVendorOrders());
+      if (res?.error) {
+        alert(`Deleted on this device, but the server delete failed (${res.error.message}). Please check your connection and delete it again so it is removed everywhere.`);
+      }
       if (onRefreshHistory) onRefreshHistory();
     }
   };

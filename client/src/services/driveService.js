@@ -2,9 +2,10 @@ import { supabase, isConfigured } from '../config/supabaseClient';
 import { getDemoDriveFiles } from '../data/demoData';
 import { getActiveUserActor } from './workActivityService';
 import { emailGatewayService } from './emailGatewayService';
-import { readCachedList } from '../utils/cacheHelpers';
+import { readCachedList, trackDeletedSyncId, getDeletedSyncIds, cloudDeleteWithRetry, cloudUpdateWithRetry } from '../utils/cacheHelpers';
 
 const LOCAL_DRIVE_KEY = 'shashwat_drive_cache';
+const DELETED_DRIVE_KEY = 'shashwat_deleted_drive_ids';
 const LOCAL_DRIVES_CONFIG_KEY = 'shashwat_multi_drives_config';
 const LOCAL_TARGET_DRIVE_KEY = 'shashwat_selected_target_drive';
 

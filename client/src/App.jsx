@@ -44,7 +44,7 @@ import { pendingOrdersService } from './services/pendingOrdersService';
 import { woodCategoryService } from './services/woodCategoryService';
 
 // One-time auto purge of legacy demo cache keys across client browsers
-const SYSTEM_CACHE_VERSION = 'shashwat_v9_logo_sync';
+const SYSTEM_CACHE_VERSION = 'shashwat_v10_delete_fix';
 if (typeof window !== 'undefined' && localStorage.getItem('shashwat_system_version') !== SYSTEM_CACHE_VERSION) {
   localStorage.removeItem('shashwat_invoices_cache');
   localStorage.removeItem('shashwat_inventory_cache');
@@ -219,7 +219,9 @@ export default function App() {
   const loadAllData = async (opts = {}) => {
     if (!opts.silent) setLoading(true);
     try {
-      const [invRes, billRes, transRes, driveRes, vehRes, logsRes, usersRes, pendingRes] = await Promise.all([
+      // allSettled: one slow/failed module must not blank the whole app
+      // (plain Promise.all rejected everything on any single failure).
+      const settled = await Promise.allSettled([
         inventoryService.getItems(),
         billingService.getInvoices(),
         inventoryService.getTransactions(),
@@ -230,13 +232,15 @@ export default function App() {
         pendingOrdersService.syncFromCloud(),
         woodCategoryService.syncFromCloud()
       ]);
+      const values = settled.map((r) => (r.status === 'fulfilled' ? r.value : null));
+      const [invRes, billRes, transRes, driveRes, vehRes, logsRes, usersRes, pendingRes] = values;
 
-      if (invRes.data) setInventory(invRes.data);
-      if (billRes.data) setInvoices(billRes.data);
-      if (transRes.data) setTransactions(transRes.data);
-      if (driveRes.data) setDriveFiles(driveRes.data);
-      if (vehRes.data) setVehicles(vehRes.data);
-      setWorkLogs(logsRes || []);
+      if (invRes?.data) setInventory(invRes.data);
+      if (billRes?.data) setInvoices(billRes.data);
+      if (transRes?.data) setTransactions(transRes.data);
+      if (driveRes?.data) setDriveFiles(driveRes.data);
+      if (vehRes?.data) setVehicles(vehRes.data);
+      if (logsRes) setWorkLogs(logsRes || []);
       setRegisteredUsers(usersRes || authService.getRegisteredUsers());
       if (pendingRes) {
         setChallans(pendingRes.challans || []);
@@ -307,6 +311,9 @@ export default function App() {
         details: 'Account access revoked while preserving shared Shashwat Group records',
         firmId: selectedFirm?.id
       });
+      if (res.cloudError) {
+        alert(`Account removed on this device, but the server delete failed (${res.cloudError.message || 'network error'}). Please check your connection and delete it again so access is revoked everywhere.`);
+      }
       if (res.deletedSelf) {
         setUser(null);
         alert(`Your CRM account (${res.deletedEmail}) has been deleted. All company records remain safe.`);
@@ -346,6 +353,7 @@ export default function App() {
         itemTitle: res.data.name || updates.name || id,
         firmId: selectedFirm?.id
       });
+      if (res.error) alert(`Saved on this device, but cloud sync failed (${res.error.message}). Other devices will see the old version until you edit again while online.`);
       loadAllData();
     } else if (res.error) {
       alert(`Error updating item: ${res.error.message}`);
@@ -354,18 +362,21 @@ export default function App() {
 
   const handleDeleteItem = async (id) => {
     const target = inventory.find(i => i.id === id);
+    // Instant feedback: remove from the screen immediately instead of
+    // waiting for a full reload (which made deletes look like they did
+    // nothing "at once"). Rolled back by the reload below on failure.
+    setInventory(prev => prev.filter(i => i.id !== id));
     const res = await inventoryService.deleteItem(id);
-    if (!res.error) {
-      await workActivityService.logActivity({
-        module: 'Inventory',
-        action: 'DELETED_PRODUCT',
-        itemTitle: target?.name || id,
-        firmId: selectedFirm?.id
-      });
-      loadAllData();
-    } else {
-      alert(`Error deleting item: ${res.error.message}`);
+    if (res.error) {
+      alert(`Deleted on this device, but the server delete failed (${res.error.message}). Please check your connection and delete it again so it is removed everywhere.`);
     }
+    await workActivityService.logActivity({
+      module: 'Inventory',
+      action: 'DELETED_PRODUCT',
+      itemTitle: target?.name || id,
+      firmId: selectedFirm?.id
+    });
+    loadAllData({ silent: true });
   };
 
   // Actions for Invoices
@@ -428,6 +439,7 @@ export default function App() {
         itemTitle: res.data.invoice_number || id,
         firmId: selectedFirm?.id
       });
+      if (res.error) alert(`Saved on this device, but cloud sync failed (${res.error.message}). Other devices will see the old version until you edit again while online.`);
       loadAllData();
     } else if (res.error) {
       alert(`Error updating invoice: ${res.error.message}`);
@@ -436,18 +448,18 @@ export default function App() {
 
   const handleDeleteInvoice = async (id) => {
     const target = invoices.find(inv => inv.id === id);
+    setInvoices(prev => prev.filter(inv => inv.id !== id && inv.invoice_number !== id));
     const res = await billingService.deleteInvoice(id);
-    if (!res.error) {
-      await workActivityService.logActivity({
-        module: 'Billing',
-        action: 'DELETED_INVOICE',
-        itemTitle: target?.invoice_number || id,
-        firmId: selectedFirm?.id
-      });
-      loadAllData();
-    } else {
-      alert(`Error deleting invoice: ${res.error.message}`);
+    if (res.error) {
+      alert(`Deleted on this device, but the server delete failed (${res.error.message}). Please check your connection and delete it again so it is removed everywhere.`);
     }
+    await workActivityService.logActivity({
+      module: 'Billing',
+      action: 'DELETED_INVOICE',
+      itemTitle: target?.invoice_number || id,
+      firmId: selectedFirm?.id
+    });
+    loadAllData({ silent: true });
   };
 
   const handleRecordPayment = async (invoiceId, amount, paymentMethod) => {
@@ -460,6 +472,7 @@ export default function App() {
         details: `₹${Number(amount || 0).toLocaleString('en-IN')} via ${paymentMethod || 'Payment'}`,
         firmId: selectedFirm?.id
       });
+      if (res.error) alert(`Payment saved on this device, but cloud sync failed (${res.error.message}). Please record again / check connection so other devices stay in sync.`);
       loadAllData();
     } else if (res.error) {
       alert(`Payment error: ${res.error.message}`);
@@ -492,6 +505,7 @@ export default function App() {
         itemTitle: res.data.vehicle_number || updates.vehicle_number || id,
         firmId: selectedFirm?.id
       });
+      if (res.error) alert(`Saved on this device, but cloud sync failed (${res.error.message}). Other devices will see the old version until you edit again while online.`);
       loadAllData();
     } else if (res.error) {
       alert(`Error updating vehicle: ${res.error.message}`);
@@ -500,18 +514,18 @@ export default function App() {
 
   const handleDeleteVehicle = async (id) => {
     const target = vehicles.find(v => v.id === id);
+    setVehicles(prev => prev.filter(v => v.id !== id && v.vehicle_number !== id));
     const res = await vehicleService.deleteVehicle(id);
-    if (!res.error) {
-      await workActivityService.logActivity({
-        module: 'Vehicles',
-        action: 'DELETED_VEHICLE',
-        itemTitle: target?.vehicle_number || id,
-        firmId: selectedFirm?.id
-      });
-      loadAllData();
-    } else {
-      alert(`Error deleting vehicle: ${res.error.message}`);
+    if (res.error) {
+      alert(`Deleted on this device, but the server delete failed (${res.error.message}). Please check your connection and delete it again so it is removed everywhere.`);
     }
+    await workActivityService.logActivity({
+      module: 'Vehicles',
+      action: 'DELETED_VEHICLE',
+      itemTitle: target?.vehicle_number || id,
+      firmId: selectedFirm?.id
+    });
+    loadAllData({ silent: true });
   };
 
   const handleUpdateVehicleStatus = async (id, status, currentDestination) => {
@@ -524,6 +538,7 @@ export default function App() {
         details: `${status}${currentDestination ? ` -> ${currentDestination}` : ''}`,
         firmId: selectedFirm?.id
       });
+      if (res.error) alert(`Saved on this device, but cloud sync failed (${res.error.message}). Other devices may show the old status until you update again while online.`);
       loadAllData();
     } else if (res.error) {
       alert(`Error updating vehicle status: ${res.error.message}`);
@@ -540,6 +555,7 @@ export default function App() {
         itemTitle: res.data.file_name || res.data.title || id,
         firmId: selectedFirm?.id
       });
+      if (res.error) alert(`Saved on this device, but cloud sync failed (${res.error.message}). Other devices will see the old version until you edit again while online.`);
       loadAllData();
     } else if (res.error) {
       alert(`Error updating file: ${res.error.message}`);
@@ -548,35 +564,35 @@ export default function App() {
 
   const handleDeleteFile = async (id) => {
     const target = driveFiles.find(f => f.id === id);
+    setDriveFiles(prev => prev.filter(f => f.id !== id));
     const res = await driveService.deleteFile(id);
-    if (!res.error) {
-      await workActivityService.logActivity({
-        module: 'Cloud Drives',
-        action: 'MOVED_TO_RECYCLE_OR_DELETED',
-        itemTitle: target?.file_name || id,
-        firmId: selectedFirm?.id
-      });
-      loadAllData();
-    } else {
-      alert(`Error deleting file: ${res.error.message}`);
+    if (res.error) {
+      alert(`The server delete failed (${res.error.message}). Please check your connection and try again.`);
     }
+    await workActivityService.logActivity({
+      module: 'Cloud Drives',
+      action: 'MOVED_TO_RECYCLE_OR_DELETED',
+      itemTitle: target?.file_name || id,
+      firmId: selectedFirm?.id
+    });
+    loadAllData({ silent: true });
   };
 
   // Actions for History Transactions
   const handleDeleteTransaction = async (id) => {
     const target = transactions.find(t => t.id === id);
+    setTransactions(prev => prev.filter(t => t.id !== id));
     const res = await inventoryService.deleteTransaction(id);
-    if (!res.error) {
-      await workActivityService.logActivity({
-        module: 'Inventory',
-        action: 'DELETED_TRANSACTION',
-        itemTitle: target?.reference_number || target?.item_name || id,
-        firmId: selectedFirm?.id
-      });
-      loadAllData();
-    } else {
-      alert(`Error deleting history log: ${res.error.message}`);
+    if (res.error) {
+      alert(`Deleted on this device, but the server delete failed (${res.error.message}). Please check your connection and delete it again so it is removed everywhere.`);
     }
+    await workActivityService.logActivity({
+      module: 'Inventory',
+      action: 'DELETED_TRANSACTION',
+      itemTitle: target?.reference_number || target?.item_name || id,
+      firmId: selectedFirm?.id
+    });
+    loadAllData({ silent: true });
   };
 
   const handleStockMovement = async ({ type, itemId, quantity, unitCost, referenceNumber, partyName, notes, driveId, cft, avg, size, timber }) => {

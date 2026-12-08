@@ -6,6 +6,7 @@
 import { supabase, isConfigured } from '../config/supabaseClient';
 import { OFFICIAL_APPROVER_EMAILS } from '../constants/firms';
 import { emailGatewayService } from './emailGatewayService';
+import { cloudDeleteWithRetry } from '../utils/cacheHelpers';
 
 const REGISTERED_USERS_KEY = 'shashwat_registered_users';
 const CLOUD_SYNCED_USERS_KEY = 'shashwat_cloud_synced_user_emails';
@@ -594,11 +595,15 @@ export const authService = {
       }
     } catch (e) {}
 
+    let cloudError = null;
     if (isConfigured && supabase) {
-      try {
-        await supabase.from('crm_users').delete().eq('email', cleanEmail);
-      } catch (e) {
-        console.warn('Cloud user deletion notice:', e?.message);
+      // Verified delete: the old unchecked call could fail silently while
+      // the local revocation made it look deleted (account resurrecting
+      // from cloud on the next device / after cache clear).
+      const res = await cloudDeleteWithRetry(supabase, 'crm_users', 'email', cleanEmail);
+      if (res.error) {
+        cloudError = res.error;
+        console.warn('Cloud user deletion notice:', res.error?.message);
       }
     }
 
@@ -606,7 +611,8 @@ export const authService = {
       success: true,
       deletedEmail: cleanEmail,
       deletedSelf,
-      remainingUsers: remaining
+      remainingUsers: remaining,
+      cloudError
     };
   }
 };

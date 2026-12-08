@@ -344,3 +344,13 @@ CREATE TABLE IF NOT EXISTS pending_orders_sync (
 
 CREATE INDEX IF NOT EXISTS idx_work_logs_user ON work_activity_logs(user_email);
 CREATE INDEX IF NOT EXISTS idx_pending_sync_type ON pending_orders_sync(record_type);
+
+-- ==============================================================================
+-- 14. CLIENT-COMPATIBLE COLUMNS + RLS (added 2026-12-08)
+-- The web client sends extra columns (inventory length/width/thickness/cft/
+-- peace/sqft/firm_id, invoice vehicle_no/transport/whatsapp_no/firm_id,
+-- invoice_items descriptions/dimensions, drive_files recycle-bin fields...).
+-- Full idempotent migration (columns + RLS policies + storage bucket):
+--   database/migrations/2026-12-08_cloud_sync_fixes.sql
+-- Run that file in the Supabase SQL Editor on fresh/rebuilt projects.
+-- ==============================================================================

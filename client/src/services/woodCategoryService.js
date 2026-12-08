@@ -1,8 +1,10 @@
 // Shared Wood Types & Categories Registry across Product Management, Inventory, Billing & Pending Orders
 import { supabase, isConfigured } from '../config/supabaseClient';
+import { cloudDeleteWithRetry } from '../utils/cacheHelpers';
 
 const STORAGE_KEY = 'shashwat_wood_categories_v2';
 const REMOVED_KEY = 'shashwat_wood_categories_removed_v2';
+const CLOUD_IDS_KEY = 'shashwat_wood_categories_cloud_ids_v2';
 
 function pushCategoriesToCloud(list) {
   if (!isConfigured || !supabase || !Array.isArray(list)) return;
@@ -75,8 +77,21 @@ export const woodCategoryService = {
         .from('wood_categories')
         .select('*');
       if (!error && Array.isArray(data) && data.length > 0) {
+        // Cross-device delete guard: a category id seen in the cloud before
+        // but absent now was removed on another device - drop it locally
+        // instead of resurrecting (union merge + re-push would undo deletes).
+        let prevCloudIds = new Set();
+        try {
+          const rawIds = localStorage.getItem(CLOUD_IDS_KEY);
+          prevCloudIds = new Set(rawIds ? JSON.parse(rawIds) : []);
+        } catch (e) { prevCloudIds = new Set(); }
+        const nowCloudIds = new Set(data.map((r) => String(r.id)));
+        const localFiltered = local.filter((c) => !(prevCloudIds.has(String(c.id)) && !nowCloudIds.has(String(c.id))));
+        try {
+          localStorage.setItem(CLOUD_IDS_KEY, JSON.stringify(Array.from(nowCloudIds)));
+        } catch (e) {}
         const map = new Map();
-        local.forEach(c => map.set(c.name.toLowerCase(), c));
+        localFiltered.forEach(c => map.set(c.name.toLowerCase(), c));
         data.forEach(row => {
           const name = String(row.name || '').trim();
           if (!name) return;
@@ -192,7 +207,11 @@ export const woodCategoryService = {
         setRemovedNames(removed);
       }
       if (isConfigured && supabase && target.id) {
-        supabase.from('wood_categories').delete().eq('id', String(target.id)).then(() => {}).catch(() => {});
+        // Verified + retried (fire-and-forget keeps the sync modal API);
+        // the cloud-ids guard in syncFromCloud prevents local resurrection.
+        cloudDeleteWithRetry(supabase, 'wood_categories', 'id', String(target.id)).then((res) => {
+          if (res.error) console.warn('Wood category cloud delete failed:', res.error?.message);
+        });
       }
     }
     const updated = list.filter(c => c.id !== idOrName && c.name.toLowerCase() !== String(idOrName).toLowerCase());

@@ -1,7 +1,7 @@
 /* Shashwat Group CRM - minimal PWA service worker (same-origin only).
    Navigation: network-first (fresh deploys win), fallback to cached shell.
    Static assets: cache-first. Cross-origin (Supabase, Google, WhatsApp) is never intercepted. */
-const CACHE_NAME = 'shashwat-crm-v1';
+const CACHE_NAME = 'shashwat-crm-v2';
 const APP_SHELL = ['./', './index.html', './manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {

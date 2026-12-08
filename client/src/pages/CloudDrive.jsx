@@ -393,7 +393,10 @@ export default function CloudDrive({
   // Empty Recycle Bin
   const handleEmptyRecycleBin = async () => {
     if (confirm('Permanently wipe all files in Drive I (Recycle Bin)?')) {
-      await driveService.emptyRecycleBin();
+      const res = await driveService.emptyRecycleBin();
+      if (res?.error) {
+        alert(`Some files could not be deleted on the server (${res.error.message}). Please check your connection and empty the bin again.`);
+      }
       await workActivityService.logActivity({
         module: 'Cloud Drives',
         action: 'EMPTIED_RECYCLE_BIN',

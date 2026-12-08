@@ -37,10 +37,13 @@ function getLocalLogs() {
   }
 }
 
-function saveLocalLogs(logs) {
+function saveLocalLogs(logs, notify = true) {
   try {
     localStorage.setItem(WORK_LOG_KEY, JSON.stringify(logs));
-    if (typeof window !== 'undefined') {
+    // getLogs() persists merged cloud logs via this path too; notifying
+    // there re-triggered listeners that call getLogs() again (refresh
+    // loop hammering the network). Only genuine new entries notify.
+    if (notify && typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('shashwat-work-logs-updated'));
     }
   } catch (e) {}
@@ -63,7 +66,7 @@ export const workActivityService = {
       local.forEach(l => map.set(l.id, l));
       data.forEach(l => map.set(l.id, l));
       const merged = Array.from(map.values()).sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-      saveLocalLogs(merged);
+      saveLocalLogs(merged, false);
       return merged;
     } catch (e) {
       return local;
@@ -88,9 +91,18 @@ export const workActivityService = {
     saveLocalLogs(logs.slice(0, 1000));
 
     if (isConfigured && supabase) {
+      // Verified insert with one retry: Supabase resolves `{ error }`
+      // instead of throwing, so the old try/catch lost boss-monitor
+      // entries across devices whenever the first save was rejected.
+      const attempt = () => supabase.from('work_activity_logs').insert([entry]);
       try {
-        await supabase.from('work_activity_logs').insert([entry]);
-      } catch (e) {}
+        let { error } = await attempt();
+        if (error) {
+          await new Promise((r) => setTimeout(r, 600));
+          ({ error } = await attempt());
+          if (error) console.warn('Work log cloud sync notice (saved locally):', error.message);
+        }
+      } catch (e) { /* local copy already saved; next loads re-merge */ }
     }
 
     return entry;

@@ -69,6 +69,8 @@ export default function ProductPreviewModal({
   const lengthVal = product.length || product.len || 0;
   const widthVal = product.width || product.wid || 0;
   const thicknessVal = product.thickness || product.thick || 0;
+  const thicknessUnit = product.thickness_unit || (isPly ? 'mm' : 'mm');
+  const thicknessInches = thicknessUnit === 'mm' ? Number(thicknessVal) / 25.4 : Number(thicknessVal);
   const peaceVal = product.peace || product.pieces || product.quantity || product.pcs || 1;
 
   // Calculate or retrieve Sq.Ft and CFT
@@ -82,8 +84,8 @@ export default function ProductPreviewModal({
   }
 
   const cftVal = product.cft || (
-    !isPly && lengthVal && widthVal && thicknessVal
-      ? ((Number(lengthVal) * Number(widthVal) * Number(thicknessVal)) / 144 * Number(peaceVal)).toFixed(3)
+    !isPly && lengthVal && widthVal && thicknessInches
+      ? ((Number(lengthVal) * Number(widthVal) * thicknessInches) / 144 * Number(peaceVal)).toFixed(3)
       : null
   );
 
@@ -313,7 +315,7 @@ export default function ProductPreviewModal({
               <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200 text-center">
                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Thickness</span>
                 <span className="text-sm font-black text-slate-900 font-mono mt-0.5 block">
-                  {thicknessVal || '-'} <span className="text-[10px] font-normal text-slate-500">{isPly ? 'mm' : 'in'}</span>
+                  {thicknessVal || '-'} <span className="text-[10px] font-normal text-slate-500">{thicknessUnit}</span>
                 </span>
               </div>
 

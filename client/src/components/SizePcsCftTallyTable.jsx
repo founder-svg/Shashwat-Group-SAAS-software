@@ -24,6 +24,7 @@ export default function SizePcsCftTallyTable({
   readOnly = false,
   defaultWidth = '3.875',
   defaultThickness = '2.75',
+  defaultThicknessUnit = 'mm',
   defaultLength = '8',
   date = DEMO_TALLY_DATE
 }) {
@@ -50,18 +51,19 @@ export default function SizePcsCftTallyTable({
     const newSec = {
       id: `sec-${Date.now()}`,
       sectionNumber: nextNum,
-      title: `${nextNum}. ${defaultWidth} × ${defaultThickness}`,
+      title: `${nextNum}. ${defaultWidth} × ${defaultThickness}${defaultThicknessUnit}`,
       width: parseFloat(defaultWidth) || 3.875,
       thickness: parseFloat(defaultThickness) || 2.75,
+      thicknessUnit: defaultThicknessUnit,
       rows: [
         {
           id: `row-${Date.now()}-1`,
           size: defaultLength || '8',
           pcs: 100,
-          cft: computeRowCft(defaultLength || '8', defaultWidth || 3.875, defaultThickness || 2.75, 100)
+          cft: computeRowCft(defaultLength || '8', defaultWidth || 3.875, defaultThickness || 2.75, 100, defaultThicknessUnit)
         }
       ],
-      totalCft: computeRowCft(defaultLength || '8', defaultWidth || 3.875, defaultThickness || 2.75, 100),
+      totalCft: computeRowCft(defaultLength || '8', defaultWidth || 3.875, defaultThickness || 2.75, 100, defaultThicknessUnit),
       totalPcs: 100
     };
     if (onChange) {
@@ -302,7 +304,7 @@ export default function SizePcsCftTallyTable({
                 <div key={sec.id || sIdx} className="border border-slate-200 rounded-lg overflow-hidden bg-slate-50/50">
                   <div className="px-3 py-2 bg-slate-100 border-b border-slate-200 flex items-center justify-between text-xs">
                     <span className="font-bold text-slate-800 font-mono">
-                      {sec.title} (Width: {sec.width}&quot; &times; Thick: {sec.thickness}&quot;)
+                      {sec.title} (Width: {sec.width}&quot; &times; Thick: {sec.thickness}{sec.thicknessUnit || defaultThicknessUnit})
                     </span>
                     <div className="flex items-center gap-2">
                       <span className="text-[11px] font-mono font-bold text-slate-700">

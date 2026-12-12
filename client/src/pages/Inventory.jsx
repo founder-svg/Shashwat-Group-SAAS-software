@@ -20,6 +20,7 @@ import {
   Settings2
 } from 'lucide-react';
 import { calculateCft, isPlywoodItem } from '../utils/woodCalculator';
+import { belongsToFirm } from '../utils/firmScope';
 import StockSheetModal from '../components/StockSheetModal';
 import WhatsAppModal from '../components/WhatsAppModal';
 import LiquidNavbar from '../components/ui/liquid-glass-navbar';
@@ -81,6 +82,7 @@ export default function Inventory({
   const [editLength, setEditLength] = useState('');
   const [editWidth, setEditWidth] = useState('');
   const [editThickness, setEditThickness] = useState('');
+  const [editThicknessUnit, setEditThicknessUnit] = useState('mm');
   const [editPeace, setEditPeace] = useState('1');
   const [editSqft, setEditSqft] = useState('');
   const [editSpecifics, setEditSpecifics] = useState('');
@@ -98,6 +100,7 @@ export default function Inventory({
   const [length, setLength] = useState('');
   const [width, setWidth] = useState('');
   const [thickness, setThickness] = useState('');
+  const [thicknessUnit, setThicknessUnit] = useState('mm');
   const [peace, setPeace] = useState('1');
   const [sqft, setSqft] = useState('');
   const [specifics, setSpecifics] = useState('');
@@ -116,6 +119,7 @@ export default function Inventory({
     setEditLength(item.length !== undefined ? item.length.toString() : '');
     setEditWidth(item.width !== undefined ? item.width.toString() : '');
     setEditThickness(item.thickness !== undefined ? item.thickness.toString() : '');
+    setEditThicknessUnit(item.thickness_unit || 'mm');
     setEditPeace(item.peace !== undefined ? item.peace.toString() : (item.pieces ? item.pieces.toString() : '1'));
     setEditSqft(item.sqft !== undefined ? item.sqft.toString() : (item.sq_ft ? item.sq_ft.toString() : ''));
     setEditSpecifics(item.specifics || item.specs || '');
@@ -124,11 +128,11 @@ export default function Inventory({
   };
 
   const firmInventory = inventory.filter(i => {
-    if (firm?.id && i.firm_id && i.firm_id !== firm.id) return false;
+    if (!belongsToFirm(i, firm?.id)) return false;
     if (!isAshapura && isPlywoodItem(i)) return false;
     return true;
   });
-  const firmTransactions = (transactions || []).filter(t => !firm?.id || !t.firm_id || t.firm_id === firm.id);
+  const firmTransactions = (transactions || []).filter(t => belongsToFirm(t, firm?.id));
 
   const selectableWoodCategories = woodCategoryService.getSelectOptions({ isAshapura }).map(c => c.name);
   const keptFilterTabs = woodCategoryService.getFilterTabs({ isAshapura }).map(c => c.name);
@@ -146,19 +150,22 @@ export default function Inventory({
 
   // Calculate Inward and Outward movements for an item from firm-filtered transactions
   const getItemMovements = (item) => {
-    const itemTrans = firmTransactions.filter(t => 
-      (t.item_id && t.item_id === item.id) || 
-      (t.item_name && t.item_name.toLowerCase() === (item.name || '').toLowerCase()) ||
-      (t.sku && t.sku === item.sku)
-    );
+    const itemTrans = firmTransactions.filter((t) => {
+      if (t.item_id && item.id) return t.item_id === item.id;
+      if (t.sku && item.sku) return t.sku === item.sku;
+      return !t.item_id && !t.sku && t.item_name && t.item_name.toLowerCase() === (item.name || '').toLowerCase();
+    });
 
-    const totalIn = itemTrans
-      .filter(t => t.transaction_type === 'STOCK_IN')
+    const recordedIn = itemTrans
+      .filter((t) => String(t.transaction_type || '').toUpperCase() === 'STOCK_IN')
       .reduce((sum, t) => sum + Number(t.quantity || 0), 0);
 
     const totalOut = itemTrans
-      .filter(t => t.transaction_type === 'STOCK_OUT')
+      .filter((t) => String(t.transaction_type || '').toUpperCase() === 'STOCK_OUT')
       .reduce((sum, t) => sum + Number(t.quantity || 0), 0);
+
+    const currentStock = Number(item.current_stock || 0);
+    const totalIn = recordedIn > 0 ? recordedIn : (currentStock + totalOut > 0 ? currentStock + totalOut : 0);
 
     return { totalIn, totalOut };
   };
@@ -178,7 +185,7 @@ export default function Inventory({
     const wVal = parseFloat(width) || 0;
     const tVal = parseFloat(thickness) || 0;
     let computedSq = parseFloat(sqft) || (lVal && wVal ? (isPlyCat ? (lVal * wVal * pCount) : (lVal * (wVal / 12) * pCount)) : 0);
-    let finalCft = !isPlyCat && lVal && wVal && tVal ? (calculateCft(lVal, wVal, tVal) * pCount).toFixed(3) : null;
+    let finalCft = !isPlyCat && lVal && wVal && tVal ? (calculateCft(lVal, wVal, tVal, thicknessUnit) * pCount).toFixed(3) : null;
 
     let finalTally = tallySections;
     if (tallySections && tallySections.length > 0) {
@@ -203,6 +210,7 @@ export default function Inventory({
       length: lVal,
       width: wVal,
       thickness: tVal,
+      thickness_unit: thicknessUnit,
       peace: pCount,
       pieces: pCount,
       sqft: Number(computedSq).toFixed(2),
@@ -249,7 +257,7 @@ export default function Inventory({
     const editTVal = parseFloat(editThickness) || 0;
     let editComputedSq = parseFloat(editSqft) || (editLVal && editWVal ? (isPlyEditCat ? (editLVal * editWVal * editPCount) : (editLVal * (editWVal / 12) * editPCount)) : 0);
     let editFinalCft = (!isPlyEditCat && editLVal && editWVal && editTVal)
-      ? (calculateCft(editLVal, editWVal, editTVal) * editPCount).toFixed(3)
+      ? (calculateCft(editLVal, editWVal, editTVal, editThicknessUnit) * editPCount).toFixed(3)
       : editingItem.cft;
 
     let finalEditTally = editTallySections;
@@ -270,6 +278,7 @@ export default function Inventory({
       length: editLVal,
       width: editWVal,
       thickness: editTVal,
+      thickness_unit: editThicknessUnit,
       peace: editPCount,
       pieces: editPCount,
       sqft: Number(editComputedSq).toFixed(2),
@@ -390,7 +399,7 @@ export default function Inventory({
               items: filteredInventory.slice(0, 3).map(p => ({
                 species: p.name || 'Nz/pine',
                 width: p.width ? `${p.width}"` : '4.0"',
-                thickness: p.thickness ? `${p.thickness}"` : '1.0"',
+                thickness: p.thickness ? `${p.thickness}${p.thickness_unit || 'mm'}` : '1.0mm',
                 length: p.length ? `${p.length}'` : "16.0'",
                 pcs: Number(p.peace || p.pcs || p.current_stock || 100),
                 cft: Number(p.cft || 50),
@@ -502,9 +511,9 @@ export default function Inventory({
                               📐 {item.tally_sections.length} Tally Sections ({item.cft || ''} CFT)
                             </span>
                           )}
-                          {(item.length || item.width || item.sqft) && (
+                          {(item.length || item.width || item.thickness || item.sqft) && (
                             <span className="text-[9px] font-mono font-semibold text-blue-700 bg-blue-50 px-1.5 py-0.2 rounded border border-blue-200">
-                              📏 {item.length ? `${item.length}ft` : ''} {item.width ? `× ${item.width}"` : ''} {item.peace ? `• ${item.peace} Peace` : ''} {item.sqft ? `• ${item.sqft} sqft` : ''}
+                              📏 {item.length ? `${item.length}ft` : ''} {item.width ? `× ${item.width}"` : ''} {item.thickness ? `× ${item.thickness}${item.thickness_unit || 'mm'}` : ''} {item.peace ? `• ${item.peace} Peace` : ''} {item.sqft ? `• ${item.sqft} sqft` : ''}
                             </span>
                           )}
                         </div>
@@ -837,15 +846,26 @@ export default function Inventory({
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">Thickness (in/mm)</label>
-                    <input
-                      type="number"
-                      step="any"
-                      placeholder="e.g. 18"
-                      value={editThickness}
-                      onChange={(e) => setEditThickness(e.target.value)}
-                      className="w-full text-xs px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-mono font-bold"
-                    />
+                    <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">Thickness ({editThicknessUnit})</label>
+                    <div className="flex gap-1">
+                      <input
+                        type="number"
+                        step="any"
+                        placeholder="e.g. 18"
+                        value={editThickness}
+                        onChange={(e) => setEditThickness(e.target.value)}
+                        className="w-full min-w-0 text-xs px-2 py-1.5 bg-white border border-slate-300 rounded-lg font-mono font-bold"
+                      />
+                      <select
+                        value={editThicknessUnit}
+                        onChange={(e) => setEditThicknessUnit(e.target.value)}
+                        aria-label="Edit thickness unit"
+                        className="text-xs px-1.5 py-1.5 bg-white border border-slate-300 rounded-lg font-bold text-slate-700"
+                      >
+                        <option value="mm">mm</option>
+                        <option value="in">in</option>
+                      </select>
+                    </div>
                   </div>
                 </div>
 
@@ -893,6 +913,7 @@ export default function Inventory({
                 onChange={(secs) => setEditTallySections(secs)}
                 defaultWidth={editWidth || '3.875'}
                 defaultThickness={editThickness || '2.75'}
+            defaultThicknessUnit={editThicknessUnit}
                 defaultLength={editLength || '8'}
               />
 
@@ -1105,15 +1126,26 @@ export default function Inventory({
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">Thickness (in/mm)</label>
-                    <input
-                      type="number"
-                      step="any"
-                      placeholder="e.g. 18"
-                      value={thickness}
-                      onChange={(e) => setThickness(e.target.value)}
-                      className="w-full text-xs px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-mono font-bold"
-                    />
+                    <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">Thickness ({thicknessUnit})</label>
+                    <div className="flex gap-1">
+                      <input
+                        type="number"
+                        step="any"
+                        placeholder="e.g. 18"
+                        value={thickness}
+                        onChange={(e) => setThickness(e.target.value)}
+                        className="w-full min-w-0 text-xs px-2 py-1.5 bg-white border border-slate-300 rounded-lg font-mono font-bold"
+                      />
+                      <select
+                        value={thicknessUnit}
+                        onChange={(e) => setThicknessUnit(e.target.value)}
+                        aria-label="Thickness unit"
+                        className="text-xs px-1.5 py-1.5 bg-white border border-slate-300 rounded-lg font-bold text-slate-700"
+                      >
+                        <option value="mm">mm</option>
+                        <option value="in">in</option>
+                      </select>
+                    </div>
                   </div>
                 </div>
 
@@ -1161,6 +1193,7 @@ export default function Inventory({
                 onChange={(secs) => setTallySections(secs)}
                 defaultWidth={width || '3.875'}
                 defaultThickness={thickness || '2.75'}
+            defaultThicknessUnit={thicknessUnit}
                 defaultLength={length || '8'}
               />
 

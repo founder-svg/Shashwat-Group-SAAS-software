@@ -9,10 +9,11 @@ export const DEMO_TALLY_DATE = '21/11/2026';
 
 export const DEMO_SIZE_PCS_CFT_SECTIONS = [];
 
-export function computeRowCft(sizeFt, widthIn, thickIn, pcs) {
+export function computeRowCft(sizeFt, widthIn, thickVal, pcs, thicknessUnit = 'in') {
   const l = parseFloat(sizeFt) || 0;
   const w = parseFloat(widthIn) || 0;
-  const t = parseFloat(thickIn) || 0;
+  const rawT = parseFloat(thickVal) || 0;
+  const t = thicknessUnit === 'mm' ? rawT / 25.4 : rawT;
   const count = parseFloat(pcs) || 0;
   if (!l || !w || !t || !count) return 0;
   const cft = ((l * w * t) / 144) * count;

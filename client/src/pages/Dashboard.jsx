@@ -22,6 +22,7 @@ import WhatsAppModal from '../components/WhatsAppModal';
 import BossWorkMonitor from '../components/BossWorkMonitor';
 import { driveService } from '../services/driveService';
 import { excelExporter } from '../utils/excelExport';
+import { belongsToFirm } from '../utils/firmScope';
 
 export default function Dashboard({
   firm,
@@ -49,11 +50,11 @@ export default function Dashboard({
   // Multi-drive stats
   const driveStats = driveService.getMultiDriveStats();
 
-  // Filter all records by active firm
-  const cleanTransactions = transactions.filter(t => !firm?.id || !t.firm_id || t.firm_id === firm.id);
-  const cleanVehicles = vehicles.filter(v => !firm?.id || !v.firm_id || v.firm_id === firm.id);
-  const cleanInventory = inventory.filter(i => !firm?.id || !i.firm_id || i.firm_id === firm.id);
-  const cleanInvoices = invoices.filter(i => !firm?.id || !i.firm_id || i.firm_id === firm.id);
+  // Filter all records strictly by active firm (Timber vs Plywood)
+  const cleanTransactions = transactions.filter(t => belongsToFirm(t, firm?.id));
+  const cleanVehicles = vehicles.filter(v => belongsToFirm(v, firm?.id));
+  const cleanInventory = inventory.filter(i => belongsToFirm(i, firm?.id));
+  const cleanInvoices = invoices.filter(i => belongsToFirm(i, firm?.id));
 
   // Stock movements (robust: case-insensitive type + numeric coercion)
   const stockInTransactions = useMemo(
@@ -65,15 +66,36 @@ export default function Dashboard({
     [cleanTransactions]
   );
 
-  const totalStockInQty = useMemo(
-    () => stockInTransactions.reduce((acc, t) => acc + (Number(t?.quantity) || 0), 0),
-    [stockInTransactions]
-  );
-
   const totalStockOutQty = useMemo(
     () => stockOutTransactions.reduce((acc, t) => acc + (Number(t?.quantity) || 0), 0),
     [stockOutTransactions]
   );
+
+  // Sum recorded STOCK_IN transactions plus any opening/existing item stock that
+  // was added directly on the item before transaction tracking was enabled.
+  const totalStockInQty = useMemo(() => {
+    const recordedIn = stockInTransactions.reduce((acc, t) => acc + (Number(t?.quantity) || 0), 0);
+    const untrackedOpeningIn = cleanInventory.reduce((acc, item) => {
+      const hasInTrans = stockInTransactions.some(
+        (t) =>
+          (t.item_id && t.item_id === item.id) ||
+          (t.sku && item.sku && t.sku === item.sku) ||
+          (!t.item_id && !t.sku && t.item_name && t.item_name.toLowerCase() === (item.name || '').toLowerCase())
+      );
+      if (hasInTrans) return acc;
+      const itemOut = stockOutTransactions
+        .filter(
+          (t) =>
+            (t.item_id && t.item_id === item.id) ||
+            (t.sku && item.sku && t.sku === item.sku) ||
+            (!t.item_id && !t.sku && t.item_name && t.item_name.toLowerCase() === (item.name || '').toLowerCase())
+        )
+        .reduce((sum, t) => sum + (Number(t?.quantity) || 0), 0);
+      const opening = Math.max(0, Number(item.current_stock ?? item.quantity ?? 0) + itemOut);
+      return acc + opening;
+    }, 0);
+    return recordedIn + untrackedOpeningIn;
+  }, [stockInTransactions, stockOutTransactions, cleanInventory]);
 
   const lowStockItems = cleanInventory.filter(i => Number(i.current_stock ?? i.quantity ?? 0) <= Number(i.min_reorder_level ?? 25));
   const availableVehicles = cleanVehicles.filter(v => (v.status || '').toLowerCase() === 'available');

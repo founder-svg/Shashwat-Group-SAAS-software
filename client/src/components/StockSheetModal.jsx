@@ -413,7 +413,7 @@ export default function StockSheetModal({
                             {it.name}
                             {it.length && it.width && (
                               <span className="block text-[9px] text-slate-500 font-normal">
-                                {it.length}L × {it.width}W × {it.thickness || 0}T
+                                {it.length}L × {it.width}W × {it.thickness || 0}{it.thickness_unit || 'mm'}
                               </span>
                             )}
                           </td>

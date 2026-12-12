@@ -4,6 +4,7 @@ import { vehicleService } from './vehicleService';
 import { getDemoInvoices } from '../data/demoData';
 import { getActiveUserActor } from './workActivityService';
 import { readCachedList, isUuid, trackDeletedSyncId, getDeletedSyncIds, cloudDeleteWithRetry, cloudUpdateWithRetry } from '../utils/cacheHelpers';
+import { getActiveFirmId } from '../utils/firmScope';
 
 const LOCAL_INVOICE_KEY = 'shashwat_invoices_cache';
 const DELETED_INVOICE_KEY = 'shashwat_deleted_invoice_ids';
@@ -42,6 +43,9 @@ function buildCloudInvoicePayload(inv) {
         totalCft: Number(it.totalCft || it.total_cft) || 0
       })))}-->`
     : '';
+  const firmId = inv.firm_id || getActiveFirmId();
+  const firmTag = `<!--FIRM:${firmId}-->`;
+  const cleanNotes = String(inv.notes || '').replace(/<!--FIRM:[^>]+-->/g, '').trim();
   return {
     invoice_number: inv.invoice_number,
     customer_name: inv.customer_name,
@@ -62,7 +66,7 @@ function buildCloudInvoicePayload(inv) {
     balance_due: Number(inv.balance_due) || 0,
     status: inv.status || 'ISSUED',
     payment_method: inv.payment_method || 'Bank Transfer',
-    notes: `${inv.notes || ''}${itemsTag ? (inv.notes ? '\n' : '') + itemsTag : ''}`
+    notes: `${cleanNotes}${itemsTag ? (cleanNotes ? '\n' : '') + itemsTag : ''}${firmTag}`
   };
 }
 
@@ -143,7 +147,11 @@ export const billingService = {
           }));
         }
 
-        // 2. Try parsing rich items from embedded notes metadata if items still empty
+        // 2. Try parsing rich items and firm_id from embedded notes metadata
+        if (inv.notes && inv.notes.includes('<!--FIRM:')) {
+          const fm = inv.notes.match(/<!--FIRM:([^>]+)-->/);
+          if (fm) inv.firm_id = fm[1].trim();
+        }
         if ((!inv.items || inv.items.length === 0) && inv.notes && inv.notes.includes('<!--ITEMS:')) {
           try {
             const match = inv.notes.match(/<!--ITEMS:(.*?)-->/);
@@ -265,6 +273,7 @@ export const billingService = {
     const actor = getActiveUserActor();
     const newInvoice = {
       id: `inv-${Date.now()}`,
+      firm_id: invoiceInput.firm_id || getActiveFirmId(),
       invoice_number: invoiceNumber,
       customer_name: customerName,
       customer_email: customerEmail || '',

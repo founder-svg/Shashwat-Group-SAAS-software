@@ -4,6 +4,7 @@ import { driveService } from './driveService';
 import { getActiveUserActor } from './workActivityService';
 import { readCachedList, isUuid, trackDeletedSyncId, getDeletedSyncIds, cloudDeleteWithRetry } from '../utils/cacheHelpers';
 import { parseSpecsFromDescription, isPlywoodItem } from '../utils/woodCalculator';
+import { getActiveFirmId } from '../utils/firmScope';
 
 // Local storage cache for offline demo mode
 const LOCAL_STORAGE_KEY = 'shashwat_inventory_cache';
@@ -44,19 +45,19 @@ function enrichItemWithWoodSpecs(item) {
   let len = item.length;
   let wid = item.width;
   let thk = item.thickness;
+  let thkUnit = item.thickness_unit;
   let cftVal = item.cft;
   const rawPeace = item.peace ?? item.pieces;
   const peaceVal = rawPeace !== undefined && rawPeace !== null && rawPeace !== '' ? Number(rawPeace) : 1;
   let sqftVal = item.sqft || item.sq_ft;
 
-  if (!len || !cftVal) {
-    const parsed = parseSpecsFromDescription(item.description);
-    if (parsed) {
-      len = len || parsed.length;
-      wid = wid || parsed.width;
-      thk = thk || parsed.thickness;
-      cftVal = cftVal || parsed.cft;
-    }
+  const parsed = parseSpecsFromDescription(item.description);
+  if (parsed) {
+    len = len || parsed.length;
+    wid = wid || parsed.width;
+    thk = thk || parsed.thickness;
+    thkUnit = thkUnit || parsed.thickness_unit;
+    cftVal = cftVal || parsed.cft;
   }
 
   if (!sqftVal && len && wid) {
@@ -72,6 +73,7 @@ function enrichItemWithWoodSpecs(item) {
     length: len,
     width: wid,
     thickness: thk,
+    thickness_unit: thkUnit || 'mm',
     cft: cftVal,
     peace: peaceVal,
     pieces: peaceVal,
@@ -165,6 +167,68 @@ async function backfillLocalItemsToCloud(items) {
   return items;
 }
 
+function formatSpecsTag(source) {
+  if (!source?.length && !source?.width && !source?.thickness) return '';
+  const unit = source.thickness_unit || 'mm';
+  return `[Specs: ${source.length || 0}L × ${source.width || 0}W × ${source.thickness || 0}${unit} | ${source.cft || 0} CFT]`;
+}
+
+async function recordStockDeltaTransaction({ item, type, qty, balanceAfter, referenceNumber, partyName, notes }) {
+  if (!item || !(qty > 0)) return null;
+  const actor = getActiveUserActor();
+  const targetDrive = item.drive_id || driveService.getDefaultTargetDrive() || 'drive_a';
+  const transList = getCachedTransactions();
+  const newTrans = {
+    id: `t-${type === 'STOCK_OUT' ? 'out' : 'in'}-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    firm_id: item.firm_id || getActiveFirmId(),
+    transaction_type: type,
+    item_id: item.id,
+    item_name: item.name || 'Inventory Item',
+    sku: item.sku || '',
+    quantity: qty,
+    unit: item.unit || 'pcs',
+    balance_after: balanceAfter,
+    reference_number: referenceNumber,
+    party_name: partyName,
+    notes: notes || '',
+    drive_id: targetDrive,
+    created_by_email: actor.user_email,
+    created_by_name: actor.user_name,
+    created_by_role: actor.user_role,
+    created_at: new Date().toISOString().replace('T', ' ').slice(0, 16),
+    voucher_size_kb: 3.4
+  };
+  transList.unshift(newTrans);
+  saveCachedTransactions(transList);
+
+  if (isConfigured && supabase && isUuid(item.id)) {
+    try {
+      const { data: transData } = await supabase
+        .from('stock_transactions')
+        .insert([{
+          item_id: item.id,
+          transaction_type: type,
+          quantity: qty,
+          unit_cost: Number(item.cost_price) || 0,
+          total_cost: qty * (Number(item.cost_price) || 0),
+          balance_after: balanceAfter,
+          reference_number: newTrans.reference_number,
+          party_name: newTrans.party_name,
+          notes: newTrans.notes
+        }])
+        .select()
+        .single();
+      if (transData) {
+        newTrans.id = transData.id;
+        saveCachedTransactions(transList);
+      }
+    } catch (e) {
+      console.warn('Supabase stock delta sync notice (saved locally):', e);
+    }
+  }
+  return newTrans;
+}
+
 export const inventoryService = {
   async getItems() {
     const cached = getCachedItems().map(enrichItemWithWoodSpecs);
@@ -209,16 +273,15 @@ export const inventoryService = {
   },
 
   async addItem(item) {
-    let formattedDesc = item.description || '';
-    if (item.length && item.width && item.thickness) {
-      const specTag = `[Specs: ${item.length}L × ${item.width}W × ${item.thickness}T | ${item.cft || 0} CFT]`;
-      if (!formattedDesc.includes('[Specs:')) {
-        formattedDesc = formattedDesc ? `${formattedDesc} ${specTag}` : specTag;
-      }
+    let formattedDesc = (item.description || '').replace(/\[Specs:[^\]]+\]/gi, '').trim();
+    const specTag = formatSpecsTag(item);
+    if (specTag) {
+      formattedDesc = formattedDesc ? `${formattedDesc} ${specTag}` : specTag;
     }
 
     const payload = {
       ...item,
+      firm_id: item.firm_id || getActiveFirmId(),
       description: formattedDesc,
       current_stock: Number(item.initial_stock || item.current_stock) || 0,
       cost_price: Number(item.cost_price) || 0,
@@ -248,7 +311,8 @@ export const inventoryService = {
         folderCategory: 'Operations',
         fileSizeKB: 4.8,
         driveId: targetDrive,
-        title: `Product Specifications & Price Sheet: ${newItem.name} (${newItem.category || 'General'})`
+        title: `Product Specifications & Price Sheet: ${newItem.name} (${newItem.category || 'General'})`,
+        firmId: newItem.firm_id
       });
     } catch (e) {}
 
@@ -269,7 +333,20 @@ export const inventoryService = {
       }
     }
 
-    return { data: enrichItemWithWoodSpecs(newItem), error: null };
+    let initialTransaction = null;
+    if (Number(newItem.current_stock) > 0) {
+      initialTransaction = await recordStockDeltaTransaction({
+        item: newItem,
+        type: 'STOCK_IN',
+        qty: Number(newItem.current_stock),
+        balanceAfter: Number(newItem.current_stock),
+        referenceNumber: `OPEN-${Date.now().toString().slice(-4)}`,
+        partyName: 'Opening / Stock Entry',
+        notes: `Initial stock entry for ${newItem.sku || newItem.name}`
+      });
+    }
+
+    return { data: enrichItemWithWoodSpecs(newItem), transaction: initialTransaction, error: null };
   },
 
   async stockIn({ itemId, quantity, unitCost, referenceNumber, partyName, notes, driveId }) {
@@ -286,7 +363,7 @@ export const inventoryService = {
     let effectiveName = 'Inventory Item';
     let effectiveUnit = 'pcs';
     let effectiveSku = '';
-    let effectiveFirmId = 'shashwat_woods';
+    let effectiveFirmId = getActiveFirmId();
 
     if (item) {
       newStock = Number(item.current_stock || 0) + qty;
@@ -294,7 +371,7 @@ export const inventoryService = {
       effectiveName = item.name;
       effectiveUnit = item.unit || 'pcs';
       effectiveSku = item.sku || '';
-      effectiveFirmId = item.firm_id || 'shashwat_woods';
+      effectiveFirmId = item.firm_id || getActiveFirmId();
       saveCachedItems(items);
     } else if (!isConfigured || !supabase || !isUuid(itemId)) {
       return { error: { message: 'Item not found' } };
@@ -331,7 +408,8 @@ export const inventoryService = {
         folderCategory: 'Operations',
         fileSizeKB: 3.6,
         driveId: targetDrive,
-        title: `Stock Inward Receipt: ${newTrans.item_name} (+${qty} ${effectiveUnit}) from ${newTrans.party_name}`
+        title: `Stock Inward Receipt: ${newTrans.item_name} (+${qty} ${effectiveUnit}) from ${newTrans.party_name}`,
+        firmId: effectiveFirmId
       });
     } catch (e) {}
 
@@ -420,6 +498,7 @@ export const inventoryService = {
     const baseNotes = notes || `Dispatched via ${referenceNumber || 'Bill'} to ${partyName || 'Customer'}${vehicleNo ? ` (Vehicle: ${vehicleNo})` : ''}`;
     const newTrans = {
       id: `t-out-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      firm_id: item?.firm_id || getActiveFirmId(),
       transaction_type: 'STOCK_OUT',
       item_id: item ? item.id : null,
       item_name: effectiveItemName,
@@ -452,7 +531,8 @@ export const inventoryService = {
         folderCategory: 'Operations',
         fileSizeKB: 4.2,
         driveId: targetDrive,
-        title: `Stock Dispatch Voucher: ${newTrans.item_name} (-${qty} ${effectiveUnit}) to ${newTrans.party_name}`
+        title: `Stock Dispatch Voucher: ${newTrans.item_name} (-${qty} ${effectiveUnit}) to ${newTrans.party_name}`,
+        firmId: newTrans.firm_id
       });
     } catch (e) {}
 
@@ -493,12 +573,10 @@ export const inventoryService = {
   },
 
   async updateItem(id, updates) {
-    let formattedDesc = updates.description || '';
-    if (updates.length && updates.width && updates.thickness) {
-      const specTag = `[Specs: ${updates.length}L × ${updates.width}W × ${updates.thickness}T | ${updates.cft || 0} CFT]`;
-      if (!formattedDesc.includes('[Specs:')) {
-        formattedDesc = formattedDesc ? `${formattedDesc} ${specTag}` : specTag;
-      }
+    let formattedDesc = (updates.description || '').replace(/\[Specs:[^\]]+\]/gi, '').trim();
+    const specTag = formatSpecsTag(updates);
+    if (specTag) {
+      formattedDesc = formattedDesc ? `${formattedDesc} ${specTag}` : specTag;
     }
 
     const payload = {
@@ -510,6 +588,9 @@ export const inventoryService = {
 
     const items = getCachedItems();
     const idx = items.findIndex(i => i.id === id);
+    const prevStock = idx !== -1 ? Number(items[idx]?.current_stock || 0) : 0;
+    const nextStock = updates.current_stock !== undefined ? Number(updates.current_stock) || 0 : prevStock;
+    const stockDelta = nextStock - prevStock;
     let updatedLocal = null;
     if (idx !== -1) {
       items[idx] = { ...items[idx], ...payload };
@@ -517,8 +598,21 @@ export const inventoryService = {
       updatedLocal = items[idx];
     }
 
+    let adjTransaction = null;
+    if (idx !== -1 && stockDelta !== 0) {
+      adjTransaction = await recordStockDeltaTransaction({
+        item: updatedLocal,
+        type: stockDelta > 0 ? 'STOCK_IN' : 'STOCK_OUT',
+        qty: Math.abs(stockDelta),
+        balanceAfter: nextStock,
+        referenceNumber: `ADJ-${Date.now().toString().slice(-4)}`,
+        partyName: stockDelta > 0 ? 'Stock In Adjustment' : 'Stock Out Adjustment',
+        notes: `Available In-Stock updated from ${prevStock} to ${nextStock}`
+      });
+    }
+
     if (!isConfigured || !supabase || !isUuid(id)) {
-      return updatedLocal ? { data: enrichItemWithWoodSpecs(updatedLocal), error: null } : { error: { message: 'Item not found in cache' } };
+      return updatedLocal ? { data: enrichItemWithWoodSpecs(updatedLocal), transaction: adjTransaction, error: null } : { error: { message: 'Item not found in cache' } };
     }
 
     // Try updating Supabase cleanly when item ID is a real cloud UUID
@@ -555,12 +649,12 @@ export const inventoryService = {
           .single();
 
         if (fallbackRes.data) {
-          return { data: enrichItemWithWoodSpecs({ ...updatedLocal, ...fallbackRes.data }), error: null };
+          return { data: enrichItemWithWoodSpecs({ ...updatedLocal, ...fallbackRes.data }), transaction: adjTransaction, error: null };
         }
         if (fallbackRes.error) cloudError = fallbackRes.error;
       }
       if (!error && data) {
-        return { data: enrichItemWithWoodSpecs({ ...updatedLocal, ...data }), error: null };
+        return { data: enrichItemWithWoodSpecs({ ...updatedLocal, ...data }), transaction: adjTransaction, error: null };
       }
     } catch (e) {
       cloudError = e;
@@ -571,6 +665,7 @@ export const inventoryService = {
     // pretending sync succeeded (App warns the user).
     return {
       data: enrichItemWithWoodSpecs(updatedLocal || payload),
+      transaction: adjTransaction,
       error: cloudError ? { message: cloudError.message || 'Cloud update failed (saved on this device only)' } : null
     };
   },
@@ -619,7 +714,7 @@ export const inventoryService = {
     try {
       const { data, error } = await supabase
         .from('stock_transactions')
-        .select('*, inventory_items(name, sku, unit)')
+        .select('*, inventory_items(name, sku, unit, firm_id)')
         .order('transaction_date', { ascending: false });
 
       if (error || !Array.isArray(data)) {
@@ -641,6 +736,7 @@ export const inventoryService = {
         if (!deletedIds.has(String(t.id))) {
           map.set(t.id, {
             ...t,
+            firm_id: t.firm_id || t.inventory_items?.firm_id || 'shashwat_woods',
             item_name: t.item_name || t.inventory_items?.name || 'Stock Item',
             sku: t.sku || t.inventory_items?.sku || '',
             unit: t.unit || t.inventory_items?.unit || 'pcs'

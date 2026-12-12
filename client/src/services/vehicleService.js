@@ -3,6 +3,7 @@ import { getDemoVehicles } from '../data/demoData';
 import { driveService } from './driveService';
 import { getActiveUserActor } from './workActivityService';
 import { readCachedList, isUuid, trackDeletedSyncId, getDeletedSyncIds, cloudDeleteWithRetry, cloudUpdateWithRetry } from '../utils/cacheHelpers';
+import { getActiveFirmId } from '../utils/firmScope';
 
 const LOCAL_VEHICLE_KEY = 'shashwat_vehicles_cache';
 const DELETED_VEHICLE_KEY = 'shashwat_deleted_vehicle_ids';
@@ -94,9 +95,11 @@ export const vehicleService = {
     const actor = getActiveUserActor();
     const list = getCachedVehicles();
     const targetDrive = vehicleData.drive_id || driveService.getDefaultTargetDrive();
+    const resolvedFirmId = vehicleData.firm_id || getActiveFirmId();
     const newV = {
       id: `v-${Date.now()}`,
       ...vehicleData,
+      firm_id: resolvedFirmId,
       drive_id: targetDrive,
       created_by_email: actor.user_email,
       created_by_name: actor.user_name,
@@ -113,7 +116,8 @@ export const vehicleService = {
         folderCategory: 'Logistics',
         fileSizeKB: 5.2,
         driveId: targetDrive,
-        title: `Vehicle Registration & Driver Profile: ${newV.vehicle_number} (${newV.driver_name})`
+        title: `Vehicle Registration & Driver Profile: ${newV.vehicle_number} (${newV.driver_name})`,
+        firmId: resolvedFirmId
       });
     } catch (e) {}
 
@@ -121,7 +125,7 @@ export const vehicleService = {
       try {
         const { data, error } = await supabase
           .from('vehicles')
-          .insert([toCloudVehiclePayload(vehicleData)])
+          .insert([toCloudVehiclePayload({ ...vehicleData, firm_id: resolvedFirmId })])
           .select()
           .single();
 

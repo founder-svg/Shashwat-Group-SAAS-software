@@ -323,7 +323,7 @@ export default function PendingOrderPreviewModal({
               <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200 text-center">
                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Thickness</span>
                 <span className="text-sm font-black text-slate-900 font-mono mt-0.5 block">
-                  {data.thickness || '-'} <span className="text-[10px] font-normal text-slate-500">in</span>
+                  {data.thickness || '-'} <span className="text-[10px] font-normal text-slate-500">{data.thickness_unit || 'mm'}</span>
                 </span>
               </div>
 

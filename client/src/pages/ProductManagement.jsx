@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  Package, 
+import {
+  Package,
   Plus, 
   Search, 
   Calculator, 
@@ -39,6 +39,7 @@ import DriveSelector from '../components/DriveSelector';
 import ProductPreviewModal from '../components/ProductPreviewModal';
 import SizePcsCftTallyTable from '../components/SizePcsCftTallyTable';
 import { computeGrandTotals } from '../data/tallyDemoData';
+import { belongsToFirm } from '../utils/firmScope';
 import { excelExporter } from '../utils/excelExport';
 import { woodCategoryService } from '../services/woodCategoryService';
 import WoodCategoryManagerModal from '../components/WoodCategoryManagerModal';
@@ -271,7 +272,7 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
   // FILTERING LOGIC
   // --------------------------------------------------------------------------
   const firmInventory = inventory.filter((item) => {
-    if (firm?.id && item.firm_id && item.firm_id !== firm.id) return false;
+    if (!belongsToFirm(item, firm?.id)) return false;
     if (!isAshapura && isPlywoodItem(item)) return false;
     return true;
   });

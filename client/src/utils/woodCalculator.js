@@ -11,10 +11,11 @@
  *   Sheet Price = Rate per Sq.Ft × Sq.Ft per sheet
  */
 
-export function calculateCft(lengthFt, widthInches, thicknessInches) {
+export function calculateCft(lengthFt, widthInches, thicknessVal, thicknessUnit = 'in') {
   const l = parseFloat(lengthFt) || 0;
   const w = parseFloat(widthInches) || 0;
-  const t = parseFloat(thicknessInches) || 0;
+  const rawT = parseFloat(thicknessVal) || 0;
+  const t = thicknessUnit === 'mm' ? rawT / 25.4 : rawT;
   if (l <= 0 || w <= 0 || t <= 0) return 0;
   const cft = (l * w * t) / 144;
   return parseFloat(cft.toFixed(3));
@@ -45,9 +46,9 @@ export function calculatePlywoodSheetPrice(ratePerSqFt, sqFtPerSheet) {
   return parseFloat((rate * sqft).toFixed(2));
 }
 
-export function formatDimensions(length, width, thickness) {
+export function formatDimensions(length, width, thickness, thicknessUnit = 'mm') {
   if (!length && !width && !thickness) return 'N/A';
-  return `${length || 0}ft × ${width || 0}" × ${thickness || 0}"`;
+  return `${length || 0}ft × ${width || 0}" × ${thickness || 0}${thicknessUnit}`;
 }
 
 export function formatPlywoodDimensions(length, width, thicknessMm) {
@@ -78,13 +79,15 @@ export function isPlywoodItem(item) {
 
 export function parseSpecsFromDescription(desc) {
   if (!desc) return null;
-  const match = desc.match(/\[Specs:\s*([\d.]+)L\s*×\s*([\d.]+)W\s*×\s*([\d.]+)T\s*\|\s*([\d.]+)\s*CFT\]/i);
+  const match = desc.match(/\[Specs:\s*([\d.]+)L\s*×\s*([\d.]+)W\s*×\s*([\d.]+)(T|mm|in)\s*\|\s*([\d.]+)\s*CFT\]/i);
   if (match) {
+    const unitToken = match[4].toLowerCase();
     return {
       length: parseFloat(match[1]),
       width: parseFloat(match[2]),
       thickness: parseFloat(match[3]),
-      cft: parseFloat(match[4])
+      thickness_unit: unitToken === 'mm' || unitToken === 'in' ? unitToken : undefined,
+      cft: parseFloat(match[5])
     };
   }
   return null;

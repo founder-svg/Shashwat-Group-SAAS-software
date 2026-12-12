@@ -3,6 +3,7 @@ import { getDemoDriveFiles } from '../data/demoData';
 import { getActiveUserActor } from './workActivityService';
 import { emailGatewayService } from './emailGatewayService';
 import { readCachedList, trackDeletedSyncId, getDeletedSyncIds, cloudDeleteWithRetry, cloudUpdateWithRetry } from '../utils/cacheHelpers';
+import { getActiveFirmId } from '../utils/firmScope';
 
 const LOCAL_DRIVE_KEY = 'shashwat_drive_cache';
 const DELETED_DRIVE_KEY = 'shashwat_deleted_drive_ids';
@@ -143,10 +144,21 @@ function blobToBase64(blob) {
   });
 }
 
+function encodeFirmTag(text, firmId) {
+  const clean = String(text || '').replace(/<!--FIRM:[^>]+-->/g, '').trim();
+  return firmId ? `${clean}${clean ? ' ' : ''}<!--FIRM:${firmId}-->` : clean;
+}
+
+function parseFirmTag(text) {
+  const m = String(text || '').match(/<!--FIRM:([^>]+)-->/);
+  return m ? m[1].trim() : null;
+}
+
 function toCloudDriveRow(f) {
+  const firmId = f.firm_id || getActiveFirmId();
   return {
     file_name: f.file_name,
-    title: f.title || f.file_name,
+    title: encodeFirmTag(f.title || f.file_name, firmId),
     folder_category: f.folder_category || f.category || 'Operations',
     drive_provider: f.drive_provider || 'manual_record',
     drive_file_id: f.drive_file_id || null,
@@ -164,11 +176,13 @@ function toCloudDriveRow(f) {
 }
 
 function fromCloudDriveRow(row) {
+  const parsedFirm = parseFirmTag(row.title);
+  const cleanTitle = String(row.title || row.file_name || '').replace(/<!--FIRM:[^>]+-->/g, '').trim();
   return {
     id: row.id,
-    firm_id: row.firm_id || 'shashwat_woods',
+    firm_id: row.firm_id || parsedFirm || 'shashwat_woods',
     file_name: row.file_name,
-    title: row.title || row.file_name,
+    title: cleanTitle || row.file_name,
     folder_category: row.folder_category || 'Operations',
     category: row.folder_category || 'Operations',
     file_size_kb: Number(row.file_size_kb) || (Number(row.file_size_bytes) || 0) / 1024,
@@ -588,7 +602,7 @@ export const driveService = {
     return mergeCloudDriveFiles();
   },
 
-  async addFileRecord({ fileName, folderCategory, fileSizeKB, driveId = null, webViewLink, title, fileBlob = null, mimeType = null }) {
+  async addFileRecord({ fileName, folderCategory, fileSizeKB, driveId = null, webViewLink, title, fileBlob = null, mimeType = null, firmId = null }) {
     const files = getCachedFiles();
     const targetDrive = this.getActiveTargetDriveForSave(driveId);
 
@@ -624,8 +638,10 @@ export const driveService = {
     }
 
     const actor = getActiveUserActor();
+    const resolvedFirmId = firmId || getActiveFirmId();
     const newFile = {
-      id: `df-${Date.now()}`,
+      id: `df-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      firm_id: resolvedFirmId,
       file_name: fileName,
       title: title || fileName.replace(/\.[^/.]+$/, ""),
       folder_category: folderCategory || 'Operations',
@@ -744,8 +760,8 @@ export const driveService = {
   // Calculate stats for all drives. Real capacity is ONE shared 25 GB
   // Cloudinary pool across all 8 active drives + Recycle Bin (per-drive
   // labels show "25 GB pool"); used_kb per drive is summed from real records.
-  getMultiDriveStats() {
-    const files = getCachedFiles();
+  getMultiDriveStats(firmId = null) {
+    const files = getCachedFiles().filter(f => !firmId || (f.firm_id || 'shashwat_woods') === firmId);
     const stats = {
       total_active_used_kb: 0,
       total_active_capacity_gb: 25,
@@ -797,7 +813,7 @@ export const driveService = {
     return result?.data || null;
   },
 
-  async syncCrmRecord({ fileName, folderCategory = 'Operations', fileSizeKB = 4.5, driveId, title, fileBlob = null, mimeType = null }) {
+  async syncCrmRecord({ fileName, folderCategory = 'Operations', fileSizeKB = 4.5, driveId, title, fileBlob = null, mimeType = null, firmId = null }) {
     const targetDrive = driveId || driveService.getDefaultTargetDrive();
     return await driveService.addFileRecord({
       fileName,
@@ -807,7 +823,38 @@ export const driveService = {
       title: title || fileName,
       webViewLink: 'https://drive.google.com',
       fileBlob,
-      mimeType
+      mimeType,
+      firmId: firmId || getActiveFirmId()
     });
+  },
+
+  async archiveDeletedRecord({ entityType, record, title, driveId = 'drive_a', firmId = null }) {
+    if (!record) return null;
+    const files = getCachedFiles();
+    const actor = getActiveUserActor();
+    const resolvedFirmId = firmId || record.firm_id || getActiveFirmId();
+    const archived = {
+      id: `trash-${entityType}-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      firm_id: resolvedFirmId,
+      file_name: title || `${entityType}_${record.sku || record.invoice_number || record.vehicle_number || record.id}`,
+      title: title || `Deleted ${entityType}`,
+      folder_category: 'Operations',
+      file_size_kb: 4.0,
+      drive_id: 'recycle_bin',
+      original_drive: driveId || record.drive_id || 'drive_a',
+      is_deleted: true,
+      deleted_at: new Date().toISOString().replace('T', ' ').slice(0, 16),
+      entity_type: entityType,
+      entity_data: record,
+      created_by_email: actor.user_email,
+      created_by_name: actor.user_name,
+      uploaded_by: actor.user_name,
+      uploaded_at: new Date().toISOString().replace('T', ' ').slice(0, 16),
+      created_at: new Date().toISOString().replace('T', ' ').slice(0, 16),
+      web_view_link: 'https://drive.google.com'
+    };
+    files.unshift(archived);
+    saveCachedFiles(files);
+    return archived;
   }
 };

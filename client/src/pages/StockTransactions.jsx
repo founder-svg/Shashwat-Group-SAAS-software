@@ -28,6 +28,7 @@ import WhatsAppModal from '../components/WhatsAppModal';
 import GlassFolder from '../components/ui/glass-folder-cards';
 import LiquidNavbar from '../components/ui/liquid-glass-navbar';
 import ProductPreviewModal from '../components/ProductPreviewModal';
+import { belongsToFirm } from '../utils/firmScope';
 import { excelExporter } from '../utils/excelExport';
 
 export default function StockTransactions({ 
@@ -146,11 +147,11 @@ export default function StockTransactions({
     return 'Drive A (Primary Active Storage - 25 GB pool)';
   };
 
-  // Filter out any legacy demo invoices and filter by active firm
+  // Filter out any legacy demo invoices and filter strictly by active firm
   const cleanInvoices = useMemo(() => {
     return invoices.filter(inv => 
       inv &&
-      (!firm?.id || !inv.firm_id || inv.firm_id === firm.id) &&
+      belongsToFirm(inv, firm?.id) &&
       inv.customer_name !== 'Patel Enterprises' &&
       inv.customer_name !== 'Patel Timber Mart' &&
       inv.invoice_number !== 'INV-2026-001' &&
@@ -159,7 +160,7 @@ export default function StockTransactions({
   }, [invoices, firm]);
 
   const cleanTransactions = useMemo(() => {
-    return transactions.filter(t => !firm?.id || !t.firm_id || t.firm_id === firm.id);
+    return transactions.filter(t => belongsToFirm(t, firm?.id));
   }, [transactions, firm]);
 
   // Extract 'YYYY-MM-DD' cleanly from any date representation (string, ISO, Date) in local time
@@ -318,7 +319,7 @@ export default function StockTransactions({
   // 3. FILTERED VEHICLES & LOGGED DISPATCHES (Filtered by firm, date & search)
   const filteredVehicles = useMemo(() => {
     return vehicles.filter(v => {
-      if (firm?.id && v.firm_id && v.firm_id !== firm.id) return false;
+      if (!belongsToFirm(v, firm?.id)) return false;
       const q = searchTerm.toLowerCase();
       const driveMatch = selectedDriveFilter === 'ALL' || (v.drive_id || 'drive_a') === selectedDriveFilter;
       if (!driveMatch) return false;
@@ -421,7 +422,7 @@ export default function StockTransactions({
 
     // Add Product & Inventory Entries
     (inventory || []).filter(item => {
-      if (firm?.id && item.firm_id && item.firm_id !== firm.id) return false;
+      if (!belongsToFirm(item, firm?.id)) return false;
       const q = searchTerm.toLowerCase();
       const driveMatch = selectedDriveFilter === 'ALL' || (item.drive_id || 'drive_a') === selectedDriveFilter;
       if (!driveMatch) return false;

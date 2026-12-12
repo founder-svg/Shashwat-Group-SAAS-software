@@ -59,7 +59,7 @@ export default function StockMovementModal({ isOpen, onClose, onSave, inventoryI
       const parts = [];
       if (it.length) parts.push(`${it.length}ft`);
       if (it.width) parts.push(`${it.width}in`);
-      if (it.thickness) parts.push(`${it.thickness}in`);
+      if (it.thickness) parts.push(`${it.thickness}${it.thickness_unit || 'mm'}`);
       setSizeLabel(it.dimensions || parts.join(' × '));
       setTimberType(it.category || '');
     } else {
@@ -76,7 +76,9 @@ export default function StockMovementModal({ isOpen, onClose, onSave, inventoryI
     if (!selectedItem || !(qtyNum > 0)) return null;
     const L = parseFloat(String(selectedItem.length || '').replace(/[^\d.]/g, ''));
     const W = parseFloat(String(selectedItem.width || '').replace(/[^\d.]/g, ''));
-    const T = parseFloat(String(selectedItem.thickness || '').replace(/[^\d.]/g, ''));
+    const rawT = parseFloat(String(selectedItem.thickness || '').replace(/[^\d.]/g, ''));
+    const tUnit = selectedItem.thickness_unit || (String(selectedItem.thickness || '').toLowerCase().includes('mm') ? 'mm' : 'in');
+    const T = tUnit === 'mm' ? rawT / 25.4 : rawT;
     if (L > 0 && W > 0 && T > 0) return Number(((L * W * T / 144) * qtyNum).toFixed(3));
     const perPiece = Number(selectedItem.cft || 0) && Number(selectedItem.peace || selectedItem.pieces || 0)
       ? Number(selectedItem.cft) / Number(selectedItem.peace || selectedItem.pieces)

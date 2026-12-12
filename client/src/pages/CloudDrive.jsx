@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { 
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import {
   HardDrive, 
   Folder, 
   FileText, 
@@ -33,7 +33,8 @@ import {
   ArrowRight,
   Lock,
   Unlock,
-  Radio
+  Radio,
+  Eye
 } from 'lucide-react';
 import { driveService, MULTI_DRIVES } from '../services/driveService';
 import { moduleWhatsApp } from '../utils/moduleWhatsAppSharer';
@@ -43,6 +44,10 @@ import { excelExporter } from '../utils/excelExport';
 import { disasterRecovery } from '../utils/disasterRecovery';
 import { pendingOrdersService } from '../services/pendingOrdersService';
 import { workActivityService } from '../services/workActivityService';
+import { inventoryService } from '../services/inventoryService';
+import { billingService } from '../services/billingService';
+import { vehicleService } from '../services/vehicleService';
+import { belongsToFirm } from '../utils/firmScope';
 
 export default function CloudDrive({ 
   firm, 
@@ -78,10 +83,19 @@ export default function CloudDrive({
   const [isDriveConfigOpen, setIsDriveConfigOpen] = useState(false);
   const [drivesConfig, setDrivesConfig] = useState(() => driveService.getDrivesConfig());
   const [whatsAppDriveFile, setWhatsAppDriveFile] = useState(null);
+  const [previewFile, setPreviewFile] = useState(null);
+  const filesTableRef = useRef(null);
+
+  const selectDriveAndScroll = (driveId) => {
+    setSelectedDrive(driveId);
+    setTimeout(() => {
+      filesTableRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
+  };
 
   // Load all files (active + recycle bin) directly from service for fresh state
   const [localFiles, setLocalFiles] = useState([]);
-  const [stats, setStats] = useState(() => driveService.getMultiDriveStats());
+  const [stats, setStats] = useState(() => driveService.getMultiDriveStats(firm?.id));
 
   // --------------------------------------------------------------------------
   // DRIVE CHAIN CASCADE SYSTEM STATE
@@ -100,12 +114,12 @@ export default function CloudDrive({
     // sync - or on other devices - are reflected correctly.
     const files = await driveService.syncFilesFromCloud();
     setLocalFiles(files || []);
-    setStats(driveService.getMultiDriveStats());
+    setStats(driveService.getMultiDriveStats(firm?.id));
   };
 
   useEffect(() => {
     refreshFiles();
-  }, [driveFiles]);
+  }, [driveFiles, firm?.id]);
 
   // Listen to chain updates & storage exhaustion alarms
   useEffect(() => {
@@ -131,14 +145,18 @@ export default function CloudDrive({
     };
   }, []);
 
-  // Current active files vs Recycle Bin files
+  // Current active files vs Recycle Bin files (strictly scoped to active division)
+  const firmFiles = useMemo(() => {
+    return localFiles.filter(f => belongsToFirm(f, firm?.id));
+  }, [localFiles, firm?.id]);
+
   const activeFiles = useMemo(() => {
-    return localFiles.filter(f => !f.is_deleted && f.drive_id !== 'recycle_bin');
-  }, [localFiles]);
+    return firmFiles.filter(f => !f.is_deleted && f.drive_id !== 'recycle_bin');
+  }, [firmFiles]);
 
   const recycleFiles = useMemo(() => {
-    return localFiles.filter(f => f.is_deleted === true || f.drive_id === 'recycle_bin');
-  }, [localFiles]);
+    return firmFiles.filter(f => f.is_deleted === true || f.drive_id === 'recycle_bin');
+  }, [firmFiles]);
 
   // Files to display based on drive and category filters
   const displayedFiles = useMemo(() => {
@@ -291,7 +309,8 @@ export default function CloudDrive({
       fileSizeKB: uploadFile ? uploadFile.size / 1024 : uploadSizeKB,
       driveId: uploadDriveId,
       fileBlob: uploadFile || null,
-      mimeType: uploadFile ? uploadFile.type : null
+      mimeType: uploadFile ? uploadFile.type : null,
+      firmId: firm?.id
     });
 
     if (res.error) {
@@ -374,11 +393,37 @@ export default function CloudDrive({
     }
   };
 
-  // Restore action
+  // Restore action (restores Drive files OR deleted CRM records back to their module)
   const handleRestoreAction = async (file) => {
-    const res = await driveService.restoreFile(file.id);
-    if (res?.error) {
-      alert(`Cloud restore failed (${res.error.message}). It was restored on this device only.`);
+    if (file.entity_type && file.entity_data) {
+      const data = { ...file.entity_data, firm_id: file.entity_data.firm_id || firm?.id };
+      if (file.entity_type === 'inventory') {
+        await inventoryService.addItem({ ...data, initial_stock: data.current_stock ?? 0 });
+      } else if (file.entity_type === 'vehicle') {
+        await vehicleService.addVehicle(data);
+      } else if (file.entity_type === 'invoice') {
+        await billingService.createInvoice({
+          ...data,
+          customerName: data.customer_name,
+          customerEmail: data.customer_email,
+          customerPhone: data.customer_phone,
+          whatsappNo: data.whatsapp_no,
+          customerAddress: data.customer_address,
+          vehicleNo: data.vehicle_no,
+          invoiceDate: data.invoice_date,
+          dueDate: data.due_date,
+          taxRate: data.tax_rate,
+          discountAmount: data.discount_amount,
+          paymentMethod: data.payment_method,
+          autoDeductStock: false
+        });
+      }
+      await driveService.deleteFile(file.id, true);
+    } else {
+      const res = await driveService.restoreFile(file.id);
+      if (res?.error) {
+        alert(`Cloud restore failed (${res.error.message}). It was restored on this device only.`);
+      }
     }
     await workActivityService.logActivity({
       module: 'Cloud Drives',
@@ -1158,7 +1203,7 @@ export default function CloudDrive({
       {/* ===================================================================== */}
       {/* 5. FILES & DOCUMENTS TABLE                                            */}
       {/* ===================================================================== */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div ref={filesTableRef} className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
         <div className="overflow-x-auto max-h-[54vh] min-h-[250px] overflow-y-auto">
           <table className="w-full text-left text-xs">
             <thead className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase tracking-wider text-[10px] shadow-2xs">
@@ -1243,6 +1288,14 @@ export default function CloudDrive({
                             <>
                               <button
                                 type="button"
+                                onClick={() => setPreviewFile(file)}
+                                className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition cursor-pointer"
+                                title="Preview Document / Record"
+                              >
+                                <Eye className="w-4 h-4" />
+                              </button>
+                              <button
+                                type="button"
                                 onClick={() => handleRestoreAction(file)}
                                 className="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded-lg transition cursor-pointer"
                                 title="Restore to original drive"
@@ -1260,6 +1313,16 @@ export default function CloudDrive({
                             </>
                           ) : (
                             <>
+                              {/* Preview File */}
+                              <button
+                                type="button"
+                                onClick={() => setPreviewFile(file)}
+                                className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition cursor-pointer"
+                                title="Preview Document / Record"
+                              >
+                                <Eye className="w-4 h-4" />
+                              </button>
+
                               {/* Send to WhatsApp */}
                               <button
                                 type="button"
@@ -1773,6 +1836,99 @@ export default function CloudDrive({
                 className="px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold transition shadow-sm cursor-pointer text-xs"
               >
                 Done
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* DOCUMENT / RECORD PREVIEW MODAL */}
+      {previewFile && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs"
+          onClick={(e) => { if (e.target === e.currentTarget) setPreviewFile(null); }}
+        >
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-lg w-full p-6 animate-in fade-in space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-200">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 rounded-xl bg-blue-50 text-blue-600">
+                  <Eye className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-black text-slate-900 truncate max-w-xs">{previewFile.file_name}</h3>
+                  <p className="text-[11px] text-slate-500">
+                    {(previewFile.drive_id || 'drive_a').replace('_', ' ').toUpperCase()} &bull; {previewFile.folder_category || previewFile.category || 'Operations'}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewFile(null)}
+                className="text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="bg-slate-50 rounded-xl border border-slate-200 p-4 space-y-2 text-xs">
+              <div className="flex justify-between"><span className="text-slate-500">Title:</span><span className="font-bold text-slate-900 text-right">{previewFile.title || previewFile.file_name}</span></div>
+              <div className="flex justify-between"><span className="text-slate-500">Size:</span><span className="font-mono font-semibold text-slate-800">{Number(previewFile.file_size_kb || 5).toFixed(1)} KB</span></div>
+              <div className="flex justify-between"><span className="text-slate-500">Uploaded By:</span><span className="font-semibold text-slate-800">{previewFile.uploaded_by || previewFile.created_by_name || 'CRM User'}</span></div>
+              <div className="flex justify-between"><span className="text-slate-500">Date:</span><span className="font-mono text-slate-700">{previewFile.uploaded_at || previewFile.created_at || '-'}</span></div>
+              {previewFile.original_drive && (
+                <div className="flex justify-between"><span className="text-slate-500">Original Drive:</span><span className="font-bold text-rose-700">{previewFile.original_drive.replace('_', ' ').toUpperCase()}</span></div>
+              )}
+              {previewFile.entity_data && (
+                <div className="pt-2 border-t border-slate-200">
+                  <span className="text-[10px] font-bold uppercase text-slate-400 block mb-1">Archived Record Snapshot ({previewFile.entity_type})</span>
+                  <pre className="text-[10px] font-mono bg-white p-2.5 rounded-lg border border-slate-200 max-h-40 overflow-y-auto text-slate-700 whitespace-pre-wrap">
+                    {JSON.stringify(previewFile.entity_data, null, 2)}
+                  </pre>
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-100">
+              {previewFile.web_view_link && previewFile.web_view_link !== 'https://drive.google.com' && (
+                <a
+                  href={previewFile.web_view_link}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs flex items-center gap-1.5"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" /> Open File
+                </a>
+              )}
+              {(previewFile.is_deleted || previewFile.drive_id === 'recycle_bin') ? (
+                <button
+                  type="button"
+                  onClick={() => { const f = previewFile; setPreviewFile(null); handleRestoreAction(f); }}
+                  className="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" /> Restore
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const f = previewFile;
+                    setPreviewFile(null);
+                    setEditingFile(f);
+                    setEditName(f.file_name);
+                    setEditCategory(f.folder_category || f.category || 'Operations');
+                    setEditDriveId(f.drive_id || 'drive_a');
+                  }}
+                  className="px-3.5 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Pencil className="w-3.5 h-3.5" /> Edit
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setPreviewFile(null)}
+                className="px-3.5 py-2 rounded-lg border border-slate-300 text-slate-700 font-bold text-xs hover:bg-slate-50 cursor-pointer"
+              >
+                Close
               </button>
             </div>
           </div>

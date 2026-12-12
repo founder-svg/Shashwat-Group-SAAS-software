@@ -20,6 +20,7 @@ import {
 import { moduleWhatsApp } from '../utils/moduleWhatsAppSharer';
 import WhatsAppModal from '../components/WhatsAppModal';
 import { driveService } from '../services/driveService';
+import { belongsToFirm } from '../utils/firmScope';
 import DriveSelector from '../components/DriveSelector';
 import { excelExporter } from '../utils/excelExport';
 
@@ -72,7 +73,7 @@ export default function VehicleManagement({
   };
 
   const filteredVehicles = vehicles.filter((v) => {
-    if (firm?.id && v.firm_id && v.firm_id !== firm.id) {
+    if (!belongsToFirm(v, firm?.id)) {
       return false;
     }
     const matchesSearch =
@@ -83,7 +84,7 @@ export default function VehicleManagement({
     return matchesSearch && matchesStatus;
   });
 
-  const activeVehicles = vehicles.filter(v => !firm?.id || !v.firm_id || v.firm_id === firm.id);
+  const activeVehicles = vehicles.filter(v => belongsToFirm(v, firm?.id));
   const availableCount = activeVehicles.filter(v => v.status === 'available').length;
   const onDeliveryCount = activeVehicles.filter(v => v.status === 'on_delivery').length;
   const maintenanceCount = activeVehicles.filter(v => v.status === 'maintenance').length;

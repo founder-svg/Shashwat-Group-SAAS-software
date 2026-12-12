@@ -37,6 +37,7 @@ import {
 } from 'lucide-react';
 import { pendingOrdersService, getTodayYMD } from '../services/pendingOrdersService';
 import { driveService } from '../services/driveService';
+import { belongsToFirm } from '../utils/firmScope';
 import DriveSelector from '../components/DriveSelector';
 import SizePcsCftTallyTable from '../components/SizePcsCftTallyTable';
 import PendingOrderPreviewModal from '../components/PendingOrderPreviewModal';
@@ -81,9 +82,9 @@ export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfi
   }, [firm?.id]);
 
   // Firm isolation: keep Shashwat Woods and Shashwat Ashapura Woods strictly separate
-  const challans = useMemo(() => rawChallans.filter(c => !firm?.id || !c.firm_id || c.firm_id === firm.id), [rawChallans, firm?.id]);
-  const vendorOrders = useMemo(() => rawVendorOrders.filter(o => !firm?.id || !o.firm_id || o.firm_id === firm.id), [rawVendorOrders, firm?.id]);
-  const avgEntries = useMemo(() => rawAvgEntries.filter(a => !firm?.id || !a.firm_id || a.firm_id === firm.id), [rawAvgEntries, firm?.id]);
+  const challans = useMemo(() => rawChallans.filter(c => belongsToFirm(c, firm?.id)), [rawChallans, firm?.id]);
+  const vendorOrders = useMemo(() => rawVendorOrders.filter(o => belongsToFirm(o, firm?.id)), [rawVendorOrders, firm?.id]);
+  const avgEntries = useMemo(() => rawAvgEntries.filter(a => belongsToFirm(a, firm?.id)), [rawAvgEntries, firm?.id]);
   const [voManualTotal, setVoManualTotal] = useState(false);
 
   const setChallans = (list) => setRawChallans(list);
@@ -122,6 +123,7 @@ export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfi
   const [chLength, setChLength] = useState('8');
   const [chWidth, setChWidth] = useState('3.875');
   const [chThickness, setChThickness] = useState('2.75');
+  const [chThicknessUnit, setChThicknessUnit] = useState('mm');
   const [chPeace, setChPeace] = useState('100');
   const [chSqft, setChSqft] = useState('');
   const [chCft, setChCft] = useState('');
@@ -160,6 +162,7 @@ export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfi
   const [voLength, setVoLength] = useState('10');
   const [voWidth, setVoWidth] = useState('4');
   const [voThickness, setVoThickness] = useState('2');
+  const [voThicknessUnit, setVoThicknessUnit] = useState('mm');
   const [voPeace, setVoPeace] = useState('500');
   const [voSqft, setVoSqft] = useState('');
   const [voCft, setVoCft] = useState('');
@@ -177,7 +180,8 @@ export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfi
   useEffect(() => {
     const l = parseFloat(chLength) || 0;
     const w = parseFloat(chWidth) || 0;
-    const t = parseFloat(chThickness) || 0;
+    const rawT = parseFloat(chThickness) || 0;
+    const t = chThicknessUnit === 'mm' ? rawT / 25.4 : rawT;
     const p = chPeace !== '' ? (parseFloat(chPeace) ?? 0) : 1;
     if (l > 0 && w > 0) {
       setChSqft(((l * (w / 12)) * p).toFixed(2));
@@ -189,13 +193,14 @@ export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfi
     } else {
       setChCft('');
     }
-  }, [chLength, chWidth, chThickness, chPeace]);
+  }, [chLength, chWidth, chThickness, chThicknessUnit, chPeace]);
 
   // Auto-calculate Sq.Ft and CFT for Vendor Orders
   useEffect(() => {
     const l = parseFloat(voLength) || 0;
     const w = parseFloat(voWidth) || 0;
-    const t = parseFloat(voThickness) || 0;
+    const rawT = parseFloat(voThickness) || 0;
+    const t = voThicknessUnit === 'mm' ? rawT / 25.4 : rawT;
     const p = voPeace !== '' ? (parseFloat(voPeace) ?? 0) : 1;
     if (l > 0 && w > 0) {
       setVoSqft(((l * (w / 12)) * p).toFixed(2));
@@ -207,7 +212,7 @@ export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfi
     } else {
       setVoCft('');
     }
-  }, [voLength, voWidth, voThickness, voPeace]);
+  }, [voLength, voWidth, voThickness, voThicknessUnit, voPeace]);
 
   // Auto-calculate valuation for Vendor Orders (updates cleanly until user manually overrides total)
   useEffect(() => {
@@ -323,6 +328,7 @@ export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfi
       length: chLength,
       width: chWidth,
       thickness: chThickness,
+      thickness_unit: chThicknessUnit,
       peace: pCount,
       pieces: pCount,
       sqft: chSqft,
@@ -505,6 +511,7 @@ export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfi
       length: voLength,
       width: voWidth,
       thickness: voThickness,
+      thickness_unit: voThicknessUnit,
       peace: pCount,
       pieces: pCount,
       sqft: voSqft,
@@ -1155,7 +1162,7 @@ export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfi
                               )}
                             </div>
                             <span className="text-[10px] font-mono text-slate-500 block">
-                              {c.length}ft × {c.width}&quot; × {c.thickness}&quot; &bull; {c.specifics || '-'}
+                              {c.length}ft × {c.width}&quot; × {c.thickness}{c.thickness_unit || 'mm'} &bull; {c.specifics || '-'}
                             </span>
                           </td>
 
@@ -1234,7 +1241,7 @@ export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfi
                                   items: [{
                                     species: c.species || c.item_name || 'Nz/pine',
                                     width: c.width ? `${c.width}"` : '4.0"',
-                                    thickness: c.thickness ? `${c.thickness}"` : '1.0"',
+                                    thickness: c.thickness ? `${c.thickness}${c.thickness_unit || 'mm'}` : '1.0mm',
                                     length: c.length ? `${c.length}'` : "16.0'",
                                     pcs: Number(c.peace ?? c.pieces ?? 100),
                                     cft: Number(c.cft || 0),
@@ -1785,7 +1792,7 @@ export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfi
                             )}
                           </div>
                           <span className="text-[10px] font-mono text-slate-500 block">
-                            {o.length}ft × {o.width}&quot; × {o.thickness}&quot; &bull; {o.specifics || '-'}
+                            {o.length}ft × {o.width}&quot; × {o.thickness}{o.thickness_unit || 'mm'} &bull; {o.specifics || '-'}
                           </span>
                         </td>
 
@@ -1880,7 +1887,7 @@ export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfi
                                 items: [{
                                   species: o.item_name || o.wood_species || 'Nz/pine',
                                   width: o.width ? `${o.width}"` : '4.0"',
-                                  thickness: o.thickness ? `${o.thickness}"` : '1.0"',
+                                  thickness: o.thickness ? `${o.thickness}${o.thickness_unit || 'mm'}` : '1.0mm',
                                   length: o.length ? `${o.length}'` : "16.0'",
                                   pcs: Number(o.peace ?? o.pieces ?? o.quantity_pieces ?? 100),
                                   cft: Number(o.cft ?? o.cft_volume ?? 0),
@@ -2050,14 +2057,25 @@ export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfi
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-bold text-slate-600">Thickness (in)</label>
-                    <input
-                      type="number"
-                      step="any"
-                      value={chThickness}
-                      onChange={(e) => setChThickness(e.target.value)}
-                      className="w-full text-xs px-2 py-1.5 border border-slate-300 rounded-lg font-mono"
-                    />
+                    <label className="block text-[10px] font-bold text-slate-600">Thickness ({chThicknessUnit})</label>
+                    <div className="flex gap-1">
+                      <input
+                        type="number"
+                        step="any"
+                        value={chThickness}
+                        onChange={(e) => setChThickness(e.target.value)}
+                        className="w-full min-w-0 text-xs px-2 py-1.5 border border-slate-300 rounded-lg font-mono"
+                      />
+                      <select
+                        value={chThicknessUnit}
+                        onChange={(e) => setChThicknessUnit(e.target.value)}
+                        aria-label="Challan thickness unit"
+                        className="text-xs px-1.5 py-1.5 border border-slate-300 rounded-lg font-bold text-slate-700 bg-white"
+                      >
+                        <option value="mm">mm</option>
+                        <option value="in">in</option>
+                      </select>
+                    </div>
                   </div>
                   <div>
                     <label className="block text-[10px] font-bold text-slate-600">Pieces (Peace)</label>
@@ -2299,14 +2317,25 @@ export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfi
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-bold text-slate-600">Thickness (in)</label>
-                    <input
-                      type="number"
-                      step="any"
-                      value={voThickness}
-                      onChange={(e) => setVoThickness(e.target.value)}
-                      className="w-full text-xs px-2 py-1.5 border border-slate-300 rounded-lg font-mono"
-                    />
+                    <label className="block text-[10px] font-bold text-slate-600">Thickness ({voThicknessUnit})</label>
+                    <div className="flex gap-1">
+                      <input
+                        type="number"
+                        step="any"
+                        value={voThickness}
+                        onChange={(e) => setVoThickness(e.target.value)}
+                        className="w-full min-w-0 text-xs px-2 py-1.5 border border-slate-300 rounded-lg font-mono"
+                      />
+                      <select
+                        value={voThicknessUnit}
+                        onChange={(e) => setVoThicknessUnit(e.target.value)}
+                        aria-label="Vendor order thickness unit"
+                        className="text-xs px-1.5 py-1.5 border border-slate-300 rounded-lg font-bold text-slate-700 bg-white"
+                      >
+                        <option value="mm">mm</option>
+                        <option value="in">in</option>
+                      </select>
+                    </div>
                   </div>
                   <div>
                     <label className="block text-[10px] font-bold text-slate-600">Volume CFT</label>

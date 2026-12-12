@@ -3,6 +3,7 @@ import { supabase, isConfigured } from '../config/supabaseClient';
 import { DEMO_SIZE_PCS_CFT_SECTIONS, DEMO_TALLY_DATE } from '../data/tallyDemoData';
 import { getActiveUserActor, workActivityService } from './workActivityService';
 import { readCachedList, trackDeletedSyncId, getDeletedSyncIds } from '../utils/cacheHelpers';
+import { getActiveFirmId } from '../utils/firmScope';
 
 const LOCAL_CHALLANS_KEY = 'shashwat_pending_challans_cache';
 const LOCAL_VENDOR_ORDERS_KEY = 'shashwat_pending_vendor_orders_cache';
@@ -14,7 +15,7 @@ function pushPendingSyncCloud(recordType, record) {
   const row = {
     id: String(record.id),
     record_type: recordType,
-    firm_id: record.firm_id || 'shashwat_woods',
+    firm_id: record.firm_id || getActiveFirmId(),
     payload: record,
     created_by_email: record.created_by_email || null,
     updated_at: new Date().toISOString()
@@ -252,7 +253,7 @@ export const pendingOrdersService = {
       let transactions = cached ? JSON.parse(cached) : [];
       const historyItem = {
         id: `trans-ch-${challan.id || Date.now()}`,
-        firm_id: challan.firm_id || 'shashwat_woods',
+        firm_id: challan.firm_id || getActiveFirmId(),
         transaction_type: challan.movement_type === 'STOCK_OUTPUT' ? 'STOCK_OUT' : 'STOCK_IN',
         item_name: challan.item_name || 'Timber Material',
         sku: challan.sku || 'CH-ITEM',
@@ -379,7 +380,7 @@ export const pendingOrdersService = {
       let transactions = cached ? JSON.parse(cached) : [];
       const historyItem = {
         id: `trans-vo-${order.id || Date.now()}`,
-        firm_id: order.firm_id || 'shashwat_woods',
+        firm_id: order.firm_id || getActiveFirmId(),
         transaction_type: 'ORDER_PO_LOG',
         item_name: order.item_name || 'Vendor Procurement Order',
         sku: order.sku || 'PO-ITEM',
@@ -526,7 +527,7 @@ export const pendingOrdersService = {
       let transactions = cached ? JSON.parse(cached) : [];
       const historyItem = {
         id: `trans-avg-${entry.id || Date.now()}`,
-        firm_id: entry.firm_id || 'shashwat_woods',
+        firm_id: entry.firm_id || getActiveFirmId(),
         transaction_type: 'AVG_ANALYSIS_LOG',
         item_name: `AVG Analysis: ${entry.batch_ref || entry.item_name} (AVG: ${entry.avg} ${entry.unit || ''})`,
         sku: 'AVG-METRIC',

@@ -1,11 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  LayoutDashboard, 
-  Package, 
-  Truck, 
-  Receipt, 
-  Boxes, 
-  Database, 
+import {
+  LayoutDashboard,
+  Package,
+  Truck,
+  Receipt,
+  Boxes,
+  Database,
   History,
   Clock
 } from 'lucide-react';
@@ -81,7 +81,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('dashboard');
   const [isGlowHigh, setIsGlowHigh] = useState(true);
   const [globalWhatsAppReport, setGlobalWhatsAppReport] = useState(false);
-  
+
   // Layer 1 & 2 Auth & Firm States with Guaranteed Fresh Embedded Logos
   const [selectedFirm, setSelectedFirm] = useState(() => {
     try {
@@ -182,7 +182,7 @@ export default function App() {
       try {
         const logs = await workActivityService.getLogs();
         setWorkLogs(logs || []);
-      } catch (e) {}
+      } catch (e) { }
     };
     const handleCloudConfigUpdate = () => {
       if (selectedFirm && user) loadAllData();
@@ -329,8 +329,12 @@ export default function App() {
 
   // Actions for Items (Product & Inventory)
   const handleAddItem = async (item) => {
-    const res = await inventoryService.addItem(item);
+    const res = await inventoryService.addItem({ ...item, firm_id: item.firm_id || selectedFirm?.id });
     if (res.data) {
+      setInventory(prev => [...prev.filter(i => i.id !== res.data.id), res.data]);
+      if (res.transaction) {
+        setTransactions(prev => [res.transaction, ...prev.filter(t => t.id !== res.transaction.id)]);
+      }
       await workActivityService.logActivity({
         module: 'Inventory',
         action: 'ADDED_PRODUCT',
@@ -338,7 +342,7 @@ export default function App() {
         details: `${res.data.category || item.category || 'Timber'} • Stock: ${res.data.current_stock ?? item.current_stock ?? 0}`,
         firmId: selectedFirm?.id
       });
-      loadAllData();
+      loadAllData({ silent: true });
     } else if (res.error) {
       alert(`Error adding item: ${res.error.message}`);
     }
@@ -347,6 +351,10 @@ export default function App() {
   const handleUpdateItem = async (id, updates) => {
     const res = await inventoryService.updateItem(id, updates);
     if (res.data) {
+      setInventory(prev => prev.map(i => (i.id === id ? { ...i, ...res.data } : i)));
+      if (res.transaction) {
+        setTransactions(prev => [res.transaction, ...prev.filter(t => t.id !== res.transaction.id)]);
+      }
       await workActivityService.logActivity({
         module: 'Inventory',
         action: 'UPDATED_PRODUCT',
@@ -354,7 +362,7 @@ export default function App() {
         firmId: selectedFirm?.id
       });
       if (res.error) alert(`Saved on this device, but cloud sync failed (${res.error.message}). Other devices will see the old version until you edit again while online.`);
-      loadAllData();
+      loadAllData({ silent: true });
     } else if (res.error) {
       alert(`Error updating item: ${res.error.message}`);
     }
@@ -367,6 +375,15 @@ export default function App() {
     // nothing "at once"). Rolled back by the reload below on failure.
     setInventory(prev => prev.filter(i => i.id !== id));
     const res = await inventoryService.deleteItem(id);
+    if (target) {
+      await driveService.archiveDeletedRecord({
+        entityType: 'inventory',
+        record: target,
+        title: `Inventory_${target.sku || target.name}.json`,
+        driveId: target.drive_id || 'drive_a',
+        firmId: selectedFirm?.id
+      });
+    }
     if (res.error) {
       alert(`Deleted on this device, but the server delete failed (${res.error.message}). Please check your connection and delete it again so it is removed everywhere.`);
     }
@@ -381,7 +398,7 @@ export default function App() {
 
   // Actions for Invoices
   const handleCreateInvoice = async (invoiceData, sendToWhatsApp = false) => {
-    const res = await billingService.createInvoice(invoiceData);
+    const res = await billingService.createInvoice({ ...invoiceData, firm_id: invoiceData.firm_id || selectedFirm?.id });
     if (res.data) {
       await workActivityService.logActivity({
         module: 'Billing',
@@ -401,9 +418,10 @@ export default function App() {
           fileSizeKB: sizeKB,
           title: `Tax Invoice ${res.data.invoice_number} • ${res.data.customer_name}`,
           fileBlob: blob,
-          mimeType: 'application/pdf'
-        }).catch(() => {});
-      } catch (e) {}
+          mimeType: 'application/pdf',
+          firmId: selectedFirm?.id
+        }).catch(() => { });
+      } catch (e) { }
       if (sendToWhatsApp) {
         // Automatically download the vector PDF file (< 8 KB)
         clientMicroPdf.downloadInvoicePdf(res.data);
@@ -415,7 +433,7 @@ export default function App() {
         const firmName = selectedFirm?.name || (res.data.customer_name?.includes('Plywood') ? 'SHASHWAT ASHAPURA WOODS' : 'SHASHWAT WOODS');
         const msgText = formatWhatsAppMessage(res.data, firmName);
 
-        const waUrl = cleanPhone 
+        const waUrl = cleanPhone
           ? `https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodeURIComponent(msgText)}`
           : `https://api.whatsapp.com/send?text=${encodeURIComponent(msgText)}`;
 
@@ -450,6 +468,15 @@ export default function App() {
     const target = invoices.find(inv => inv.id === id);
     setInvoices(prev => prev.filter(inv => inv.id !== id && inv.invoice_number !== id));
     const res = await billingService.deleteInvoice(id);
+    if (target) {
+      await driveService.archiveDeletedRecord({
+        entityType: 'invoice',
+        record: target,
+        title: `Invoice_${target.invoice_number || target.id}.pdf`,
+        driveId: target.drive_id || 'drive_a',
+        firmId: selectedFirm?.id
+      });
+    }
     if (res.error) {
       alert(`Deleted on this device, but the server delete failed (${res.error.message}). Please check your connection and delete it again so it is removed everywhere.`);
     }
@@ -481,7 +508,7 @@ export default function App() {
 
   // Actions for Vehicles
   const handleAddVehicle = async (vehicleData) => {
-    const res = await vehicleService.addVehicle(vehicleData);
+    const res = await vehicleService.addVehicle({ ...vehicleData, firm_id: vehicleData.firm_id || selectedFirm?.id });
     if (res.data) {
       await workActivityService.logActivity({
         module: 'Vehicles',
@@ -516,6 +543,15 @@ export default function App() {
     const target = vehicles.find(v => v.id === id);
     setVehicles(prev => prev.filter(v => v.id !== id && v.vehicle_number !== id));
     const res = await vehicleService.deleteVehicle(id);
+    if (target) {
+      await driveService.archiveDeletedRecord({
+        entityType: 'vehicle',
+        record: target,
+        title: `Vehicle_${target.vehicle_number || target.id}.json`,
+        driveId: target.drive_id || 'drive_a',
+        firmId: selectedFirm?.id
+      });
+    }
     if (res.error) {
       alert(`Deleted on this device, but the server delete failed (${res.error.message}). Please check your connection and delete it again so it is removed everywhere.`);
     }
@@ -583,6 +619,15 @@ export default function App() {
     const target = transactions.find(t => t.id === id);
     setTransactions(prev => prev.filter(t => t.id !== id));
     const res = await inventoryService.deleteTransaction(id);
+    if (target) {
+      await driveService.archiveDeletedRecord({
+        entityType: 'transaction',
+        record: target,
+        title: `Transaction_${target.reference_number || target.item_name || target.id}.json`,
+        driveId: target.drive_id || 'drive_a',
+        firmId: selectedFirm?.id
+      });
+    }
     if (res.error) {
       alert(`Deleted on this device, but the server delete failed (${res.error.message}). Please check your connection and delete it again so it is removed everywhere.`);
     }
@@ -724,14 +769,14 @@ export default function App() {
   // --------------------------------------------------------------------------
   if (publicBill) {
     return (
-      <PublicBillView 
-        invoice={publicBill} 
+      <PublicBillView
+        invoice={publicBill}
         onBackToApp={() => {
           setPublicBill(null);
           try {
             window.history.replaceState({}, '', window.location.pathname);
-          } catch (e) {}
-        }} 
+          } catch (e) { }
+        }}
       />
     );
   }
@@ -741,7 +786,7 @@ export default function App() {
   // --------------------------------------------------------------------------
   if (!selectedFirm) {
     return (
-      <FirmSelectionScreen 
+      <FirmSelectionScreen
         user={user}
         lastFirm={lastFirm}
         onSelectFirm={handleSelectFirm}
@@ -784,7 +829,8 @@ export default function App() {
         onLogout={handleLogout}
         onFactoryReset={handleFactoryReset}
         onOpenWhatsAppReport={() => setGlobalWhatsAppReport(true)}
-        onOpenOrderConfirmation={handleOpenOrderConfirmation}
+        onOpenOrderConfirmation={handleOpenOrderConfirmation}
+
         onDeleteOwnAccount={handleDeleteUserAccount}
         inventory={inventory}
         vehicles={vehicles}
@@ -795,8 +841,8 @@ export default function App() {
 
       <div className="flex-1 flex min-h-0 overflow-hidden app-shell-body">
         {/* Left Sidebar Navigation & Wixfox Branding */}
-        <Sidebar 
-          activeTab={activeTab === 'billing' ? 'dashboard' : activeTab} 
+        <Sidebar
+          activeTab={activeTab === 'billing' ? 'dashboard' : activeTab}
           setActiveTab={setActiveTab}
           firm={selectedFirm}
           mobileOpen={mobileSidebarOpen}
@@ -884,14 +930,14 @@ export default function App() {
 
               {/* Module 5: DATA (Cloud Storage Drives with Chain Auto-Failover & Disaster Recovery) */}
               {activeTab === 'data' && (
-                <CloudDrive 
+                <CloudDrive
                   firm={selectedFirm}
                   user={user}
                   inventory={inventory}
                   invoices={invoices}
                   vehicles={vehicles}
                   transactions={transactions}
-                  driveFiles={driveFiles} 
+                  driveFiles={driveFiles}
                   onUpdateFile={handleUpdateFile}
                   onDeleteFile={handleDeleteFile}
                   onReloadData={loadAllData}
@@ -900,7 +946,7 @@ export default function App() {
 
               {/* Module 6: History (Audit Log) with Delete Entry */}
               {activeTab === 'history' && (
-                <StockTransactions 
+                <StockTransactions
                   firm={selectedFirm}
                   transactions={transactions}
                   invoices={invoices}

@@ -446,131 +446,134 @@ export default function OrderConfirmationModal({
           {/* =============================================================== */}
           {/* ITEMS MEASUREMENT TABLE (W" x T" x L' x Pcs x CFT x Rate)        */}
           {/* =============================================================== */}
-          <div className="border border-slate-300 rounded-xs mb-6 overflow-hidden">
+          <div className="border border-slate-300 rounded-xs mb-6 overflow-x-auto">
             <table className="w-full text-xs text-left border-collapse">
               <thead>
                 <tr className="bg-slate-100 text-slate-700 font-bold border-b border-slate-300">
-                  <th className="py-2 px-2.5 text-center w-10">#</th>
-                  <th className="py-2 px-3">Species</th>
-                  <th className="py-2 px-2.5 text-center">W"</th>
-                  <th className="py-2 px-2.5 text-center">T"</th>
-                  <th className="py-2 px-2.5 text-center">L'</th>
-                  <th className="py-2 px-3 text-right">Pcs</th>
-                  <th className="py-2 px-3 text-right">CFT</th>
-                  <th className="py-2 px-3 text-right">Rate</th>
-                  <th className="py-2 px-3 text-right">Amount</th>
-                  {isEditing && <th className="py-2 px-2 text-center print:hidden w-8">Action</th>}
+                  <th className="py-2 px-1.5 text-center w-8">#</th>
+                  <th className="py-2 px-2">Species</th>
+                  <th className="py-2 px-1.5 text-center">W&quot;</th>
+                  <th className="py-2 px-1.5 text-center">T (mm/in)</th>
+                  <th className="py-2 px-1.5 text-center">L&apos;</th>
+                  <th className="py-2 px-2 text-right">Pcs</th>
+                  <th className="py-2 px-2 text-right">CFT</th>
+                  <th className="py-2 px-2 text-right">Rate</th>
+                  <th className="py-2 px-2 text-right">Amount</th>
+                  {isEditing && <th className="py-2 px-2 text-center print:hidden w-20">Remove</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
                 {totals.items.map((item, idx) => (
                   <tr key={idx} className="hover:bg-slate-50/50">
-                    <td className="py-2 px-2.5 text-center font-bold text-slate-500">{idx + 1}</td>
+                    <td className="py-2 px-1.5 text-center font-bold text-slate-500">{idx + 1}</td>
                     
-                    <td className="py-2 px-3 font-semibold text-slate-900">
+                    <td className="py-2 px-2 font-semibold text-slate-900">
                       {isEditing ? (
                         <input
                           type="text"
                           value={item.species}
                           onChange={(e) => handleItemChange(idx, 'species', e.target.value)}
-                          className="w-full border border-slate-300 rounded px-1 py-0.5 text-xs bg-white"
+                          className="w-full min-w-[64px] border border-slate-300 rounded px-1 py-0.5 text-xs bg-white"
                         />
                       ) : (
                         item.species
                       )}
                     </td>
 
-                    <td className="py-2 px-2.5 text-center font-mono">
+                    <td className="py-2 px-1.5 text-center font-mono">
                       {isEditing ? (
                         <input
                           type="text"
                           value={item.width}
                           onChange={(e) => handleItemChange(idx, 'width', e.target.value)}
-                          className="w-16 text-center border border-slate-300 rounded px-1 py-0.5 text-xs bg-white"
+                          className="w-14 text-center border border-slate-300 rounded px-1 py-0.5 text-xs bg-white"
                         />
                       ) : (
                         item.width
                       )}
                     </td>
 
-                    <td className="py-2 px-2.5 text-center font-mono">
+                    <td className="py-2 px-1.5 text-center font-mono">
                       {isEditing ? (
                         <input
                           type="text"
                           value={item.thickness}
                           onChange={(e) => handleItemChange(idx, 'thickness', e.target.value)}
-                          className="w-16 text-center border border-slate-300 rounded px-1 py-0.5 text-xs bg-white"
+                          className="w-14 text-center border border-slate-300 rounded px-1 py-0.5 text-xs bg-white"
                         />
                       ) : (
                         item.thickness
                       )}
                     </td>
 
-                    <td className="py-2 px-2.5 text-center font-mono">
+                    <td className="py-2 px-1.5 text-center font-mono">
                       {isEditing ? (
                         <input
                           type="text"
                           value={item.length}
                           onChange={(e) => handleItemChange(idx, 'length', e.target.value)}
-                          className="w-16 text-center border border-slate-300 rounded px-1 py-0.5 text-xs bg-white"
+                          className="w-14 text-center border border-slate-300 rounded px-1 py-0.5 text-xs bg-white"
                         />
                       ) : (
                         item.length
                       )}
                     </td>
 
-                    <td className="py-2 px-3 text-right font-mono font-bold">
+                    <td className="py-2 px-2 text-right font-mono font-bold">
                       {isEditing ? (
                         <input
                           type="number"
                           value={item.pcs}
                           onChange={(e) => handleItemChange(idx, 'pcs', e.target.value)}
-                          className="w-20 text-right border border-slate-300 rounded px-1 py-0.5 text-xs bg-white"
+                          className="w-16 text-right border border-slate-300 rounded px-1 py-0.5 text-xs bg-white"
                         />
                       ) : (
                         item.pcs.toLocaleString('en-IN')
                       )}
                     </td>
 
-                    <td className="py-2 px-3 text-right font-mono font-bold text-slate-800">
+                    <td className="py-2 px-2 text-right font-mono font-bold text-slate-800">
                       {isEditing ? (
                         <input
                           type="number"
                           step="0.01"
                           value={item.cft}
                           onChange={(e) => handleItemChange(idx, 'cft', e.target.value)}
-                          className="w-24 text-right border border-slate-300 rounded px-1 py-0.5 text-xs bg-white"
+                          className="w-20 text-right border border-slate-300 rounded px-1 py-0.5 text-xs bg-white"
                         />
                       ) : (
                         item.cft.toFixed(2)
                       )}
                     </td>
 
-                    <td className="py-2 px-3 text-right font-mono font-semibold">
+                    <td className="py-2 px-2 text-right font-mono font-semibold">
                       {isEditing ? (
                         <input
                           type="number"
                           value={item.rate}
                           onChange={(e) => handleItemChange(idx, 'rate', e.target.value)}
-                          className="w-20 text-right border border-slate-300 rounded px-1 py-0.5 text-xs bg-white"
+                          className="w-16 text-right border border-slate-300 rounded px-1 py-0.5 text-xs bg-white"
                         />
                       ) : (
                         item.rate.toLocaleString('en-IN')
                       )}
                     </td>
 
-                    <td className="py-2 px-3 text-right font-mono font-black text-slate-900">
+                    <td className="py-2 px-2 text-right font-mono font-black text-slate-900 whitespace-nowrap">
                       {item.amount.toLocaleString('en-IN')}
                     </td>
 
                     {isEditing && (
-                      <td className="py-2 px-2 text-center print:hidden">
+                      <td className="py-2 px-1.5 text-center print:hidden">
                         <button
                           type="button"
                           onClick={() => handleRemoveItem(idx)}
-                          className="text-red-500 hover:text-red-700 p-1 cursor-pointer"
+                          disabled={totals.items.length <= 1}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                          title="Remove line item"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          <Trash2 className="w-3 h-3" />
+                          <span>Remove</span>
                         </button>
                       </td>
                     )}

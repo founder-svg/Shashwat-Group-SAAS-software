@@ -30,6 +30,7 @@ import ProductPreviewModal from '../components/ProductPreviewModal';
 import SizePcsCftTallyTable from '../components/SizePcsCftTallyTable';
 import { computeGrandTotals } from '../data/tallyDemoData';
 import { useLineItems } from '../hooks/useLineItems';
+import BatchLineEntryTable, { createEmptyBatchLine, computeLineMetrics } from '../components/BatchLineEntryTable';
 import { excelExporter } from '../utils/excelExport';
 import { woodCategoryService } from '../services/woodCategoryService';
 import WoodCategoryManagerModal from '../components/WoodCategoryManagerModal';
@@ -107,6 +108,7 @@ export default function Inventory({
   const [specifics, setSpecifics] = useState('');
   const [itemDriveId, setItemDriveId] = useState(() => driveService.getDefaultTargetDrive());
   const [tallySections, setTallySections] = useState([]);
+  const [invBatchLines, setInvBatchLines] = useState(() => [createEmptyBatchLine({ width: '4', thickness: '18', thicknessUnit: 'mm', length: '8', peace: '1', stock: '0' })]);
   const [extraLines, setExtraLines] = useState([]);
 
   const handleAddInvLine = () => {
@@ -193,107 +195,59 @@ export default function Inventory({
 
   const handleCreateSubmit = (e) => {
     e.preventDefault();
-    if (!sku || !name) {
-      alert('SKU and item name are required');
+    const validLines = invBatchLines.filter((l) => (l.name || '').trim());
+    if (validLines.length === 0) {
+      alert('Please enter at least one Item / Product Name.');
       return;
     }
 
     const finalCat = (category || 'General').trim();
-    const isPlyCat = isPlywoodItem({ category: finalCat, name, unit });
-
-    let pCount = parseFloat(peace) || 1;
-    const lVal = parseFloat(length) || 0;
-    const wVal = parseFloat(width) || 0;
-    const tVal = parseFloat(thickness) || 0;
-    let computedSq = parseFloat(sqft) || (lVal && wVal ? (isPlyCat ? (lVal * wVal * pCount) : (lVal * (wVal / 12) * pCount)) : 0);
-    let finalCft = !isPlyCat && lVal && wVal && tVal ? (calculateCft(lVal, wVal, tVal, thicknessUnit) * pCount).toFixed(3) : null;
-
-    let finalTally = tallySections;
-    if (tallySections && tallySections.length > 0) {
-      const grand = computeGrandTotals(tallySections);
-      if (grand.grandPcs > 0) pCount = grand.grandPcs;
-      if (grand.grandCft > 0) finalCft = grand.grandCft.toFixed(3);
-    }
-
+    const isPlyCat = isPlywoodItem({ category: finalCat, name: validLines[0].name, unit });
     woodCategoryService.ensureCategoryExists(finalCat, isPlyCat ? 'plywood' : 'wood');
 
-    const parsedInitStock = initialStock !== '' && initialStock !== null && initialStock !== undefined
-      ? (parseFloat(initialStock) || 0)
-      : pCount;
+    validLines.forEach((line, idx) => {
+      const m = computeLineMetrics(line, isPlyCat);
+      const lSku = (line.sku || '').trim() || `SWS-${Math.floor(1000 + Math.random() * 9000)}-${idx + 1}`;
+      let pCount = m.pcs;
+      let finalCft = m.cft > 0 ? m.cft.toFixed(3) : undefined;
+      if (idx === 0 && tallySections && tallySections.length > 0) {
+        const grand = computeGrandTotals(tallySections);
+        if (grand.grandPcs > 0) pCount = grand.grandPcs;
+        if (grand.grandCft > 0) finalCft = grand.grandCft.toFixed(3);
+      }
+      const parsedInitStock = line.stock !== '' && line.stock !== null && line.stock !== undefined
+        ? (parseFloat(line.stock) || 0)
+        : pCount;
 
-    onAddItem({
-      sku,
-      name,
-      firm_id: firm?.id || 'shashwat_woods',
-      category: finalCat,
-      item_type: itemType,
-      unit: unit || 'Peace',
-      length: lVal,
-      width: wVal,
-      thickness: tVal,
-      thickness_unit: thicknessUnit,
-      peace: pCount,
-      pieces: pCount,
-      sqft: Number(computedSq).toFixed(2),
-      cft: finalCft || undefined,
-      specifics: specifics.trim(),
-      current_stock: parsedInitStock,
-      initial_stock: parsedInitStock,
-      min_reorder_level: parseFloat(minReorderLevel) || 10,
-      drive_id: itemDriveId || driveService.getDefaultTargetDrive(),
-      tally_sections: finalTally,
-      tally_date: '21/11/2026'
-    });
-
-    // Save any additional batch lines added via "+ Add Line"
-    extraLines.forEach((line, idx) => {
-      const lName = (line.name || name || '').trim();
-      const lSku = (line.sku || `${sku}-${idx + 2}`).trim();
-      if (!lName || !lSku) return;
-      const lP = parseFloat(line.peace) || 1;
-      const lL = parseFloat(line.length) || 0;
-      const lW = parseFloat(line.width) || 0;
-      const lT = parseFloat(line.thickness) || 0;
-      const lU = line.thicknessUnit || 'mm';
-      const lSq = lL && lW ? (isPlyCat ? (lL * lW * lP) : (lL * (lW / 12) * lP)) : 0;
-      const lCft = !isPlyCat && lL && lW && lT ? (calculateCft(lL, lW, lT, lU) * lP).toFixed(3) : undefined;
-      const lStock = line.initialStock !== '' && line.initialStock !== undefined ? (parseFloat(line.initialStock) || 0) : lP;
       onAddItem({
         sku: lSku,
-        name: lName,
+        name: line.name.trim(),
         firm_id: firm?.id || 'shashwat_woods',
         category: finalCat,
         item_type: itemType,
         unit: unit || 'Peace',
-        length: lL,
-        width: lW,
-        thickness: lT,
-        thickness_unit: lU,
-        peace: lP,
-        pieces: lP,
-        sqft: Number(lSq).toFixed(2),
-        cft: lCft,
-        specifics: specifics.trim(),
-        current_stock: lStock,
-        initial_stock: lStock,
+        length: m.l,
+        width: m.w,
+        thickness: m.t,
+        thickness_unit: m.tUnit,
+        peace: pCount,
+        pieces: pCount,
+        sqft: Number(m.sqft).toFixed(2),
+        cft: finalCft,
+        specifics: '',
+        current_stock: parsedInitStock,
+        initial_stock: parsedInitStock,
         min_reorder_level: parseFloat(minReorderLevel) || 10,
-        drive_id: itemDriveId || driveService.getDefaultTargetDrive()
+        drive_id: itemDriveId || driveService.getDefaultTargetDrive(),
+        tally_sections: idx === 0 ? tallySections : [],
+        tally_date: '21/11/2026'
       });
     });
 
     setCustomCategoryMode(false);
-
     setShowAddModal(false);
-    setSku('');
-    setName('');
-    setInitialStock('0');
-    setLength('');
-    setWidth('');
-    setThickness('');
-    setPeace('1');
-    setSqft('');
-    setSpecifics('');
     setTallySections([]);
+    setInvBatchLines([createEmptyBatchLine({ width: '4', thickness: '18', thicknessUnit: 'mm', length: '8', peace: '1', stock: '0' })]);
     setExtraLines([]);
   };
 
@@ -737,7 +691,7 @@ export default function Inventory({
             if (e.target === e.currentTarget) setEditingItem(null);
           }}
         >
-          <div className="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-lg p-6 space-y-4 animate-in fade-in zoom-in-95 duration-150">
+          <div className="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-4xl p-6 space-y-4 animate-in fade-in zoom-in-95 duration-150 max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-slate-200">
               <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
                 <Edit2 className="w-5 h-5 text-amber-600" /> Edit Inventory Item
@@ -952,17 +906,6 @@ export default function Inventory({
                     />
                   </div>
                 </div>
-
-                <div>
-                  <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">Specifics / Technical Attributes</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Grade A, Kiln Seasoned, Gurjan Core, Calibrated"
-                    value={editSpecifics}
-                    onChange={(e) => setEditSpecifics(e.target.value)}
-                    className="w-full text-xs px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-medium"
-                  />
-                </div>
               </div>
 
               {/* Size, Pcs & CFT Tally Sheet */}
@@ -1013,7 +956,7 @@ export default function Inventory({
             if (e.target === e.currentTarget) setShowAddModal(false);
           }}
         >
-          <div className="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-lg p-6 space-y-4 animate-in fade-in zoom-in-95 duration-150">
+          <div className="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-4xl p-6 space-y-4 animate-in fade-in zoom-in-95 duration-150 max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-slate-200">
               <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
                 <Package className="w-5 h-5 text-brand-600" /> Add New Inventory Item
@@ -1031,18 +974,7 @@ export default function Inventory({
             </div>
 
             <form onSubmit={handleCreateSubmit} className="space-y-3.5">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">SKU Code *</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. FG-PANEL-02"
-                    value={sku}
-                    onChange={(e) => setSku(e.target.value)}
-                    className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg focus:outline-none"
-                  />
-                </div>
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                 <div>
                   <div className="flex items-center justify-between mb-1">
                     <label className="block text-xs font-semibold text-slate-700">Wood Type / Category</label>
@@ -1087,21 +1019,7 @@ export default function Inventory({
                     </select>
                   )}
                 </div>
-              </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Item / Product Name *</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Industrial Control Switchgear 400V"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg focus:outline-none"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Item Type</label>
                   <select
@@ -1114,6 +1032,7 @@ export default function Inventory({
                     <option value="consumable">Consumable</option>
                   </select>
                 </div>
+
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Measurement Unit</label>
                   <select
@@ -1132,19 +1051,7 @@ export default function Inventory({
                     <option value="liter">Liters (liter)</option>
                   </select>
                 </div>
-              </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Initial Stock</label>
-                  <input
-                    type="number"
-                    step="any"
-                    value={initialStock}
-                    onChange={(e) => setInitialStock(e.target.value)}
-                    className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg focus:outline-none"
-                  />
-                </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Low Reorder Alert Level</label>
                   <input
@@ -1157,157 +1064,23 @@ export default function Inventory({
                 </div>
               </div>
 
-              {/* Dimensions & Peace Input Section */}
-              <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
-                <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wider block">Dimensions &amp; Peace Specs</span>
-                <div className="grid grid-cols-3 gap-2">
-                  <div>
-                    <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">Length (ft)</label>
-                    <input
-                      type="number"
-                      step="any"
-                      placeholder="e.g. 8"
-                      value={length}
-                      onChange={(e) => setLength(e.target.value)}
-                      className="w-full text-xs px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-mono font-bold"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">Width (in/ft)</label>
-                    <input
-                      type="number"
-                      step="any"
-                      placeholder="e.g. 4"
-                      value={width}
-                      onChange={(e) => setWidth(e.target.value)}
-                      className="w-full text-xs px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-mono font-bold"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">Thickness ({thicknessUnit})</label>
-                    <div className="flex gap-1">
-                      <input
-                        type="number"
-                        step="any"
-                        placeholder="e.g. 18"
-                        value={thickness}
-                        onChange={(e) => setThickness(e.target.value)}
-                        className="w-full min-w-0 text-xs px-2 py-1.5 bg-white border border-slate-300 rounded-lg font-mono font-bold"
-                      />
-                      <select
-                        value={thicknessUnit}
-                        onChange={(e) => setThicknessUnit(e.target.value)}
-                        aria-label="Thickness unit"
-                        className="text-xs px-1.5 py-1.5 bg-white border border-slate-300 rounded-lg font-bold text-slate-700"
-                      >
-                        <option value="mm">mm</option>
-                        <option value="in">in</option>
-                      </select>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2 pt-1">
-                  <div>
-                    <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">Peace (Quantity Count)</label>
-                    <input
-                      type="number"
-                      step="1"
-                      min="1"
-                      placeholder="1"
-                      value={peace}
-                      onChange={(e) => setPeace(e.target.value)}
-                      className="w-full text-xs px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-mono font-bold"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">Area (Sq.Ft)</label>
-                    <input
-                      type="number"
-                      step="any"
-                      placeholder="32"
-                      value={sqft}
-                      onChange={(e) => setSqft(e.target.value)}
-                      className="w-full text-xs px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-mono font-bold text-blue-700"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">Specifics / Technical Attributes</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Grade A, Kiln Seasoned, Gurjan Core, Calibrated"
-                    value={specifics}
-                    onChange={(e) => setSpecifics(e.target.value)}
-                    className="w-full text-xs px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-medium"
-                  />
-                </div>
-
-                {/* Multi-Line Batch Entry (+ Add Line / Remove) */}
-                <div className="pt-2 border-t border-slate-200 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-bold text-slate-700 uppercase tracking-wider">Additional Batch Lines ({extraLines.length})</span>
-                    <button
-                      type="button"
-                      onClick={handleAddInvLine}
-                      className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[10px] font-bold cursor-pointer"
-                    >
-                      <Plus className="w-3 h-3" /> Add Line
-                    </button>
-                  </div>
-                  {extraLines.map((line, idx) => (
-                    <div key={line.id} className="p-2 bg-white border border-slate-200 rounded-lg space-y-1.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <input
-                          type="text"
-                          placeholder={`SKU #${idx + 2} (auto if blank)`}
-                          value={line.sku}
-                          onChange={(e) => handleChangeInvLine(idx, 'sku', e.target.value)}
-                          className="w-1/3 text-[11px] px-2 py-1 border border-slate-300 rounded font-mono"
-                        />
-                        <input
-                          type="text"
-                          placeholder="Item Name"
-                          value={line.name}
-                          onChange={(e) => handleChangeInvLine(idx, 'name', e.target.value)}
-                          className="flex-1 text-[11px] px-2 py-1 border border-slate-300 rounded"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveInvLine(idx)}
-                          className="p-1 text-rose-600 hover:bg-rose-50 rounded cursor-pointer"
-                          title="Remove Line"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                      <div className="grid grid-cols-5 gap-1.5">
-                        <input type="number" step="any" placeholder="L (ft)" value={line.length} onChange={(e) => handleChangeInvLine(idx, 'length', e.target.value)} className="text-[11px] px-1.5 py-1 border border-slate-300 rounded font-mono" />
-                        <input type="number" step="any" placeholder="W (in)" value={line.width} onChange={(e) => handleChangeInvLine(idx, 'width', e.target.value)} className="text-[11px] px-1.5 py-1 border border-slate-300 rounded font-mono" />
-                        <div className="flex gap-0.5">
-                          <input type="number" step="any" placeholder="T" value={line.thickness} onChange={(e) => handleChangeInvLine(idx, 'thickness', e.target.value)} className="w-full min-w-0 text-[11px] px-1 py-1 border border-slate-300 rounded font-mono" />
-                          <select value={line.thicknessUnit} onChange={(e) => handleChangeInvLine(idx, 'thicknessUnit', e.target.value)} className="text-[10px] px-1 border border-slate-300 rounded bg-white font-bold">
-                            <option value="mm">mm</option>
-                            <option value="in">in</option>
-                          </select>
-                        </div>
-                        <input type="number" min="1" placeholder="Pcs" value={line.peace} onChange={(e) => handleChangeInvLine(idx, 'peace', e.target.value)} className="text-[11px] px-1.5 py-1 border border-slate-300 rounded font-mono" />
-                        <input type="number" min="0" placeholder="Stock" value={line.initialStock} onChange={(e) => handleChangeInvLine(idx, 'initialStock', e.target.value)} className="text-[11px] px-1.5 py-1 border border-slate-300 rounded font-mono font-bold text-emerald-700" />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
+              {/* Order-Confirmation Style Multi-Line Entry Table */}
+              <BatchLineEntryTable
+                lines={invBatchLines}
+                onChange={setInvBatchLines}
+                isPlywood={isAshapura}
+                showStockColumn={true}
+                itemPlaceholder="e.g. PINE WOOD"
+              />
 
               {/* Size, Pcs & CFT Tally Sheet */}
               <SizePcsCftTallyTable
                 sections={tallySections}
                 onChange={(secs) => setTallySections(secs)}
-                defaultWidth={width || '3.875'}
-                defaultThickness={thickness || '2.75'}
-            defaultThicknessUnit={thicknessUnit}
-                defaultLength={length || '8'}
+                defaultWidth={invBatchLines[0]?.width || '3.875'}
+                defaultThickness={invBatchLines[0]?.thickness || '2.75'}
+                defaultThicknessUnit={invBatchLines[0]?.thicknessUnit || 'mm'}
+                defaultLength={invBatchLines[0]?.length || '8'}
               />
 
               {/* 1-Click Drive Selection */}

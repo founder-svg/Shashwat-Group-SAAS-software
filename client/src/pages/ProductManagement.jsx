@@ -40,6 +40,7 @@ import ProductPreviewModal from '../components/ProductPreviewModal';
 import SizePcsCftTallyTable from '../components/SizePcsCftTallyTable';
 import { computeGrandTotals } from '../data/tallyDemoData';
 import { belongsToFirm } from '../utils/firmScope';
+import BatchLineEntryTable, { createEmptyBatchLine, computeLineMetrics } from '../components/BatchLineEntryTable';
 import { excelExporter } from '../utils/excelExport';
 import { woodCategoryService } from '../services/woodCategoryService';
 import WoodCategoryManagerModal from '../components/WoodCategoryManagerModal';
@@ -103,6 +104,7 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
   const [minReorderLevel, setMinReorderLevel] = useState('10');
   const [productDriveId, setProductDriveId] = useState(() => driveService.getDefaultTargetDrive());
   const [tallySections, setTallySections] = useState([]);
+  const [productLines, setProductLines] = useState(() => [createEmptyBatchLine({ width: '4', thickness: '18', thicknessUnit: 'mm', length: '8', peace: '1' })]);
 
   // --------------------------------------------------------------------------
   // EDIT FORM STATE
@@ -306,103 +308,65 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
   // --------------------------------------------------------------------------
   const handleCreateSubmit = (e) => {
     e.preventDefault();
-    if (!name.trim()) {
-      alert('Product / Item Name is required');
+    const validLines = productLines.filter((l) => (l.name || '').trim());
+    if (validLines.length === 0) {
+      alert('Please enter at least one Item / Species Name.');
       return;
     }
 
-    const finalSku = sku.trim() || `${isAshapura && productNature === 'plywood' ? 'SAW-PLY' : isAshapura ? 'SAW-WD' : 'SW-WD'}-${Math.floor(1000 + Math.random() * 9000)}`;
+    const isPly = productNature === 'plywood';
+    const finalCategory = category || 'General';
+    const finalUnit = unit || (isPly ? 'Sheet' : 'Peace');
+    woodCategoryService.ensureCategoryExists(finalCategory, isPly ? 'plywood' : 'wood');
 
-    let finalLength = 0;
-    let finalWidth = 0;
-    let finalThickness = 0;
-    let finalCft = 0;
-    let finalUnit = unit;
-    let finalCategory = category;
-    let peaceCount = parseFloat(peace) || 1;
+    validLines.forEach((line, idx) => {
+      const m = computeLineMetrics(line, isPly);
+      const finalSku = (line.sku || '').trim() || `${isAshapura && isPly ? 'SAW-PLY' : isAshapura ? 'SAW-WD' : 'SW-WD'}-${Math.floor(1000 + Math.random() * 9000)}-${idx + 1}`;
+      let peaceCount = m.pcs;
+      let finalCft = m.cft;
+      if (idx === 0 && tallySections && tallySections.length > 0) {
+        const grand = computeGrandTotals(tallySections);
+        if (grand.grandPcs > 0) peaceCount = grand.grandPcs;
+        if (grand.grandCft > 0) finalCft = grand.grandCft;
+      }
+      const extraSpecs = isPly
+        ? `[Plywood: ${m.l}ft × ${m.w}ft × ${m.t}${m.tUnit} | ${m.sqft} Sq.Ft | ${peaceCount} Peace] `
+        : `[Specs: ${m.l}L × ${m.w}W × ${m.t}${m.tUnit} | ${finalCft} CFT] `;
 
-    if (productNature === 'plywood') {
-      finalLength = parseFloat(plyLength) || 8;
-      finalWidth = parseFloat(plyWidth) || 4;
-      finalThickness = parseFloat(plyThickness) || 18;
-      finalCft = parseFloat(plySqFt) || calculatePlywoodSqFt(finalLength, finalWidth); // Stores sq.ft in volume field
-      finalUnit = unit || 'Sheet';
-      finalCategory = category || 'General';
-    } else {
-      finalLength = parseFloat(length) || 0;
-      finalWidth = parseFloat(width) || 0;
-      finalThickness = parseFloat(thickness) || 0;
-      finalCft = parseFloat(cft) || (calculateCft(finalLength, finalWidth, finalThickness) * peaceCount);
-      finalUnit = unit || 'Peace';
-      finalCategory = category || 'General';
-    }
-
-    let finalSqFt = parseFloat(sqft) || (productNature === 'plywood' ? (finalLength * finalWidth * peaceCount) : ((finalLength * (finalWidth / 12)) * peaceCount));
-    const finalSpecifics = (specifics || (productNature === 'plywood' ? coreType : '')).trim();
-
-    // Compute multi-size tally sheet breakdown FIRST so specs & totals match
-    let finalTallySections = tallySections;
-    if (tallySections && tallySections.length > 0) {
-      const grand = computeGrandTotals(tallySections);
-      if (grand.grandPcs > 0) peaceCount = grand.grandPcs;
-      if (grand.grandCft > 0) finalCft = grand.grandCft;
-    }
-
-    // Assemble rich specification note after final totals resolve
-    let extraSpecs = '';
-    if (productNature === 'plywood' && coreType) {
-      extraSpecs = `[Plywood: ${coreType} | ${finalLength}ft × ${finalWidth}ft × ${finalThickness}mm | ${finalSqFt} Sq.Ft | ${peaceCount} Peace] `;
-    } else if (finalLength && finalWidth && finalThickness) {
-      extraSpecs = `[Specs: ${finalLength}ft × ${finalWidth}" × ${finalThickness}" | ${finalSqFt} Sq.Ft | ${finalCft} CFT | ${peaceCount} Peace] `;
-    }
-
-    // Ensure wood type/category is saved to shared Wood Types registry (synced with Inventory)
-    woodCategoryService.ensureCategoryExists(finalCategory, productNature === 'plywood' ? 'plywood' : 'wood');
-
-    onAddItem({
-      sku: finalSku,
-      name: name.trim(),
-      firm_id: firm?.id || 'shashwat_woods',
-      entryDate: entryDate || new Date().toISOString().split('T')[0],
-      entry_date: entryDate || new Date().toISOString().split('T')[0],
-      description: `${(extraSpecs + description).trim()}${entryDate ? ` <!--DATE:${entryDate}-->` : ''}`.trim(),
-      specifics: finalSpecifics,
-      length: finalLength,
-      width: finalWidth,
-      thickness: finalThickness,
-      peace: peaceCount,
-      pieces: peaceCount,
-      sqft: Number(finalSqFt).toFixed(2),
-      cft: Number(finalCft).toFixed(3),
-      category: finalCategory,
-      item_type: itemType,
-      unit: finalUnit,
-      current_stock: peaceCount || 0,
-      initial_stock: peaceCount || 0,
-      min_reorder_level: parseFloat(minReorderLevel) || 10,
-      drive_id: productDriveId || driveService.getDefaultTargetDrive(),
-      tally_sections: finalTallySections,
-      tally_date: '21/11/2026'
+      onAddItem({
+        sku: finalSku,
+        name: line.name.trim(),
+        firm_id: firm?.id || 'shashwat_woods',
+        entryDate: entryDate || new Date().toISOString().split('T')[0],
+        entry_date: entryDate || new Date().toISOString().split('T')[0],
+        description: `${extraSpecs}${entryDate ? `<!--DATE:${entryDate}-->` : ''}`.trim(),
+        specifics: '',
+        length: m.l,
+        width: m.w,
+        thickness: m.t,
+        thickness_unit: m.tUnit,
+        peace: peaceCount,
+        pieces: peaceCount,
+        sqft: Number(m.sqft).toFixed(2),
+        cft: Number(finalCft).toFixed(3),
+        category: finalCategory,
+        item_type: itemType,
+        unit: finalUnit,
+        current_stock: peaceCount || 0,
+        initial_stock: peaceCount || 0,
+        min_reorder_level: parseFloat(minReorderLevel) || 10,
+        drive_id: productDriveId || driveService.getDefaultTargetDrive(),
+        tally_sections: idx === 0 ? tallySections : [],
+        tally_date: '21/11/2026'
+      });
     });
 
     setCustomCategoryMode(false);
     setIsManualCft(false);
-
-    // Reset Form
     setShowAddModal(false);
-    setSku('');
-    setName('');
     setEntryDate(new Date().toISOString().split('T')[0]);
-    setDescription('');
-    setSpecifics('');
-    setLength('');
-    setWidth('');
-    setThickness('');
-    setPeace('1');
-    setSqft('');
-    setCft('');
-    setRatePerSqFt('');
     setTallySections([]);
+    setProductLines([createEmptyBatchLine({ width: '4', thickness: '18', thicknessUnit: 'mm', length: '8', peace: '1' })]);
   };
 
   const handleEditSubmit = (e) => {
@@ -912,7 +876,7 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
       {/* ==================================================================== */}
       {showAddModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-xl p-6 space-y-4 my-8">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-4xl p-6 space-y-4 my-8 max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-slate-200">
               <div className="flex items-center space-x-2.5">
                 <div className="w-9 h-9 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-700">
@@ -980,23 +944,8 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
             )}
 
             <form onSubmit={handleCreateSubmit} className="space-y-4">
-              {/* Product Name & Entry Date */}
+              {/* Shared Header Controls: Entry Date, Wood Type / Category, Unit */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="sm:col-span-2">
-                  <label className="block text-xs font-bold text-slate-800 mb-1">Item Name *</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder={
-                      productNature === 'plywood'
-                        ? "e.g. 18mm BWP Marine Plywood 8x4 / Pine Core Flush Door"
-                        : "e.g. Teak Wood Sawn Planks / Pine Battens / Sal Log"
-                    }
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    className="w-full text-xs px-3 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500 font-medium"
-                  />
-                </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-800 mb-1">Entry Date *</label>
                   <input
@@ -1004,21 +953,7 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
                     required
                     value={entryDate}
                     onChange={(e) => setEntryDate(e.target.value)}
-                    className="w-full text-xs px-3 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500 font-mono font-semibold"
-                  />
-                </div>
-              </div>
-
-              {/* SKU & Category */}
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">SKU / Code</label>
-                  <input
-                    type="text"
-                    placeholder={productNature === 'plywood' ? "e.g. SAW-PLY-8418" : "e.g. SW-TEAK-1001"}
-                    value={sku}
-                    onChange={(e) => setSku(e.target.value)}
-                    className="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500 font-mono"
+                    className="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500 font-mono font-semibold"
                   />
                 </div>
 
@@ -1066,249 +1001,41 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
                     </select>
                   )}
                 </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Unit</label>
+                  <select
+                    value={unit}
+                    onChange={(e) => setUnit(e.target.value)}
+                    className="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl bg-white"
+                  >
+                    {productNature === 'plywood' ? (
+                      <>
+                        <option value="Sheet">Sheet (Full)</option>
+                        <option value="Peace">Peace / Pieces</option>
+                        <option value="Sq.Ft">Sq.Ft (Square Feet)</option>
+                      </>
+                    ) : (
+                      <>
+                        <option value="Peace">Peace / Pieces</option>
+                        <option value="CFT">CFT (Cubic Feet)</option>
+                        <option value="Sq.Ft">Sq.Ft (Square Feet)</option>
+                        <option value="cu.m">Cu.M (Cubic Meter)</option>
+                        <option value="meter">Running Meters</option>
+                      </>
+                    )}
+                  </select>
+                </div>
               </div>
 
-              {/* ========================================================== */}
-              {/* PLYWOOD SPECIFIC INPUTS (When Plywood is selected) */}
-              {/* ========================================================== */}
-              {productNature === 'plywood' && (
-                <div className="bg-amber-50/60 p-3.5 rounded-xl border border-amber-200/80 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-amber-950 flex items-center gap-1.5">
-                      <Grid3X3 className="w-4 h-4 text-amber-700" />
-                      Plywood Sheet Dimensions &amp; Area
-                    </span>
-                    <span className="text-[11px] font-mono font-bold text-amber-800">
-                      Area: {plySqFt || 32} Sq.Ft / Sheet
-                    </span>
-                  </div>
-
-                  {/* Quick Preset Buttons */}
-                  <div>
-                    <label className="block text-[10px] font-bold text-amber-900 uppercase tracking-wider mb-1">
-                      Standard Sheet Size Presets:
-                    </label>
-                    <div className="flex flex-wrap gap-1.5">
-                      {[
-                        { id: '8x4', label: '8 × 4 ft (32 sqft)' },
-                        { id: '7x4', label: '7 × 4 ft (28 sqft)' },
-                        { id: '6x4', label: '6 × 4 ft (24 sqft)' },
-                        { id: '7x3', label: '7 × 3 ft (21 sqft)' },
-                        { id: '6x3', label: '6 × 3 ft (18 sqft)' }
-                      ].map(p => (
-                        <button
-                          key={p.id}
-                          type="button"
-                          onClick={() => handlePlywoodPresetSelect(p.id)}
-                          className={`px-2 py-1 rounded text-[11px] font-bold transition border ${
-                            plywoodPreset === p.id 
-                              ? 'bg-amber-800 text-white border-amber-800' 
-                              : 'bg-white text-slate-700 border-amber-200 hover:bg-amber-100'
-                          }`}
-                        >
-                          {p.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Length, Width, Thickness mm, Peace & Sq.Ft */}
-                  <div className="grid grid-cols-3 gap-2">
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-0.5">Length (ft)</label>
-                      <input
-                        type="number"
-                        step="any"
-                        value={plyLength}
-                        onChange={(e) => {
-                          setPlywoodPreset('custom');
-                          setPlyLength(e.target.value);
-                        }}
-                        className="w-full text-xs px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-mono font-bold"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-0.5">Width (ft)</label>
-                      <input
-                        type="number"
-                        step="any"
-                        value={plyWidth}
-                        onChange={(e) => {
-                          setPlywoodPreset('custom');
-                          setPlyWidth(e.target.value);
-                        }}
-                        className="w-full text-xs px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-mono font-bold"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-0.5">Thickness (mm)</label>
-                      <select
-                        value={plyThickness}
-                        onChange={(e) => setPlyThickness(e.target.value)}
-                        className="w-full text-xs px-2 py-1.5 bg-white border border-slate-300 rounded-lg font-bold"
-                      >
-                        <option value="4">4 mm</option>
-                        <option value="6">6 mm</option>
-                        <option value="9">9 mm</option>
-                        <option value="12">12 mm</option>
-                        <option value="16">16 mm</option>
-                        <option value="18">18 mm</option>
-                        <option value="19">19 mm</option>
-                        <option value="25">25 mm</option>
-                        <option value="30">30 mm (Door)</option>
-                        <option value="32">32 mm (Door)</option>
-                      </select>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-0.5">Peace (Quantity Count)</label>
-                      <input
-                        type="number"
-                        step="1"
-                        min="1"
-                        value={peace}
-                        onChange={(e) => setPeace(e.target.value)}
-                        placeholder="1"
-                        className="w-full text-xs px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-mono font-bold"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-0.5">Calculated Sq.Ft</label>
-                      <input
-                        type="number"
-                        step="any"
-                        value={sqft}
-                        onChange={(e) => setSqft(e.target.value)}
-                        placeholder="32"
-                        className="w-full text-xs px-2.5 py-1.5 bg-amber-50 border border-amber-300 rounded-lg font-mono font-bold text-amber-900"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Core Composition */}
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-0.5">Core Composition</label>
-                      <select
-                        value={coreType}
-                        onChange={(e) => setCoreType(e.target.value)}
-                        className="w-full text-xs px-2 py-1.5 bg-white border border-slate-300 rounded-lg"
-                      >
-                        <option value="Gurjan Core">100% Gurjan Core</option>
-                        <option value="Alternate Core">Alternate Core (Hardwood/Poplar)</option>
-                        <option value="Poplar Core">Poplar Core</option>
-                        <option value="Eucalyptus Core">Eucalyptus Core</option>
-                        <option value="Neem Core">Neem Wood Core</option>
-                        <option value="Pine Wood Core">Solid Pine Core (Door)</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-0.5">Rate / Sq.Ft (₹)</label>
-                      <input
-                        type="number"
-                        step="any"
-                        placeholder="e.g. 65"
-                        value={ratePerSqFt}
-                        onChange={(e) => setRatePerSqFt(e.target.value)}
-                        className="w-full text-xs px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-mono"
-                      />
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* ========================================================== */}
-              {/* WOOD / TIMBER SPECIFIC INPUTS (CFT CALCULATOR) */}
-              {/* ========================================================== */}
-              {productNature === 'wood' && (
-                <div className="bg-emerald-50/60 p-3.5 rounded-xl border border-emerald-200/80 space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-emerald-950 flex items-center gap-1.5">
-                      <Ruler className="w-4 h-4 text-emerald-700" />
-                      Timber Sizing &amp; CFT Auto-Calculator
-                    </span>
-                    <span className="text-[10px] text-emerald-800 font-mono">Formula: (L × W × T) / 144</span>
-                  </div>
-
-                  <div className="grid grid-cols-3 gap-2">
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-0.5">Length (ft)</label>
-                      <input
-                        type="number"
-                        step="any"
-                        placeholder="e.g. 10"
-                        value={length}
-                        onChange={(e) => setLength(e.target.value)}
-                        className="w-full text-xs px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-mono"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-0.5">Width (inches)</label>
-                      <input
-                        type="number"
-                        step="any"
-                        placeholder="e.g. 4"
-                        value={width}
-                        onChange={(e) => setWidth(e.target.value)}
-                        className="w-full text-xs px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-mono"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-0.5">Thickness (inches)</label>
-                      <input
-                        type="number"
-                        step="any"
-                        placeholder="e.g. 3"
-                        value={thickness}
-                        onChange={(e) => setThickness(e.target.value)}
-                        className="w-full text-xs px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-mono"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-3 gap-2 pt-1">
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-0.5">Peace (Count)</label>
-                      <input
-                        type="number"
-                        step="1"
-                        min="1"
-                        value={peace}
-                        onChange={(e) => setPeace(e.target.value)}
-                        placeholder="1"
-                        className="w-full text-xs px-2 py-1 bg-white border border-slate-300 rounded-lg font-mono font-bold"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-emerald-900 mb-0.5">Sq.Ft (Area)</label>
-                      <input
-                        type="number"
-                        step="any"
-                        value={sqft}
-                        onChange={(e) => setSqft(e.target.value)}
-                        placeholder="0.00"
-                        className="w-full text-xs px-2 py-1 bg-emerald-50 border border-emerald-300 rounded-lg font-mono font-bold text-emerald-900"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-emerald-900 mb-0.5">Volume (CFT)</label>
-                      <input
-                        type="number"
-                        step="any"
-                        placeholder="0.000"
-                        value={cft}
-                        onChange={(e) => {
-                          setIsManualCft(true);
-                          setCft(e.target.value);
-                        }}
-                        className="w-full text-xs px-2 py-1 bg-white border border-emerald-300 rounded-lg font-mono font-bold text-emerald-900"
-                      />
-                    </div>
-                  </div>
-                </div>
-              )}
+              {/* Order-Confirmation Style Multi-Line Entry Table */}
+              <BatchLineEntryTable
+                lines={productLines}
+                onChange={setProductLines}
+                isPlywood={productNature === 'plywood'}
+                showStockColumn={false}
+                itemPlaceholder={productNature === 'plywood' ? 'e.g. 18mm Marine Plywood' : 'e.g. Pine Wood / Teak Plank'}
+              />
 
               {/* ========================================================== */}
               {/* SIZE, PCS & CFT TALLY SHEET (Strictly matching PDF)        */}
@@ -1316,36 +1043,11 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
               <SizePcsCftTallyTable
                 sections={tallySections}
                 onChange={(secs) => setTallySections(secs)}
-                defaultWidth={width || '3.875'}
-                defaultThickness={thickness || '2.75'}
-                defaultLength={length || '8'}
+                defaultWidth={productLines[0]?.width || '3.875'}
+                defaultThickness={productLines[0]?.thickness || '2.75'}
+                defaultThicknessUnit={productLines[0]?.thicknessUnit || 'mm'}
+                defaultLength={productLines[0]?.length || '8'}
               />
-
-              {/* Unit (Cost / Selling price fields removed from CRM) */}
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Unit</label>
-                <select
-                  value={unit}
-                  onChange={(e) => setUnit(e.target.value)}
-                  className="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl bg-white"
-                >
-                  {productNature === 'plywood' ? (
-                    <>
-                      <option value="Sheet">Sheet (Full)</option>
-                      <option value="Peace">Peace / Pieces</option>
-                      <option value="Sq.Ft">Sq.Ft (Square Feet)</option>
-                    </>
-                  ) : (
-                    <>
-                      <option value="Peace">Peace / Pieces</option>
-                      <option value="CFT">CFT (Cubic Feet)</option>
-                      <option value="Sq.Ft">Sq.Ft (Square Feet)</option>
-                      <option value="cu.m">Cu.M (Cubic Meter)</option>
-                      <option value="meter">Running Meters</option>
-                    </>
-                  )}
-                </select>
-              </div>
 
               {/* Cloud Storage Target Drive Selection (Prominent Interactive Buttons) */}
               <DriveSelector
@@ -1381,7 +1083,7 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
       {/* ==================================================================== */}
       {editingItem && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-xl p-6 space-y-4 my-8">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-4xl p-6 space-y-4 my-8 max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-slate-200">
               <div className="flex items-center space-x-2.5">
                 <div className="w-9 h-9 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-700">
@@ -1628,27 +1330,6 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
                   type="text"
                   value={editUnit}
                   onChange={(e) => setEditUnit(e.target.value)}
-                  className="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Specifics &amp; Technical Attributes</label>
-                <input
-                  type="text"
-                  placeholder="e.g. Grade A, Kiln Seasoned, Calibrated, Gurjan Core"
-                  value={editSpecifics}
-                  onChange={(e) => setEditSpecifics(e.target.value)}
-                  className="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl font-medium"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Description</label>
-                <textarea
-                  rows="2"
-                  value={editDescription}
-                  onChange={(e) => setEditDescription(e.target.value)}
                   className="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl"
                 />
               </div>

@@ -25,11 +25,49 @@ export function saveCachedVehicles(list) {
 // Only real vehicles columns may be sent to Supabase (form objects carry
 // UI-only keys like drive_id whose presence failed every cloud insert).
 const VEHICLE_CLOUD_COLUMNS = ['vehicle_number', 'vehicle_type', 'driver_name', 'driver_phone', 'capacity_kg', 'status', 'current_destination', 'notes', 'firm_id'];
+function encodeVehicleNotes(source) {
+  const cleanNotes = String(source?.notes || '').replace(/<!--VLOG:.*?-->/g, '').trim();
+  const meta = {
+    date: source?.date || '',
+    party_name: source?.party_name || '',
+    weight: source?.weight !== undefined && source?.weight !== '' ? Number(source.weight) : 0,
+    cft: source?.cft !== undefined && source?.cft !== '' ? Number(source.cft) : 0,
+    avg: source?.avg !== undefined && source?.avg !== '' ? Number(source.avg) : 0,
+    remarks: source?.remarks || ''
+  };
+  return `${cleanNotes}${cleanNotes ? '\n' : ''}<!--VLOG:${JSON.stringify(meta)}-->`;
+}
+
+function hydrateVehicleLog(v) {
+  if (!v) return v;
+  const rawNotes = String(v.notes || '');
+  const match = rawNotes.match(/<!--VLOG:(.*?)-->/);
+  let meta = {};
+  if (match) {
+    try { meta = JSON.parse(match[1]); } catch (e) {}
+  }
+  const cleanNotes = rawNotes.replace(/<!--VLOG:.*?-->/g, '').trim();
+  const weight = Number(v.weight ?? meta.weight ?? 0) || 0;
+  const cft = Number(v.cft ?? meta.cft ?? 0) || 0;
+  const avg = cft > 0 ? Number((weight / cft).toFixed(2)) : Number(v.avg ?? meta.avg ?? 0) || 0;
+  return {
+    ...v,
+    notes: cleanNotes,
+    date: v.date || meta.date || (v.created_at ? String(v.created_at).slice(0, 10) : ''),
+    party_name: v.party_name || meta.party_name || '',
+    weight,
+    cft,
+    avg,
+    remarks: v.remarks || meta.remarks || cleanNotes
+  };
+}
+
 function toCloudVehiclePayload(source) {
   const out = {};
   for (const k of VEHICLE_CLOUD_COLUMNS) {
     if (source && source[k] !== undefined) out[k] = source[k];
   }
+  out.notes = encodeVehicleNotes(source);
   return out;
 }
 
@@ -51,7 +89,7 @@ async function backfillLocalVehiclesToCloud(vehicles) {
 
 export const vehicleService = {
   async getVehicles() {
-    const cached = getCachedVehicles();
+    const cached = getCachedVehicles().map(hydrateVehicleLog);
     if (!isConfigured || !supabase) {
       return { data: cached, error: null };
     }
@@ -72,7 +110,7 @@ export const vehicleService = {
       (data || []).forEach(v => {
         cloudIds.add(String(v.id));
         if (!deletedIds.has(String(v.id))) {
-          map.set(v.id || v.vehicle_number, v);
+          map.set(v.id || v.vehicle_number, hydrateVehicleLog(v));
         }
       });
 

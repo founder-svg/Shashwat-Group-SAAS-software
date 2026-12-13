@@ -45,6 +45,10 @@ export default function VehicleManagement({
   const [driverName, setDriverName] = useState('');
   const [driverPhone, setDriverPhone] = useState('');
   const [capacityKg, setCapacityKg] = useState('2000');
+  const [vehicleDate, setVehicleDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [partyName, setPartyName] = useState('');
+  const [weight, setWeight] = useState('');
+  const [cft, setCft] = useState('');
   const [vehicleDriveId, setVehicleDriveId] = useState(() => driveService.getDefaultTargetDrive());
   const [notes, setNotes] = useState('');
 
@@ -54,10 +58,24 @@ export default function VehicleManagement({
   const [editDriver, setEditDriver] = useState('');
   const [editPhone, setEditPhone] = useState('');
   const [editCapacity, setEditCapacity] = useState('');
+  const [editDate, setEditDate] = useState('');
+  const [editPartyName, setEditPartyName] = useState('');
+  const [editWeight, setEditWeight] = useState('');
+  const [editCft, setEditCft] = useState('');
   const [editStatus, setEditStatus] = useState('available');
   const [editDestination, setEditDestination] = useState('');
   const [editVehicleDriveId, setEditVehicleDriveId] = useState('drive_a');
   const [editNotes, setEditNotes] = useState('');
+
+  const computeVehicleAvg = (w, c) => {
+    const wNum = parseFloat(w) || 0;
+    const cNum = parseFloat(c) || 0;
+    if (cNum <= 0) return '0.00';
+    return (wNum / cNum).toFixed(2);
+  };
+
+  const addAvg = computeVehicleAvg(weight, cft);
+  const editAvg = computeVehicleAvg(editWeight, editCft);
 
   const openEditModal = (v) => {
     setEditingVehicle(v);
@@ -66,10 +84,14 @@ export default function VehicleManagement({
     setEditDriver(v.driver_name || '');
     setEditPhone(v.driver_phone || '');
     setEditCapacity(v.capacity_kg !== undefined ? v.capacity_kg.toString() : '2000');
+    setEditDate(v.date || (v.created_at ? String(v.created_at).slice(0, 10) : new Date().toISOString().split('T')[0]));
+    setEditPartyName(v.party_name || '');
+    setEditWeight(v.weight ? String(v.weight) : '');
+    setEditCft(v.cft ? String(v.cft) : '');
     setEditStatus(v.status || 'available');
     setEditDestination(v.current_destination || 'Warehouse Base');
     setEditVehicleDriveId(v.drive_id || 'drive_a');
-    setEditNotes(v.notes || '');
+    setEditNotes(v.remarks || v.notes || '');
   };
 
   const filteredVehicles = vehicles.filter((v) => {
@@ -96,6 +118,10 @@ export default function VehicleManagement({
       return;
     }
 
+    const wNum = parseFloat(weight) || 0;
+    const cNum = parseFloat(cft) || 0;
+    const avgNum = cNum > 0 ? Number((wNum / cNum).toFixed(2)) : 0;
+
     onAddVehicle({
       firm_id: firm?.id || 'shashwat_woods',
       vehicle_number: vehicleNumber.trim().toUpperCase(),
@@ -103,16 +129,25 @@ export default function VehicleManagement({
       driver_name: driverName.trim() || 'Unassigned',
       driver_phone: driverPhone.trim(),
       capacity_kg: parseFloat(capacityKg) || 1000,
+      date: vehicleDate || new Date().toISOString().split('T')[0],
+      party_name: partyName.trim(),
+      weight: wNum,
+      cft: cNum,
+      avg: avgNum,
+      remarks: notes.trim(),
       status: 'available',
       current_destination: 'Warehouse Base',
       drive_id: vehicleDriveId || driveService.getDefaultTargetDrive(),
-      notes
+      notes: notes.trim()
     });
 
     setShowAddModal(false);
     setVehicleNumber('');
     setDriverName('');
     setDriverPhone('');
+    setPartyName('');
+    setWeight('');
+    setCft('');
     setNotes('');
   };
 
@@ -124,12 +159,21 @@ export default function VehicleManagement({
     }
 
     if (onUpdateVehicle) {
+      const wNum = parseFloat(editWeight) || 0;
+      const cNum = parseFloat(editCft) || 0;
+      const avgNum = cNum > 0 ? Number((wNum / cNum).toFixed(2)) : 0;
       onUpdateVehicle(editingVehicle.id, {
         vehicle_number: editNumber.trim().toUpperCase(),
         vehicle_type: editType,
         driver_name: editDriver.trim() || 'Unassigned',
         driver_phone: editPhone.trim(),
         capacity_kg: parseFloat(editCapacity) || 1000,
+        date: editDate || new Date().toISOString().split('T')[0],
+        party_name: editPartyName.trim(),
+        weight: wNum,
+        cft: cNum,
+        avg: avgNum,
+        remarks: editNotes.trim(),
         status: editStatus,
         current_destination: editDestination.trim() || 'Warehouse Base',
         drive_id: editVehicleDriveId || 'drive_a',
@@ -398,6 +442,23 @@ export default function VehicleManagement({
                     <span className="text-slate-400 font-medium">Capacity:</span>
                     <span className="font-bold text-slate-800">{v.capacity_kg} kg</span>
                   </div>
+                  {(v.date || v.party_name) && (
+                    <div className="flex justify-between items-center text-slate-700">
+                      <span className="text-slate-400 font-medium">{v.date || 'Date'}:</span>
+                      <span className="font-bold text-slate-800 truncate max-w-[160px]">{v.party_name || '-'}</span>
+                    </div>
+                  )}
+                  {(Number(v.weight) > 0 || Number(v.cft) > 0) && (
+                    <div className="flex justify-between items-center text-slate-700 pt-1 border-t border-slate-200/70">
+                      <span className="font-mono text-[10px] text-slate-600">Wt: <b>{v.weight || 0}</b> &bull; CFT: <b>{v.cft || 0}</b></span>
+                      <span className="font-mono text-[10px] font-black text-amber-800 bg-amber-100 px-1.5 py-0.5 rounded">
+                        Avg: {Number(v.cft) > 0 ? (Number(v.weight || 0) / Number(v.cft)).toFixed(2) : '0.00'}
+                      </span>
+                    </div>
+                  )}
+                  {(v.remarks || v.notes) && (
+                    <p className="text-[10px] text-slate-500 italic line-clamp-1 pt-0.5">{v.remarks || v.notes}</p>
+                  )}
                 </div>
 
                 {/* Location / Current Route */}
@@ -413,22 +474,25 @@ export default function VehicleManagement({
                   <span className="text-slate-400 font-medium">Change Status:</span>
                   <div className="flex space-x-1">
                     <button
-                      onClick={() => onUpdateStatus(v.id, 'available', 'Warehouse Base')}
-                      className={`px-2 py-0.5 rounded text-[10px] font-semibold transition ${isAvail ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-emerald-50'
+                      type="button"
+                      onClick={(e) => { e.stopPropagation(); onUpdateStatus(v.id, 'available', 'Warehouse Base'); }}
+                      className={`px-2 py-0.5 rounded text-[10px] font-semibold transition cursor-pointer ${isAvail ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-emerald-50'
                         }`}
                     >
                       Available
                     </button>
                     <button
-                      onClick={() => onUpdateStatus(v.id, 'on_delivery', v.current_destination || 'In Transit')}
-                      className={`px-2 py-0.5 rounded text-[10px] font-semibold transition ${isOnDeliv ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-blue-50'
+                      type="button"
+                      onClick={(e) => { e.stopPropagation(); onUpdateStatus(v.id, 'on_delivery', v.current_destination || 'In Transit'); }}
+                      className={`px-2 py-0.5 rounded text-[10px] font-semibold transition cursor-pointer ${isOnDeliv ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-blue-50'
                         }`}
                     >
                       Dispatch
                     </button>
                     <button
-                      onClick={() => onUpdateStatus(v.id, 'maintenance', 'Service Center')}
-                      className={`px-2 py-0.5 rounded text-[10px] font-semibold transition ${!isAvail && !isOnDeliv ? 'bg-amber-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-amber-50'
+                      type="button"
+                      onClick={(e) => { e.stopPropagation(); onUpdateStatus(v.id, 'maintenance', 'Service Center'); }}
+                      className={`px-2 py-0.5 rounded text-[10px] font-semibold transition cursor-pointer ${!isAvail && !isOnDeliv ? 'bg-amber-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-amber-50'
                         }`}
                     >
                       Service
@@ -513,15 +577,69 @@ export default function VehicleManagement({
                 </div>
               </div>
 
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Payload Capacity (kg)</label>
+                  <input
+                    type="number"
+                    placeholder="2000"
+                    value={capacityKg}
+                    onChange={(e) => setCapacityKg(e.target.value)}
+                    className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Log Date *</label>
+                  <input
+                    type="date"
+                    required
+                    value={vehicleDate}
+                    onChange={(e) => setVehicleDate(e.target.value)}
+                    className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg font-mono"
+                  />
+                </div>
+              </div>
+
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Payload Capacity (kg)</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Supplier / Customer Name</label>
                 <input
-                  type="number"
-                  placeholder="2000"
-                  value={capacityKg}
-                  onChange={(e) => setCapacityKg(e.target.value)}
+                  type="text"
+                  placeholder="e.g. Patel Timber / Sawmill Supplier"
+                  value={partyName}
+                  onChange={(e) => setPartyName(e.target.value)}
                   className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg focus:outline-none"
                 />
+              </div>
+
+              <div className="grid grid-cols-3 gap-2.5 p-2.5 bg-amber-50/70 border border-amber-200 rounded-xl">
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-700 mb-1">Weight (kg / ton)</label>
+                  <input
+                    type="number"
+                    step="any"
+                    placeholder="0"
+                    value={weight}
+                    onChange={(e) => setWeight(e.target.value)}
+                    className="w-full text-xs px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-700 mb-1">CFT</label>
+                  <input
+                    type="number"
+                    step="any"
+                    placeholder="0"
+                    value={cft}
+                    onChange={(e) => setCft(e.target.value)}
+                    className="w-full text-xs px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-amber-900 mb-1">Avg (Weight / CFT)</label>
+                  <div className="w-full text-xs px-2.5 py-1.5 border border-amber-300 rounded-lg bg-white font-mono font-black text-amber-800">
+                    {addAvg}
+                  </div>
+                </div>
               </div>
 
               {/* Interactive 1-Click Drive Selection */}
@@ -642,7 +760,57 @@ export default function VehicleManagement({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Current Status</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Log Date</label>
+                  <input
+                    type="date"
+                    value={editDate}
+                    onChange={(e) => setEditDate(e.target.value)}
+                    className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg font-mono"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Supplier / Customer Name</label>
+                <input
+                  type="text"
+                  value={editPartyName}
+                  onChange={(e) => setEditPartyName(e.target.value)}
+                  className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg"
+                />
+              </div>
+
+              <div className="grid grid-cols-3 gap-2.5 p-2.5 bg-amber-50/70 border border-amber-200 rounded-xl">
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-700 mb-1">Weight</label>
+                  <input
+                    type="number"
+                    step="any"
+                    value={editWeight}
+                    onChange={(e) => setEditWeight(e.target.value)}
+                    className="w-full text-xs px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-700 mb-1">CFT</label>
+                  <input
+                    type="number"
+                    step="any"
+                    value={editCft}
+                    onChange={(e) => setEditCft(e.target.value)}
+                    className="w-full text-xs px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-amber-900 mb-1">Avg (Weight / CFT)</label>
+                  <div className="w-full text-xs px-2.5 py-1.5 border border-amber-300 rounded-lg bg-white font-mono font-black text-amber-800">
+                    {editAvg}
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Current Status</label>
                   <select
                     value={editStatus}
                     onChange={(e) => setEditStatus(e.target.value)}
@@ -653,7 +821,6 @@ export default function VehicleManagement({
                     <option value="maintenance">Maintenance</option>
                   </select>
                 </div>
-              </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Current Destination / Route</label>

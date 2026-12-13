@@ -101,8 +101,24 @@ export default function Dashboard({
   const availableVehicles = cleanVehicles.filter(v => (v.status || '').toLowerCase() === 'available');
   const onRouteVehicles = cleanVehicles.filter(v => {
     const s = (v.status || '').toLowerCase();
-    return s === 'on_delivery' || s.includes('route') || s.includes('transit');
+    return s === 'on_delivery' || s.includes('route') || s.includes('transit') || s === 'dispatch';
   });
+
+  // Live Total CFT metrics across Inventory, Dispatches, Orders, and Vehicles
+  const cftMetrics = useMemo(() => {
+    const inventoryCft = cleanInventory.reduce((sum, item) => sum + (Number(item.cft) || 0), 0);
+    const dispatchedCft = stockOutTransactions.reduce((sum, t) => sum + (Number(t.cft) || 0), 0);
+    const firmChallans = (challans || []).filter(c => belongsToFirm(c, firm?.id));
+    const firmOrders = (vendorOrders || []).filter(o => belongsToFirm(o, firm?.id));
+    const pendingOrderCft = [...firmChallans, ...firmOrders].reduce((sum, r) => sum + (Number(r.cft) || 0), 0);
+    const vehicleCft = cleanVehicles.reduce((sum, v) => sum + (Number(v.cft) || 0), 0);
+    return {
+      totalCft: inventoryCft + vehicleCft,
+      inventoryCft,
+      dispatchedCft,
+      pendingOrderCft
+    };
+  }, [cleanInventory, stockOutTransactions, challans, vendorOrders, cleanVehicles, firm?.id]);
 
   // Latest stock movements for the live activity feed (newest first)
   const recentStockMovements = useMemo(
@@ -306,6 +322,25 @@ export default function Dashboard({
           <span className="text-[11px] text-slate-500 mt-3 pt-2 border-t border-slate-100 block flex items-center justify-between">
             <span className="text-emerald-600 font-bold">{availableVehicles.length} Ready</span>
             <span className="text-blue-600 font-bold">{onRouteVehicles.length} In Transit</span>
+          </span>
+        </div>
+
+        {/* KPI 5: TOTAL CFT VOLUME */}
+        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between">
+          <div className="flex justify-between items-start">
+            <div>
+              <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Total CFT Volume</p>
+              <h3 className="text-2xl font-black text-amber-700 mt-2">
+                {cftMetrics.totalCft.toLocaleString('en-IN', { maximumFractionDigits: 2 })}{' '}
+                <span className="text-xs font-semibold text-slate-500">CFT</span>
+              </h3>
+            </div>
+            <div className="p-2.5 bg-amber-50 text-amber-600 rounded-xl border border-amber-100">
+              <Layers className="w-5 h-5" />
+            </div>
+          </div>
+          <span className="text-[11px] text-slate-500 mt-3 pt-2 border-t border-slate-100 block">
+            Inv: {cftMetrics.inventoryCft.toFixed(1)} &bull; Out: {cftMetrics.dispatchedCft.toFixed(1)} &bull; Orders: {cftMetrics.pendingOrderCft.toFixed(1)}
           </span>
         </div>
       </div>

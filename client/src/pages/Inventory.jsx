@@ -29,6 +29,7 @@ import DriveSelector from '../components/DriveSelector';
 import ProductPreviewModal from '../components/ProductPreviewModal';
 import SizePcsCftTallyTable from '../components/SizePcsCftTallyTable';
 import { computeGrandTotals } from '../data/tallyDemoData';
+import { useLineItems } from '../hooks/useLineItems';
 import { excelExporter } from '../utils/excelExport';
 import { woodCategoryService } from '../services/woodCategoryService';
 import WoodCategoryManagerModal from '../components/WoodCategoryManagerModal';
@@ -106,6 +107,26 @@ export default function Inventory({
   const [specifics, setSpecifics] = useState('');
   const [itemDriveId, setItemDriveId] = useState(() => driveService.getDefaultTargetDrive());
   const [tallySections, setTallySections] = useState([]);
+  const [extraLines, setExtraLines] = useState([]);
+
+  const handleAddInvLine = () => {
+    setExtraLines(prev => [
+      ...prev,
+      {
+        id: `inv-line-${Date.now()}-${prev.length}`,
+        sku: '',
+        name: name || '',
+        length: length || '',
+        width: width || '',
+        thickness: thickness || '',
+        thicknessUnit: thicknessUnit || 'mm',
+        peace: '1',
+        initialStock: '0'
+      }
+    ]);
+  };
+  const handleRemoveInvLine = (idx) => setExtraLines(prev => prev.filter((_, i) => i !== idx));
+  const handleChangeInvLine = (idx, key, val) => setExtraLines(prev => prev.map((r, i) => (i === idx ? { ...r, [key]: val } : r)));
 
   const openEditModal = (item) => {
     setEditingItem(item);
@@ -224,6 +245,42 @@ export default function Inventory({
       tally_date: '21/11/2026'
     });
 
+    // Save any additional batch lines added via "+ Add Line"
+    extraLines.forEach((line, idx) => {
+      const lName = (line.name || name || '').trim();
+      const lSku = (line.sku || `${sku}-${idx + 2}`).trim();
+      if (!lName || !lSku) return;
+      const lP = parseFloat(line.peace) || 1;
+      const lL = parseFloat(line.length) || 0;
+      const lW = parseFloat(line.width) || 0;
+      const lT = parseFloat(line.thickness) || 0;
+      const lU = line.thicknessUnit || 'mm';
+      const lSq = lL && lW ? (isPlyCat ? (lL * lW * lP) : (lL * (lW / 12) * lP)) : 0;
+      const lCft = !isPlyCat && lL && lW && lT ? (calculateCft(lL, lW, lT, lU) * lP).toFixed(3) : undefined;
+      const lStock = line.initialStock !== '' && line.initialStock !== undefined ? (parseFloat(line.initialStock) || 0) : lP;
+      onAddItem({
+        sku: lSku,
+        name: lName,
+        firm_id: firm?.id || 'shashwat_woods',
+        category: finalCat,
+        item_type: itemType,
+        unit: unit || 'Peace',
+        length: lL,
+        width: lW,
+        thickness: lT,
+        thickness_unit: lU,
+        peace: lP,
+        pieces: lP,
+        sqft: Number(lSq).toFixed(2),
+        cft: lCft,
+        specifics: specifics.trim(),
+        current_stock: lStock,
+        initial_stock: lStock,
+        min_reorder_level: parseFloat(minReorderLevel) || 10,
+        drive_id: itemDriveId || driveService.getDefaultTargetDrive()
+      });
+    });
+
     setCustomCategoryMode(false);
 
     setShowAddModal(false);
@@ -237,6 +294,7 @@ export default function Inventory({
     setSqft('');
     setSpecifics('');
     setTallySections([]);
+    setExtraLines([]);
   };
 
   const handleEditSubmit = (e) => {
@@ -1184,6 +1242,61 @@ export default function Inventory({
                     onChange={(e) => setSpecifics(e.target.value)}
                     className="w-full text-xs px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-medium"
                   />
+                </div>
+
+                {/* Multi-Line Batch Entry (+ Add Line / Remove) */}
+                <div className="pt-2 border-t border-slate-200 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-bold text-slate-700 uppercase tracking-wider">Additional Batch Lines ({extraLines.length})</span>
+                    <button
+                      type="button"
+                      onClick={handleAddInvLine}
+                      className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[10px] font-bold cursor-pointer"
+                    >
+                      <Plus className="w-3 h-3" /> Add Line
+                    </button>
+                  </div>
+                  {extraLines.map((line, idx) => (
+                    <div key={line.id} className="p-2 bg-white border border-slate-200 rounded-lg space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <input
+                          type="text"
+                          placeholder={`SKU #${idx + 2} (auto if blank)`}
+                          value={line.sku}
+                          onChange={(e) => handleChangeInvLine(idx, 'sku', e.target.value)}
+                          className="w-1/3 text-[11px] px-2 py-1 border border-slate-300 rounded font-mono"
+                        />
+                        <input
+                          type="text"
+                          placeholder="Item Name"
+                          value={line.name}
+                          onChange={(e) => handleChangeInvLine(idx, 'name', e.target.value)}
+                          className="flex-1 text-[11px] px-2 py-1 border border-slate-300 rounded"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveInvLine(idx)}
+                          className="p-1 text-rose-600 hover:bg-rose-50 rounded cursor-pointer"
+                          title="Remove Line"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-5 gap-1.5">
+                        <input type="number" step="any" placeholder="L (ft)" value={line.length} onChange={(e) => handleChangeInvLine(idx, 'length', e.target.value)} className="text-[11px] px-1.5 py-1 border border-slate-300 rounded font-mono" />
+                        <input type="number" step="any" placeholder="W (in)" value={line.width} onChange={(e) => handleChangeInvLine(idx, 'width', e.target.value)} className="text-[11px] px-1.5 py-1 border border-slate-300 rounded font-mono" />
+                        <div className="flex gap-0.5">
+                          <input type="number" step="any" placeholder="T" value={line.thickness} onChange={(e) => handleChangeInvLine(idx, 'thickness', e.target.value)} className="w-full min-w-0 text-[11px] px-1 py-1 border border-slate-300 rounded font-mono" />
+                          <select value={line.thicknessUnit} onChange={(e) => handleChangeInvLine(idx, 'thicknessUnit', e.target.value)} className="text-[10px] px-1 border border-slate-300 rounded bg-white font-bold">
+                            <option value="mm">mm</option>
+                            <option value="in">in</option>
+                          </select>
+                        </div>
+                        <input type="number" min="1" placeholder="Pcs" value={line.peace} onChange={(e) => handleChangeInvLine(idx, 'peace', e.target.value)} className="text-[11px] px-1.5 py-1 border border-slate-300 rounded font-mono" />
+                        <input type="number" min="0" placeholder="Stock" value={line.initialStock} onChange={(e) => handleChangeInvLine(idx, 'initialStock', e.target.value)} className="text-[11px] px-1.5 py-1 border border-slate-300 rounded font-mono font-bold text-emerald-700" />
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
 

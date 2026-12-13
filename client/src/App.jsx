@@ -565,6 +565,7 @@ export default function App() {
   };
 
   const handleUpdateVehicleStatus = async (id, status, currentDestination) => {
+    setVehicles(prev => prev.map(v => (v.id === id ? { ...v, status, ...(currentDestination ? { current_destination: currentDestination } : {}) } : v)));
     const res = await vehicleService.updateStatus(id, status, currentDestination);
     if (res.data) {
       await workActivityService.logActivity({
@@ -575,7 +576,7 @@ export default function App() {
         firmId: selectedFirm?.id
       });
       if (res.error) alert(`Saved on this device, but cloud sync failed (${res.error.message}). Other devices may show the old status until you update again while online.`);
-      loadAllData();
+      loadAllData({ silent: true });
     } else if (res.error) {
       alert(`Error updating vehicle status: ${res.error.message}`);
     }

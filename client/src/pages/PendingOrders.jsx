@@ -131,6 +131,11 @@ export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfi
   const [chDescription, setChDescription] = useState('');
   const [chDriveId, setChDriveId] = useState(() => driveService.getDefaultTargetDrive() || 'drive_a');
   const [chTallySections, setChTallySections] = useState([]);
+  const [chExtraLines, setChExtraLines] = useState([]);
+
+  const addChLine = () => setChExtraLines(prev => [...prev, { id: `ch-l-${Date.now()}-${prev.length}`, itemName: chItemName || '', length: chLength || '8', width: chWidth || '3.875', thickness: chThickness || '2.75', thicknessUnit: chThicknessUnit || 'mm', peace: '100' }]);
+  const removeChLine = (idx) => setChExtraLines(prev => prev.filter((_, i) => i !== idx));
+  const updateChLine = (idx, key, val) => setChExtraLines(prev => prev.map((r, i) => (i === idx ? { ...r, [key]: val } : r)));
 
   // --------------------------------------------------------------------------
   // FORM STATES: AVG (AVERAGE) CALCULATOR: Formula AVG = weighted / cft
@@ -175,6 +180,11 @@ export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfi
   const [voNotes, setVoNotes] = useState('');
   const [voDriveId, setVoDriveId] = useState(() => driveService.getDefaultTargetDrive() || 'drive_a');
   const [voTallySections, setVoTallySections] = useState([]);
+  const [voExtraLines, setVoExtraLines] = useState([]);
+
+  const addVoLine = () => setVoExtraLines(prev => [...prev, { id: `vo-l-${Date.now()}-${prev.length}`, itemName: voItemName || '', length: voLength || '10', width: voWidth || '4', thickness: voThickness || '2', thicknessUnit: voThicknessUnit || 'mm', peace: '100' }]);
+  const removeVoLine = (idx) => setVoExtraLines(prev => prev.filter((_, i) => i !== idx));
+  const updateVoLine = (idx, key, val) => setVoExtraLines(prev => prev.map((r, i) => (i === idx ? { ...r, [key]: val } : r)));
 
   // Auto-calculate Sq.Ft and CFT for Stock In / Out
   useEffect(() => {
@@ -341,6 +351,46 @@ export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfi
       status: 'VERIFIED'
     });
 
+    chExtraLines.forEach((line, idx) => {
+      const lName = (line.itemName || chItemName || '').trim();
+      if (!lName) return;
+      const lL = parseFloat(line.length) || 0;
+      const lW = parseFloat(line.width) || 0;
+      const rawT = parseFloat(line.thickness) || 0;
+      const lU = line.thicknessUnit || 'mm';
+      const lT = lU === 'mm' ? rawT / 25.4 : rawT;
+      const lP = parseFloat(line.peace) || 1;
+      const lSq = lL > 0 && lW > 0 ? ((lL * (lW / 12)) * lP).toFixed(2) : '';
+      const lCft = lL > 0 && lW > 0 && lT > 0 ? (((lL * lW * lT) / 144) * lP).toFixed(3) : '';
+      pendingOrdersService.addChallan({
+        challan_number: `${created.challan_number}-${idx + 2}`,
+        challan_date: chDate,
+        movement_type: chMovement,
+        firm_id: firm?.id || 'shashwat_woods',
+        party_name: chPartyName.trim(),
+        party_phone: chPartyPhone.trim(),
+        party_address: chPartyAddress.trim(),
+        vehicle_no: chVehicleNo.trim(),
+        driver_name: chDriverName.trim(),
+        driver_phone: chDriverPhone.trim(),
+        item_name: lName,
+        sku: chSku.trim() || `STOCK-${idx + 2}`,
+        length: line.length,
+        width: line.width,
+        thickness: line.thickness,
+        thickness_unit: lU,
+        peace: lP,
+        pieces: lP,
+        sqft: lSq,
+        cft: lCft,
+        specifics: chSpecifics.trim(),
+        description: chDescription.trim(),
+        drive_id: chDriveId,
+        tally_date: chDate,
+        status: 'VERIFIED'
+      });
+    });
+
     setChallans(pendingOrdersService.getChallans());
     setShowAddChallanModal(false);
     if (onRefreshHistory) onRefreshHistory();
@@ -351,6 +401,7 @@ export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfi
     setChPartyPhone('');
     setChItemName('');
     setChTallySections([]);
+    setChExtraLines([]);
   };
 
   const handleDeleteChallan = async (id) => {
@@ -529,6 +580,50 @@ export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfi
       tally_date: voOrderDate
     });
 
+    voExtraLines.forEach((line, idx) => {
+      const lName = (line.itemName || voItemName || '').trim();
+      if (!lName) return;
+      const lL = parseFloat(line.length) || 0;
+      const lW = parseFloat(line.width) || 0;
+      const rawT = parseFloat(line.thickness) || 0;
+      const lU = line.thicknessUnit || 'mm';
+      const lT = lU === 'mm' ? rawT / 25.4 : rawT;
+      const lP = parseFloat(line.peace) || 1;
+      const lSq = lL > 0 && lW > 0 ? ((lL * (lW / 12)) * lP).toFixed(2) : '';
+      const lCft = lL > 0 && lW > 0 && lT > 0 ? (((lL * lW * lT) / 144) * lP).toFixed(3) : '';
+      pendingOrdersService.addVendorOrder({
+        po_number: `${created.po_number}-${idx + 2}`,
+        order_date: voOrderDate,
+        expected_delivery_date: voExpectedDate,
+        firm_id: firm?.id || 'shashwat_woods',
+        vendor_name: voVendorName.trim(),
+        contact_person: voContactPerson.trim(),
+        vendor_phone: voVendorPhone.trim(),
+        vendor_address: voVendorAddress.trim(),
+        vendor_gstin: voVendorGstin.trim(),
+        item_name: lName,
+        sku: voSku.trim() || `VND-${idx + 2}`,
+        length: line.length,
+        width: line.width,
+        thickness: line.thickness,
+        thickness_unit: lU,
+        peace: lP,
+        pieces: lP,
+        sqft: lSq,
+        cft: lCft,
+        rate: parseFloat(voRate) || 0,
+        total_amount: 0,
+        advance_paid: 0,
+        balance_due: 0,
+        priority: voPriority,
+        status: voStatus,
+        specifics: voSpecifics.trim(),
+        notes: voNotes.trim(),
+        drive_id: voDriveId,
+        tally_date: voOrderDate
+      });
+    });
+
     setVendorOrders(pendingOrdersService.getVendorOrders());
     setShowAddVendorModal(false);
     if (onRefreshHistory) onRefreshHistory();
@@ -547,6 +642,7 @@ export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfi
     setVoNotes('');
     setVoManualTotal(false);
     setVoTallySections([]);
+    setVoExtraLines([]);
   };
 
   const handleDeleteVendorOrder = async (id) => {
@@ -2098,6 +2194,48 @@ export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfi
                     <span className="text-xs font-mono font-black text-blue-700">{chCft || '0.000'} CFT</span>
                   </div>
                 </div>
+
+                {/* Multi-Line Batch Entry (+ Add Line / Remove) */}
+                <div className="pt-2 border-t border-slate-200 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-bold text-slate-700 uppercase tracking-wider">Additional Line Items ({chExtraLines.length})</span>
+                    <button
+                      type="button"
+                      onClick={addChLine}
+                      className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[10px] font-bold cursor-pointer"
+                    >
+                      <Plus className="w-3 h-3" /> Add Line
+                    </button>
+                  </div>
+                  {chExtraLines.map((line, idx) => (
+                    <div key={line.id} className="p-2 bg-white border border-slate-200 rounded-lg space-y-1.5">
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          placeholder={`Line #${idx + 2} Item Name`}
+                          value={line.itemName}
+                          onChange={(e) => updateChLine(idx, 'itemName', e.target.value)}
+                          className="flex-1 text-[11px] px-2 py-1 border border-slate-300 rounded"
+                        />
+                        <button type="button" onClick={() => removeChLine(idx)} className="p-1 text-rose-600 hover:bg-rose-50 rounded cursor-pointer" title="Remove Line">
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-4 gap-1.5">
+                        <input type="number" step="any" placeholder="L (ft)" value={line.length} onChange={(e) => updateChLine(idx, 'length', e.target.value)} className="text-[11px] px-1.5 py-1 border border-slate-300 rounded font-mono" />
+                        <input type="number" step="any" placeholder="W (in)" value={line.width} onChange={(e) => updateChLine(idx, 'width', e.target.value)} className="text-[11px] px-1.5 py-1 border border-slate-300 rounded font-mono" />
+                        <div className="flex gap-0.5">
+                          <input type="number" step="any" placeholder="T" value={line.thickness} onChange={(e) => updateChLine(idx, 'thickness', e.target.value)} className="w-full min-w-0 text-[11px] px-1 py-1 border border-slate-300 rounded font-mono" />
+                          <select value={line.thicknessUnit} onChange={(e) => updateChLine(idx, 'thicknessUnit', e.target.value)} className="text-[10px] px-1 border border-slate-300 rounded bg-white font-bold">
+                            <option value="mm">mm</option>
+                            <option value="in">in</option>
+                          </select>
+                        </div>
+                        <input type="number" min="1" placeholder="Pcs" value={line.peace} onChange={(e) => updateChLine(idx, 'peace', e.target.value)} className="text-[11px] px-1.5 py-1 border border-slate-300 rounded font-mono font-bold" />
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
 
               {/* Multi-Section Tally Table */}
@@ -2348,6 +2486,48 @@ export default function PendingOrders({ firm, onRefreshHistory, onOpenOrderConfi
                       className="w-full text-xs px-2 py-1.5 border border-slate-300 rounded-lg font-mono font-black text-amber-800"
                     />
                   </div>
+                </div>
+
+                {/* Multi-Line Batch Entry (+ Add Line / Remove) */}
+                <div className="pt-2 border-t border-slate-200 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-bold text-slate-700 uppercase tracking-wider">Additional Line Items ({voExtraLines.length})</span>
+                    <button
+                      type="button"
+                      onClick={addVoLine}
+                      className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[10px] font-bold cursor-pointer"
+                    >
+                      <Plus className="w-3 h-3" /> Add Line
+                    </button>
+                  </div>
+                  {voExtraLines.map((line, idx) => (
+                    <div key={line.id} className="p-2 bg-white border border-slate-200 rounded-lg space-y-1.5">
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          placeholder={`Line #${idx + 2} Item Name`}
+                          value={line.itemName}
+                          onChange={(e) => updateVoLine(idx, 'itemName', e.target.value)}
+                          className="flex-1 text-[11px] px-2 py-1 border border-slate-300 rounded"
+                        />
+                        <button type="button" onClick={() => removeVoLine(idx)} className="p-1 text-rose-600 hover:bg-rose-50 rounded cursor-pointer" title="Remove Line">
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-4 gap-1.5">
+                        <input type="number" step="any" placeholder="L (ft)" value={line.length} onChange={(e) => updateVoLine(idx, 'length', e.target.value)} className="text-[11px] px-1.5 py-1 border border-slate-300 rounded font-mono" />
+                        <input type="number" step="any" placeholder="W (in)" value={line.width} onChange={(e) => updateVoLine(idx, 'width', e.target.value)} className="text-[11px] px-1.5 py-1 border border-slate-300 rounded font-mono" />
+                        <div className="flex gap-0.5">
+                          <input type="number" step="any" placeholder="T" value={line.thickness} onChange={(e) => updateVoLine(idx, 'thickness', e.target.value)} className="w-full min-w-0 text-[11px] px-1 py-1 border border-slate-300 rounded font-mono" />
+                          <select value={line.thicknessUnit} onChange={(e) => updateVoLine(idx, 'thicknessUnit', e.target.value)} className="text-[10px] px-1 border border-slate-300 rounded bg-white font-bold">
+                            <option value="mm">mm</option>
+                            <option value="in">in</option>
+                          </select>
+                        </div>
+                        <input type="number" min="1" placeholder="Pcs" value={line.peace} onChange={(e) => updateVoLine(idx, 'peace', e.target.value)} className="text-[11px] px-1.5 py-1 border border-slate-300 rounded font-mono font-bold" />
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
 

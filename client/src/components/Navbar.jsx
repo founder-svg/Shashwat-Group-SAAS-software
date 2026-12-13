@@ -32,6 +32,7 @@ import {
 import { isConfigured } from '../config/supabaseClient';
 import { authService } from '../services/authService';
 import { SHASHWAT_WOODS_LOGO, SHASHWAT_ASHAPURA_WOODS_LOGO } from '../constants/firmLogos';
+import ConfirmSoftwareResetModal from './ConfirmSoftwareResetModal';
 
 export default function Navbar({ 
   firm, 
@@ -53,6 +54,7 @@ export default function Navbar({
 
   // Search Palette State
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [isResetModalOpen, setIsResetModalOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchFilter, setSearchFilter] = useState('all'); // 'all' | 'attention' | 'inventory' | 'vehicles' | 'data'
   const modalInputRef = useRef(null);
@@ -65,11 +67,7 @@ export default function Navbar({
   };
 
   const handleResetClick = () => {
-    if (confirm("FACTORY RESET WARNING:\n\nAre you sure you want to permanently clear all space and delete all data (inventory, vehicles, documents, and history)?\n\nThis will give you completely fresh, clean software to enter new records.")) {
-      if (onFactoryReset) {
-        onFactoryReset();
-      }
-    }
+    setIsResetModalOpen(true);
   };
 
   // Keyboard shortcut listener for Ctrl+K / Cmd+K and Esc
@@ -681,6 +679,13 @@ export default function Navbar({
           </div>
         </div>
       )}
+      <ConfirmSoftwareResetModal
+        isOpen={isResetModalOpen}
+        onClose={() => setIsResetModalOpen(false)}
+        user={user}
+        firm={firm}
+        onConfirmReset={onFactoryReset}
+      />
     </header>
   );
 }

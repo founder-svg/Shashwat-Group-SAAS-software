@@ -24,7 +24,8 @@ export function computeLineMetrics(line, isPlywood = false) {
   const tUnit = line.thicknessUnit || 'mm';
   const pcs = parseFloat(line.peace) || 1;
   const sqft = l > 0 && w > 0 ? (isPlywood ? calculatePlywoodTotalSqFt(l, w, pcs) : Number(((l * (w / 12)) * pcs).toFixed(2))) : 0;
-  const autoCft = isPlywood ? sqft : (l > 0 && w > 0 && t > 0 ? Number((calculateCft(l, w, t, tUnit) * pcs).toFixed(3)) : 0);
+  const tIn = tUnit === 'mm' ? t / 25.4 : t;
+  const autoCft = isPlywood ? sqft : (l > 0 && w > 0 && tIn > 0 ? Number(((l * w * tIn * pcs) / 144).toFixed(3)) : 0);
   const cft = line.cftOverride !== '' && line.cftOverride !== undefined ? (parseFloat(line.cftOverride) || 0) : autoCft;
   return { l, w, t, tUnit, pcs, sqft, cft };
 }

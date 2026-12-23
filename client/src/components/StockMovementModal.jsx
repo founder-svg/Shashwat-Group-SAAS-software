@@ -118,12 +118,11 @@ export default function StockMovementModal({ isOpen, onClose, onSave, inventoryI
       partyName: partyName || (isStockIn ? 'Supplier' : 'Customer'),
       driveId: movementDriveId || driveService.getDefaultTargetDrive(),
       notes,
-      // Stock OUT measurement capture (saved into the transaction audit notes
-      // and local record fields cft / avg_rate / size / timber)
-      cft: isStockIn ? undefined : (effectiveCft || undefined),
+      // Measurement capture for both Stock IN and Stock OUT
+      cft: effectiveCft || undefined,
       avg: isStockIn ? undefined : (effectiveAvg || undefined),
-      size: isStockIn ? undefined : (sizeLabel.trim() || undefined),
-      timber: isStockIn ? undefined : (timberType.trim() || undefined)
+      size: sizeLabel.trim() || undefined,
+      timber: timberType.trim() || undefined
     });
 
     onClose();

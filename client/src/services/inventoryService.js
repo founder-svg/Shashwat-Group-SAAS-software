@@ -178,6 +178,32 @@ async function recordStockDeltaTransaction({ item, type, qty, balanceAfter, refe
   const actor = getActiveUserActor();
   const targetDrive = item.drive_id || driveService.getDefaultTargetDrive() || 'drive_a';
   const transList = getCachedTransactions();
+  const itemCft = Number(item.cft) || 0;
+  const itemPcs = Number(item.peace ?? item.pieces ?? qty) || qty;
+  const exactDimCft = (() => {
+    const l = Number(item.length) || 0;
+    const w = Number(item.width) || 0;
+    const rawT = Number(item.thickness) || 0;
+    if (l > 0 && w > 0 && rawT > 0 && !isPlywoodItem(item)) {
+      const tIn = (item.thickness_unit || 'mm') === 'mm' ? rawT / 25.4 : rawT;
+      return (l * w * tIn * qty) / 144;
+    }
+    return 0;
+  })();
+  const txCft = !isPlywoodItem(item)
+    ? (exactDimCft > 0 ? Number(exactDimCft.toFixed(3)) : (itemCft > 0 ? Number(((itemCft / itemPcs) * qty).toFixed(3)) : undefined))
+    : undefined;
+  const txSqft = isPlywoodItem(item)
+    ? (Number(item.sqft) || itemCft || undefined)
+    : undefined;
+  const specTag = formatSpecsTag({
+    length: item.length,
+    width: item.width,
+    thickness: item.thickness,
+    thickness_unit: item.thickness_unit || 'mm',
+    cft: txCft !== undefined ? txCft : (txSqft || 0)
+  });
+  const finalNotes = specTag ? (notes ? `${notes} ${specTag}` : specTag) : (notes || '');
   const newTrans = {
     id: `t-${type === 'STOCK_OUT' ? 'out' : 'in'}-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
     firm_id: item.firm_id || getActiveFirmId(),
@@ -185,12 +211,19 @@ async function recordStockDeltaTransaction({ item, type, qty, balanceAfter, refe
     item_id: item.id,
     item_name: item.name || 'Inventory Item',
     sku: item.sku || '',
+    category: item.category || '',
+    length: item.length,
+    width: item.width,
+    thickness: item.thickness,
+    thickness_unit: item.thickness_unit || 'mm',
+    cft: txCft,
+    sqft: txSqft,
     quantity: qty,
     unit: item.unit || 'pcs',
     balance_after: balanceAfter,
     reference_number: referenceNumber,
     party_name: partyName,
-    notes: notes || '',
+    notes: finalNotes,
     drive_id: targetDrive,
     created_by_email: actor.user_email,
     created_by_name: actor.user_name,
@@ -349,7 +382,7 @@ export const inventoryService = {
     return { data: enrichItemWithWoodSpecs(newItem), transaction: initialTransaction, error: null };
   },
 
-  async stockIn({ itemId, quantity, unitCost, referenceNumber, partyName, notes, driveId }) {
+  async stockIn({ itemId, quantity, unitCost, referenceNumber, partyName, notes, driveId, cft }) {
     const qty = parseFloat(quantity);
     if (isNaN(qty) || qty <= 0) {
       return { error: { message: 'Please enter a valid positive quantity for Stock In.' } };
@@ -379,6 +412,25 @@ export const inventoryService = {
 
     const actor = getActiveUserActor();
     const transList = getCachedTransactions();
+    const computedCft = cft !== undefined && cft !== null && cft !== '' ? Number(cft) : (() => {
+      if (!item || isPlywoodItem(item)) return undefined;
+      const l = Number(item.length) || 0;
+      const w = Number(item.width) || 0;
+      const rawT = Number(item.thickness) || 0;
+      if (l > 0 && w > 0 && rawT > 0) {
+        const tIn = (item.thickness_unit || 'mm') === 'mm' ? rawT / 25.4 : rawT;
+        return Number(((l * w * tIn * qty) / 144).toFixed(3));
+      }
+      return undefined;
+    })();
+    const specTag = item ? formatSpecsTag({
+      length: item.length,
+      width: item.width,
+      thickness: item.thickness,
+      thickness_unit: item.thickness_unit || 'mm',
+      cft: computedCft || 0
+    }) : '';
+    const finalNotes = specTag ? (notes ? `${notes} ${specTag}` : specTag) : (notes || '');
     const newTrans = {
       id: `t-${Date.now()}`,
       firm_id: effectiveFirmId,
@@ -386,12 +438,18 @@ export const inventoryService = {
       item_id: itemId,
       item_name: effectiveName,
       sku: effectiveSku,
+      category: item?.category || '',
+      length: item?.length,
+      width: item?.width,
+      thickness: item?.thickness,
+      thickness_unit: item?.thickness_unit || 'mm',
+      cft: computedCft,
       quantity: qty,
       unit: effectiveUnit,
       balance_after: newStock,
       reference_number: referenceNumber || `IN-${Date.now().toString().slice(-4)}`,
       party_name: partyName || 'Supplier',
-      notes: notes || '',
+      notes: finalNotes,
       drive_id: targetDrive,
       created_by_email: actor.user_email,
       created_by_name: actor.user_name,
@@ -712,10 +770,19 @@ export const inventoryService = {
       return { data: cached, error: null };
     }
     try {
-      const { data, error } = await supabase
+      let { data, error } = await supabase
         .from('stock_transactions')
-        .select('*, inventory_items(name, sku, unit, firm_id)')
+        .select('*, inventory_items(name, sku, unit, firm_id, category, description, length, width, thickness, cft, peace, sqft)')
         .order('transaction_date', { ascending: false });
+
+      if (error || !Array.isArray(data)) {
+        const fallbackRes = await supabase
+          .from('stock_transactions')
+          .select('*, inventory_items(name, sku, unit, firm_id)')
+          .order('transaction_date', { ascending: false });
+        data = fallbackRes.data;
+        error = fallbackRes.error;
+      }
 
       if (error || !Array.isArray(data)) {
         return { data: cached, error: null };
@@ -734,12 +801,20 @@ export const inventoryService = {
       });
       data.forEach(t => {
         if (!deletedIds.has(String(t.id))) {
+          const parsedNotes = parseSpecsFromDescription(t.notes);
+          const parsedItemDesc = parseSpecsFromDescription(t.inventory_items?.description);
           map.set(t.id, {
             ...t,
             firm_id: t.firm_id || t.inventory_items?.firm_id || 'shashwat_woods',
             item_name: t.item_name || t.inventory_items?.name || 'Stock Item',
             sku: t.sku || t.inventory_items?.sku || '',
-            unit: t.unit || t.inventory_items?.unit || 'pcs'
+            unit: t.unit || t.inventory_items?.unit || 'pcs',
+            category: t.category || t.inventory_items?.category || '',
+            length: t.length ?? t.inventory_items?.length ?? parsedNotes?.length ?? parsedItemDesc?.length,
+            width: t.width ?? t.inventory_items?.width ?? parsedNotes?.width ?? parsedItemDesc?.width,
+            thickness: t.thickness ?? t.inventory_items?.thickness ?? parsedNotes?.thickness ?? parsedItemDesc?.thickness,
+            thickness_unit: t.thickness_unit || parsedNotes?.thickness_unit || parsedItemDesc?.thickness_unit || 'mm',
+            cft: t.cft ?? parsedNotes?.cft
           });
         }
       });

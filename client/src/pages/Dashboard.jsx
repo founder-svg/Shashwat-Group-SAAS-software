@@ -23,7 +23,7 @@ import BossWorkMonitor from '../components/BossWorkMonitor';
 import { driveService } from '../services/driveService';
 import { excelExporter } from '../utils/excelExport';
 import { belongsToFirm } from '../utils/firmScope';
-import { isPlywoodItem } from '../utils/woodCalculator';
+import { isPlywoodItem, parseSpecsFromDescription } from '../utils/woodCalculator';
 
 export default function Dashboard({
   firm,
@@ -52,12 +52,22 @@ export default function Dashboard({
   // Multi-drive stats (strictly scoped to active firm)
   const driveStats = driveService.getMultiDriveStats(activeFirmId);
 
-  const findInventoryMatch = (t, list = inventory) => list.find(
-    (i) =>
-      (t.item_id && t.item_id === i.id) ||
-      (t.sku && i.sku && t.sku === i.sku) ||
-      (!t.item_id && !t.sku && t.item_name && i.name && t.item_name.toLowerCase() === i.name.toLowerCase())
-  );
+  const findInventoryMatch = (t, list = inventory) => {
+    if (!t || !Array.isArray(list)) return undefined;
+    if (t.item_id) {
+      const byId = list.find((i) => i.id && String(i.id) === String(t.item_id));
+      if (byId) return byId;
+    }
+    if (t.sku) {
+      const bySku = list.find((i) => i.sku && String(i.sku).trim() === String(t.sku).trim());
+      if (bySku) return bySku;
+    }
+    if (t.item_name) {
+      const matchesByName = list.filter((i) => i.name && i.name.toLowerCase() === t.item_name.toLowerCase());
+      if (matchesByName.length === 1) return matchesByName[0];
+    }
+    return undefined;
+  };
 
   const isPlywoodTransaction = (t) => {
     const matched = findInventoryMatch(t, inventory);
@@ -146,37 +156,79 @@ export default function Dashboard({
   });
 
   // Timber / Wood CFT helpers (strictly exclude Plywood items whose `cft` stores Sq.Ft)
-  const getPerPieceCft = (item) => {
-    if (!item || isPlywoodItem(item)) return 0;
-    const pcs = Number(item?.peace ?? item?.pieces ?? item?.current_stock ?? 1) || 1;
-    const savedCft = Number(item?.cft) || 0;
-    if (savedCft > 0) return savedCft / pcs;
-    const l = Number(item?.length) || 0;
-    const w = Number(item?.width) || 0;
-    const rawT = Number(item?.thickness) || 0;
+  // Uses full floating-point precision (l * w * tIn * qty) / 144 to avoid per-piece rounding drift
+  // (e.g. 0.611 * 4525 = 2764.77 instead of 5094.13).
+  const getExactDimCft = (record, qty) => {
+    if (!record || !(qty > 0)) return 0;
+    const l = Number(record?.length) || 0;
+    const w = Number(record?.width) || 0;
+    const rawT = Number(record?.thickness) || 0;
     if (l > 0 && w > 0 && rawT > 0) {
-      const tIn = item?.thickness_unit === 'mm' ? rawT / 25.4 : rawT;
-      return (l * w * tIn) / 144;
+      const tIn = (record?.thickness_unit || 'mm') === 'mm' ? rawT / 25.4 : rawT;
+      return (l * w * tIn * qty) / 144;
     }
     return 0;
   };
 
+  const getPerPieceCft = (item) => {
+    if (!item || isPlywoodItem(item)) return 0;
+    const exactOne = getExactDimCft(item, 1);
+    if (exactOne > 0) return exactOne;
+    const pcs = Number(item?.peace ?? item?.pieces ?? item?.current_stock ?? 1) || 1;
+    const savedCft = Number(item?.cft) || 0;
+    return savedCft > 0 ? savedCft / pcs : 0;
+  };
+
   const getItemCft = (item) => {
     if (!item || isPlywoodItem(item)) return 0;
-    const savedCft = Number(item?.cft) || 0;
-    if (savedCft > 0) return savedCft;
     const stock = Number(item?.current_stock ?? item?.peace ?? item?.pieces ?? 0) || 0;
-    return getPerPieceCft(item) * stock;
+    const exactDimCft = getExactDimCft(item, stock);
+    const savedCft = Number(item?.cft) || 0;
+    // Prefer exact dimensional calculation over rounded savedCft unless savedCft looks like a manual override (> 1 CFT diff)
+    if (exactDimCft > 0) {
+      if (savedCft > 0 && Math.abs(savedCft - exactDimCft) > 1) return savedCft;
+      return exactDimCft;
+    }
+    return savedCft > 0 ? savedCft : 0;
   };
 
   const getTransactionCft = (t) => {
     if (!t || isPlywoodTransaction(t)) return 0;
-    const explicit = Number(t?.cft) || 0;
-    if (explicit > 0) return explicit;
     const qty = Number(t?.quantity ?? t?.pieces ?? 0) || 0;
     if (qty <= 0) return 0;
+
+    // 1. Direct CFT saved on the transaction
+    const explicit = Number(t?.cft) || 0;
+    if (explicit > 0) return explicit;
+
+    // 2. Specs embedded in transaction notes (`[Specs: L × W × T | CFT]`)
+    const parsedNotes = parseSpecsFromDescription(t?.notes);
+    if (parsedNotes?.cft > 0) return Number(parsedNotes.cft);
+    if (parsedNotes) {
+      const fromNotes = getExactDimCft(parsedNotes, qty);
+      if (fromNotes > 0) return fromNotes;
+    }
+
+    // 3. Dimensions directly on the transaction or joined Supabase `inventory_items`
+    const fromTxDims = getExactDimCft(t, qty);
+    if (fromTxDims > 0) return fromTxDims;
+    if (t?.inventory_items) {
+      const joinedDesc = parseSpecsFromDescription(t.inventory_items.description);
+      const fromJoined = getExactDimCft({
+        ...t.inventory_items,
+        thickness_unit: t.thickness_unit || joinedDesc?.thickness_unit || 'mm'
+      }, qty);
+      if (fromJoined > 0) return fromJoined;
+    }
+
+    // 4. Strictly match by item_id or SKU (never blindly grab the first same-named item)
     const matched = findInventoryMatch(t, woodInventory);
-    return matched ? getPerPieceCft(matched) * qty : 0;
+    if (!matched) return 0;
+    const fromMatchedDims = getExactDimCft(matched, qty);
+    if (fromMatchedDims > 0) return fromMatchedDims;
+    const matchedPcs = Number(matched?.peace ?? matched?.pieces ?? matched?.current_stock ?? 1) || 1;
+    const matchedSaved = Number(matched?.cft) || 0;
+    return matchedSaved > 0 ? (matchedSaved / matchedPcs) * qty : 0;
   };
 
   // Plywood Sq.Ft helpers (kept strictly separate from Wood CFT)
@@ -204,6 +256,9 @@ export default function Dashboard({
     if (explicit > 0) return explicit;
     const qty = Number(t?.quantity ?? t?.pieces ?? 0) || 0;
     if (qty <= 0) return 0;
+    const l = Number(t?.length ?? t?.inventory_items?.length) || 0;
+    const w = Number(t?.width ?? t?.inventory_items?.width) || 0;
+    if (l > 0 && w > 0) return l * w * qty;
     const matched = findInventoryMatch(t, plywoodInventory);
     return matched ? getPerSheetSqft(matched) * qty : 0;
   };

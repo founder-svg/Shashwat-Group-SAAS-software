@@ -3,7 +3,7 @@
 !define APP_NAME "Shashwat Group CRM"
 !define APP_EXE "Shashwat Group CRM.exe"
 !define COMPANY_NAME "Shashwat Group"
-!define APP_VERSION "1.0.0"
+!define APP_VERSION "1.1.0"
 
 Name "${APP_NAME}"
 OutFile "dist-installer\Shashwat Group CRM Setup ${APP_VERSION}.exe"

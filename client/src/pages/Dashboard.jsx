@@ -104,10 +104,47 @@ export default function Dashboard({
     return s === 'on_delivery' || s.includes('route') || s.includes('transit') || s === 'dispatch';
   });
 
-  // Live Total CFT metrics across Inventory, Dispatches, Orders, and Vehicles
+  const getPerPieceCft = (item) => {
+    const pcs = Number(item?.peace ?? item?.pieces ?? item?.current_stock ?? 1) || 1;
+    const savedCft = Number(item?.cft) || 0;
+    if (savedCft > 0) return savedCft / pcs;
+    const l = Number(item?.length) || 0;
+    const w = Number(item?.width) || 0;
+    const rawT = Number(item?.thickness) || 0;
+    if (l > 0 && w > 0 && rawT > 0) {
+      const tIn = item?.thickness_unit === 'mm' ? rawT / 25.4 : rawT;
+      return (l * w * tIn) / 144;
+    }
+    return 0;
+  };
+
+  const getItemCft = (item) => {
+    const savedCft = Number(item?.cft) || 0;
+    if (savedCft > 0) return savedCft;
+    const stock = Number(item?.current_stock ?? item?.peace ?? item?.pieces ?? 0) || 0;
+    return getPerPieceCft(item) * stock;
+  };
+
+  const getTransactionCft = (t) => {
+    const explicit = Number(t?.cft) || 0;
+    if (explicit > 0) return explicit;
+    const qty = Number(t?.quantity ?? t?.pieces ?? 0) || 0;
+    if (qty <= 0) return 0;
+    const matched = cleanInventory.find(
+      (i) =>
+        (t.item_id && t.item_id === i.id) ||
+        (t.sku && i.sku && t.sku === i.sku) ||
+        (t.item_name && i.name && t.item_name.toLowerCase() === i.name.toLowerCase())
+    );
+    return matched ? getPerPieceCft(matched) * qty : 0;
+  };
+
+  // Live Total CFT metrics across Inventory, Stock In, Dispatches, Orders, and Vehicles
   const cftMetrics = useMemo(() => {
-    const inventoryCft = cleanInventory.reduce((sum, item) => sum + (Number(item.cft) || 0), 0);
-    const dispatchedCft = stockOutTransactions.reduce((sum, t) => sum + (Number(t.cft) || 0), 0);
+    const inventoryCft = cleanInventory.reduce((sum, item) => sum + getItemCft(item), 0);
+    const recordedInCft = stockInTransactions.reduce((sum, t) => sum + getTransactionCft(t), 0);
+    const dispatchedCft = stockOutTransactions.reduce((sum, t) => sum + getTransactionCft(t), 0);
+    const stockInCft = recordedInCft > 0 ? recordedInCft : inventoryCft + dispatchedCft;
     const firmChallans = (challans || []).filter(c => belongsToFirm(c, firm?.id));
     const firmOrders = (vendorOrders || []).filter(o => belongsToFirm(o, firm?.id));
     const pendingOrderCft = [...firmChallans, ...firmOrders].reduce((sum, r) => sum + (Number(r.cft) || 0), 0);
@@ -115,10 +152,11 @@ export default function Dashboard({
     return {
       totalCft: inventoryCft + vehicleCft,
       inventoryCft,
+      stockInCft,
       dispatchedCft,
       pendingOrderCft
     };
-  }, [cleanInventory, stockOutTransactions, challans, vendorOrders, cleanVehicles, firm?.id]);
+  }, [cleanInventory, stockInTransactions, stockOutTransactions, challans, vendorOrders, cleanVehicles, firm?.id]);
 
   // Latest stock movements for the live activity feed (newest first)
   const recentStockMovements = useMemo(
@@ -239,7 +277,8 @@ export default function Dashboard({
             <div>
               <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Total Stock In</p>
               <h3 className="text-2xl font-black text-emerald-700 mt-2">
-                +{totalStockInQty.toLocaleString()} <span className="text-xs font-semibold text-slate-500">{isAshapura ? 'Sheets' : 'CBM / Pcs'}</span>
+                +{isAshapura ? totalStockInQty.toLocaleString() : cftMetrics.stockInCft.toFixed(2)}{' '}
+                <span className="text-xs font-semibold text-slate-500">{isAshapura ? 'Sheets' : 'CFT'}</span>
               </h3>
             </div>
             <div className="p-2.5 bg-emerald-50 text-emerald-600 rounded-xl border border-emerald-100">
@@ -247,7 +286,7 @@ export default function Dashboard({
             </div>
           </div>
           <span className="text-[11px] text-slate-500 mt-3 pt-2 border-t border-slate-100 block">
-            Warehouse Material Purchases
+            {totalStockInQty.toLocaleString()} {isAshapura ? 'Sheets' : 'Pcs'} &bull; Warehouse Purchases
           </span>
         </div>
 
@@ -257,7 +296,8 @@ export default function Dashboard({
             <div>
               <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Total Dispatched</p>
               <h3 className="text-2xl font-black text-rose-700 mt-2">
-                -{totalStockOutQty.toLocaleString()} <span className="text-xs font-semibold text-slate-500">{isAshapura ? 'Sheets' : 'CBM / Pcs'}</span>
+                -{isAshapura ? totalStockOutQty.toLocaleString() : cftMetrics.dispatchedCft.toFixed(2)}{' '}
+                <span className="text-xs font-semibold text-slate-500">{isAshapura ? 'Sheets' : 'CFT'}</span>
               </h3>
             </div>
             <div className="p-2.5 bg-rose-50 text-rose-600 rounded-xl border border-rose-100">
@@ -265,7 +305,7 @@ export default function Dashboard({
             </div>
           </div>
           <span className="text-[11px] text-slate-500 mt-3 pt-2 border-t border-slate-100 block">
-            Customer Delivery Dispatches
+            {totalStockOutQty.toLocaleString()} {isAshapura ? 'Sheets' : 'Pcs'} &bull; Customer Dispatches
           </span>
         </div>
 
@@ -290,42 +330,7 @@ export default function Dashboard({
           </span>
         </div>
 
-        {/* KPI: TOTAL PEACE / PIECES IN STOCK */}
-        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between">
-          <div className="flex justify-between items-start">
-            <div>
-              <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Total Pieces</p>
-              <h3 className="text-2xl font-black text-slate-900 mt-2">
-                {cleanInventory.reduce((sum, item) => sum + Number(item.peace || 0), 0)} <span className="text-xs font-semibold text-slate-500">Peace</span>
-              </h3>
-            </div>
-            <div className="p-2.5 bg-emerald-50 text-emerald-600 rounded-xl border border-emerald-100">
-              <Sparkles className="w-4 h-4" />
-            </div>
-          </div>
-          <span className="text-[10px] text-emerald-600">{cleanInventory.length} products contributing</span>
-        </div>
-
-        {/* KPI 4: FLEET VEHICLES & LOGISTICS */}
-        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between">
-          <div className="flex justify-between items-start">
-            <div>
-              <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Fleet Logistics</p>
-              <h3 className="text-2xl font-black text-slate-900 mt-2">
-                {cleanVehicles.length} <span className="text-xs font-semibold text-slate-500">Registered</span>
-              </h3>
-            </div>
-            <div className="p-2.5 bg-indigo-50 text-indigo-600 rounded-xl border border-indigo-100">
-              <Truck className="w-5 h-5" />
-            </div>
-          </div>
-          <span className="text-[11px] text-slate-500 mt-3 pt-2 border-t border-slate-100 block flex items-center justify-between">
-            <span className="text-emerald-600 font-bold">{availableVehicles.length} Ready</span>
-            <span className="text-blue-600 font-bold">{onRouteVehicles.length} In Transit</span>
-          </span>
-        </div>
-
-        {/* KPI 5: TOTAL CFT VOLUME */}
+        {/* KPI 4: TOTAL CFT VOLUME */}
         <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between">
           <div className="flex justify-between items-start">
             <div>
@@ -341,6 +346,25 @@ export default function Dashboard({
           </div>
           <span className="text-[11px] text-slate-500 mt-3 pt-2 border-t border-slate-100 block">
             Inv: {cftMetrics.inventoryCft.toFixed(1)} &bull; Out: {cftMetrics.dispatchedCft.toFixed(1)} &bull; Orders: {cftMetrics.pendingOrderCft.toFixed(1)}
+          </span>
+        </div>
+
+        {/* KPI 5: FLEET VEHICLES & LOGISTICS */}
+        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between">
+          <div className="flex justify-between items-start">
+            <div>
+              <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Fleet Logistics</p>
+              <h3 className="text-2xl font-black text-slate-900 mt-2">
+                {cleanVehicles.length} <span className="text-xs font-semibold text-slate-500">Registered</span>
+              </h3>
+            </div>
+            <div className="p-2.5 bg-indigo-50 text-indigo-600 rounded-xl border border-indigo-100">
+              <Truck className="w-5 h-5" />
+            </div>
+          </div>
+          <span className="text-[11px] text-slate-500 mt-3 pt-2 border-t border-slate-100 block flex items-center justify-between">
+            <span className="text-emerald-600 font-bold">{availableVehicles.length} Ready</span>
+            <span className="text-blue-600 font-bold">{onRouteVehicles.length} In Transit</span>
           </span>
         </div>
       </div>
@@ -390,7 +414,9 @@ export default function Dashboard({
                     </p>
                     <p className="text-xs font-black font-mono text-slate-900">
                       {isIn ? '+' : '-'}{Number(t.quantity || 0)} <span className="text-slate-500 font-bold">{t.unit || 'pcs'}</span>
-                      {t.pieces ? <span className="text-slate-500 font-bold"> • {t.pieces} pcs</span> : null}
+                      {getTransactionCft(t) > 0 && (
+                        <span className="text-amber-700 font-bold"> &bull; {getTransactionCft(t).toFixed(2)} CFT</span>
+                      )}
                     </p>
                   </div>
                   <div className="flex items-center gap-3 text-[11px] text-slate-500">

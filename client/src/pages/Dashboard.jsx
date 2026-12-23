@@ -76,7 +76,9 @@ export default function Dashboard({
 
   const cleanTransactions = useMemo(
     () => transactions.filter((t) => {
-      if (!belongsToFirm(t, activeFirmId)) return false;
+      const matched = findInventoryMatch(t, inventory);
+      const effectiveFirmRecord = t?.firm_id ? t : (matched?.firm_id ? matched : t);
+      if (!belongsToFirm(effectiveFirmRecord, activeFirmId)) return false;
       return isAshapura ? true : !isPlywoodTransaction(t);
     }),
     [transactions, inventory, activeFirmId, isAshapura]

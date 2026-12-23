@@ -23,6 +23,7 @@ import BossWorkMonitor from '../components/BossWorkMonitor';
 import { driveService } from '../services/driveService';
 import { excelExporter } from '../utils/excelExport';
 import { belongsToFirm } from '../utils/firmScope';
+import { isPlywoodItem } from '../utils/woodCalculator';
 
 export default function Dashboard({
   firm,
@@ -46,24 +47,62 @@ export default function Dashboard({
 }) {
   const [showDashboardWhatsApp, setShowDashboardWhatsApp] = useState(false);
   const isAshapura = firm?.id === 'shashwat_ashapura_woods' || firm?.name?.toLowerCase().includes('ashapura');
+  const activeFirmId = firm?.id || (isAshapura ? 'shashwat_ashapura_woods' : 'shashwat_woods');
 
-  // Multi-drive stats
-  const driveStats = driveService.getMultiDriveStats();
+  // Multi-drive stats (strictly scoped to active firm)
+  const driveStats = driveService.getMultiDriveStats(activeFirmId);
 
-  // Filter all records strictly by active firm (Timber vs Plywood)
-  const cleanTransactions = transactions.filter(t => belongsToFirm(t, firm?.id));
-  const cleanVehicles = vehicles.filter(v => belongsToFirm(v, firm?.id));
-  const cleanInventory = inventory.filter(i => belongsToFirm(i, firm?.id));
-  const cleanInvoices = invoices.filter(i => belongsToFirm(i, firm?.id));
+  const findInventoryMatch = (t, list = inventory) => list.find(
+    (i) =>
+      (t.item_id && t.item_id === i.id) ||
+      (t.sku && i.sku && t.sku === i.sku) ||
+      (!t.item_id && !t.sku && t.item_name && i.name && t.item_name.toLowerCase() === i.name.toLowerCase())
+  );
+
+  const isPlywoodTransaction = (t) => {
+    const matched = findInventoryMatch(t, inventory);
+    if (matched) return isPlywoodItem(matched);
+    return isPlywoodItem({ category: t?.category, name: t?.item_name, unit: t?.unit });
+  };
+
+  // Filter all records strictly by active firm AND material division (Timber vs Plywood)
+  const cleanInventory = useMemo(
+    () => inventory.filter((i) => {
+      if (!belongsToFirm(i, activeFirmId)) return false;
+      return isAshapura ? true : !isPlywoodItem(i);
+    }),
+    [inventory, activeFirmId, isAshapura]
+  );
+
+  const cleanTransactions = useMemo(
+    () => transactions.filter((t) => {
+      if (!belongsToFirm(t, activeFirmId)) return false;
+      return isAshapura ? true : !isPlywoodTransaction(t);
+    }),
+    [transactions, inventory, activeFirmId, isAshapura]
+  );
+
+  const cleanVehicles = vehicles.filter(v => belongsToFirm(v, activeFirmId));
+  const cleanInvoices = invoices.filter(i => belongsToFirm(i, activeFirmId));
+
+  // Separate Plywood (Sheets / Sq.Ft) and Wood (Pcs / CFT) strictly so they are NEVER added together
+  const plywoodInventory = useMemo(() => cleanInventory.filter(isPlywoodItem), [cleanInventory]);
+  const woodInventory = useMemo(() => cleanInventory.filter(i => !isPlywoodItem(i)), [cleanInventory]);
+
+  const activeInventoryPool = isAshapura ? plywoodInventory : woodInventory;
+  const activeTransactionsPool = useMemo(
+    () => cleanTransactions.filter((t) => (isAshapura ? isPlywoodTransaction(t) : !isPlywoodTransaction(t))),
+    [cleanTransactions, isAshapura]
+  );
 
   // Stock movements (robust: case-insensitive type + numeric coercion)
   const stockInTransactions = useMemo(
-    () => cleanTransactions.filter((t) => String(t?.transaction_type || '').toUpperCase() === 'STOCK_IN'),
-    [cleanTransactions]
+    () => activeTransactionsPool.filter((t) => String(t?.transaction_type || '').toUpperCase() === 'STOCK_IN'),
+    [activeTransactionsPool]
   );
   const stockOutTransactions = useMemo(
-    () => cleanTransactions.filter((t) => String(t?.transaction_type || '').toUpperCase() === 'STOCK_OUT'),
-    [cleanTransactions]
+    () => activeTransactionsPool.filter((t) => String(t?.transaction_type || '').toUpperCase() === 'STOCK_OUT'),
+    [activeTransactionsPool]
   );
 
   const totalStockOutQty = useMemo(
@@ -75,7 +114,7 @@ export default function Dashboard({
   // was added directly on the item before transaction tracking was enabled.
   const totalStockInQty = useMemo(() => {
     const recordedIn = stockInTransactions.reduce((acc, t) => acc + (Number(t?.quantity) || 0), 0);
-    const untrackedOpeningIn = cleanInventory.reduce((acc, item) => {
+    const untrackedOpeningIn = activeInventoryPool.reduce((acc, item) => {
       const hasInTrans = stockInTransactions.some(
         (t) =>
           (t.item_id && t.item_id === item.id) ||
@@ -95,16 +134,18 @@ export default function Dashboard({
       return acc + opening;
     }, 0);
     return recordedIn + untrackedOpeningIn;
-  }, [stockInTransactions, stockOutTransactions, cleanInventory]);
+  }, [stockInTransactions, stockOutTransactions, activeInventoryPool]);
 
-  const lowStockItems = cleanInventory.filter(i => Number(i.current_stock ?? i.quantity ?? 0) <= Number(i.min_reorder_level ?? 25));
+  const lowStockItems = activeInventoryPool.filter(i => Number(i.current_stock ?? i.quantity ?? 0) <= Number(i.min_reorder_level ?? 25));
   const availableVehicles = cleanVehicles.filter(v => (v.status || '').toLowerCase() === 'available');
   const onRouteVehicles = cleanVehicles.filter(v => {
     const s = (v.status || '').toLowerCase();
     return s === 'on_delivery' || s.includes('route') || s.includes('transit') || s === 'dispatch';
   });
 
+  // Timber / Wood CFT helpers (strictly exclude Plywood items whose `cft` stores Sq.Ft)
   const getPerPieceCft = (item) => {
+    if (!item || isPlywoodItem(item)) return 0;
     const pcs = Number(item?.peace ?? item?.pieces ?? item?.current_stock ?? 1) || 1;
     const savedCft = Number(item?.cft) || 0;
     if (savedCft > 0) return savedCft / pcs;
@@ -119,6 +160,7 @@ export default function Dashboard({
   };
 
   const getItemCft = (item) => {
+    if (!item || isPlywoodItem(item)) return 0;
     const savedCft = Number(item?.cft) || 0;
     if (savedCft > 0) return savedCft;
     const stock = Number(item?.current_stock ?? item?.peace ?? item?.pieces ?? 0) || 0;
@@ -126,44 +168,97 @@ export default function Dashboard({
   };
 
   const getTransactionCft = (t) => {
+    if (!t || isPlywoodTransaction(t)) return 0;
     const explicit = Number(t?.cft) || 0;
     if (explicit > 0) return explicit;
     const qty = Number(t?.quantity ?? t?.pieces ?? 0) || 0;
     if (qty <= 0) return 0;
-    const matched = cleanInventory.find(
-      (i) =>
-        (t.item_id && t.item_id === i.id) ||
-        (t.sku && i.sku && t.sku === i.sku) ||
-        (t.item_name && i.name && t.item_name.toLowerCase() === i.name.toLowerCase())
-    );
+    const matched = findInventoryMatch(t, woodInventory);
     return matched ? getPerPieceCft(matched) * qty : 0;
   };
 
-  // Live Total CFT metrics across Inventory, Stock In, Dispatches, Orders, and Vehicles
+  // Plywood Sq.Ft helpers (kept strictly separate from Wood CFT)
+  const getPerSheetSqft = (item) => {
+    if (!item || !isPlywoodItem(item)) return 0;
+    const sheets = Number(item?.peace ?? item?.pieces ?? item?.current_stock ?? 1) || 1;
+    const savedSqft = Number(item?.sqft) || Number(item?.cft) || 0;
+    if (savedSqft > 0) return savedSqft / sheets;
+    const l = Number(item?.length) || 0;
+    const w = Number(item?.width) || 0;
+    return l > 0 && w > 0 ? l * w : 0;
+  };
+
+  const getItemSqft = (item) => {
+    if (!item || !isPlywoodItem(item)) return 0;
+    const savedSqft = Number(item?.sqft) || Number(item?.cft) || 0;
+    if (savedSqft > 0) return savedSqft;
+    const sheets = Number(item?.current_stock ?? item?.peace ?? item?.pieces ?? 0) || 0;
+    return getPerSheetSqft(item) * sheets;
+  };
+
+  const getTransactionSqft = (t) => {
+    if (!t || !isPlywoodTransaction(t)) return 0;
+    const explicit = Number(t?.sqft) || Number(t?.cft) || 0;
+    if (explicit > 0) return explicit;
+    const qty = Number(t?.quantity ?? t?.pieces ?? 0) || 0;
+    if (qty <= 0) return 0;
+    const matched = findInventoryMatch(t, plywoodInventory);
+    return matched ? getPerSheetSqft(matched) * qty : 0;
+  };
+
+  // Live Timber CFT metrics (NO Plywood Sq.Ft mixed in, NO vehicle CFT double-counted)
   const cftMetrics = useMemo(() => {
-    const inventoryCft = cleanInventory.reduce((sum, item) => sum + getItemCft(item), 0);
-    const recordedInCft = stockInTransactions.reduce((sum, t) => sum + getTransactionCft(t), 0);
-    const dispatchedCft = stockOutTransactions.reduce((sum, t) => sum + getTransactionCft(t), 0);
+    const woodInTx = cleanTransactions.filter(
+      (t) => !isPlywoodTransaction(t) && String(t?.transaction_type || '').toUpperCase() === 'STOCK_IN'
+    );
+    const woodOutTx = cleanTransactions.filter(
+      (t) => !isPlywoodTransaction(t) && String(t?.transaction_type || '').toUpperCase() === 'STOCK_OUT'
+    );
+    const inventoryCft = woodInventory.reduce((sum, item) => sum + getItemCft(item), 0);
+    const recordedInCft = woodInTx.reduce((sum, t) => sum + getTransactionCft(t), 0);
+    const dispatchedCft = woodOutTx.reduce((sum, t) => sum + getTransactionCft(t), 0);
     const stockInCft = recordedInCft > 0 ? recordedInCft : inventoryCft + dispatchedCft;
-    const firmChallans = (challans || []).filter(c => belongsToFirm(c, firm?.id));
-    const firmOrders = (vendorOrders || []).filter(o => belongsToFirm(o, firm?.id));
+    const firmChallans = (challans || []).filter(c => belongsToFirm(c, activeFirmId) && !isPlywoodItem(c));
+    const firmOrders = (vendorOrders || []).filter(o => belongsToFirm(o, activeFirmId) && !isPlywoodItem(o));
     const pendingOrderCft = [...firmChallans, ...firmOrders].reduce((sum, r) => sum + (Number(r.cft) || 0), 0);
     const vehicleCft = cleanVehicles.reduce((sum, v) => sum + (Number(v.cft) || 0), 0);
     return {
-      totalCft: inventoryCft + vehicleCft,
+      totalCft: inventoryCft,
       inventoryCft,
       stockInCft,
       dispatchedCft,
-      pendingOrderCft
+      pendingOrderCft,
+      vehicleCft
     };
-  }, [cleanInventory, stockInTransactions, stockOutTransactions, challans, vendorOrders, cleanVehicles, firm?.id]);
+  }, [woodInventory, cleanTransactions, challans, vendorOrders, cleanVehicles, activeFirmId]);
 
-  // Latest stock movements for the live activity feed (newest first)
+  // Live Plywood Sq.Ft metrics (strictly separate from Timber CFT)
+  const plywoodMetrics = useMemo(() => {
+    const plyInTx = cleanTransactions.filter(
+      (t) => isPlywoodTransaction(t) && String(t?.transaction_type || '').toUpperCase() === 'STOCK_IN'
+    );
+    const plyOutTx = cleanTransactions.filter(
+      (t) => isPlywoodTransaction(t) && String(t?.transaction_type || '').toUpperCase() === 'STOCK_OUT'
+    );
+    const inventorySqft = plywoodInventory.reduce((sum, item) => sum + getItemSqft(item), 0);
+    const recordedInSqft = plyInTx.reduce((sum, t) => sum + getTransactionSqft(t), 0);
+    const dispatchedSqft = plyOutTx.reduce((sum, t) => sum + getTransactionSqft(t), 0);
+    const stockInSqft = recordedInSqft > 0 ? recordedInSqft : inventorySqft + dispatchedSqft;
+    const totalSheets = plywoodInventory.reduce((sum, item) => sum + (Number(item?.current_stock ?? item?.peace ?? item?.pieces ?? 0) || 0), 0);
+    return {
+      inventorySqft,
+      stockInSqft,
+      dispatchedSqft,
+      totalSheets
+    };
+  }, [plywoodInventory, cleanTransactions]);
+
+  // Latest stock movements for the live activity feed (newest first, strictly scoped to active division)
   const recentStockMovements = useMemo(
-    () => [...cleanTransactions]
+    () => [...activeTransactionsPool]
       .sort((a, b) => new Date(b.created_at || b.transaction_date || 0) - new Date(a.created_at || a.transaction_date || 0))
       .slice(0, 8),
-    [cleanTransactions]
+    [activeTransactionsPool]
   );
 
   const formatDashboardTime = (iso) => {
@@ -277,8 +372,8 @@ export default function Dashboard({
             <div>
               <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Total Stock In</p>
               <h3 className="text-2xl font-black text-emerald-700 mt-2">
-                +{isAshapura ? totalStockInQty.toLocaleString() : cftMetrics.stockInCft.toFixed(2)}{' '}
-                <span className="text-xs font-semibold text-slate-500">{isAshapura ? 'Sheets' : 'CFT'}</span>
+                +{isAshapura ? plywoodMetrics.stockInSqft.toFixed(2) : cftMetrics.stockInCft.toFixed(2)}{' '}
+                <span className="text-xs font-semibold text-slate-500">{isAshapura ? 'Sq.Ft' : 'CFT'}</span>
               </h3>
             </div>
             <div className="p-2.5 bg-emerald-50 text-emerald-600 rounded-xl border border-emerald-100">
@@ -286,7 +381,7 @@ export default function Dashboard({
             </div>
           </div>
           <span className="text-[11px] text-slate-500 mt-3 pt-2 border-t border-slate-100 block">
-            {totalStockInQty.toLocaleString()} {isAshapura ? 'Sheets' : 'Pcs'} &bull; Warehouse Purchases
+            {totalStockInQty.toLocaleString()} {isAshapura ? 'Sheets' : 'Pcs'} &bull; {isAshapura ? 'Plywood Inward' : 'Timber Purchases'}
           </span>
         </div>
 
@@ -296,8 +391,8 @@ export default function Dashboard({
             <div>
               <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Total Dispatched</p>
               <h3 className="text-2xl font-black text-rose-700 mt-2">
-                -{isAshapura ? totalStockOutQty.toLocaleString() : cftMetrics.dispatchedCft.toFixed(2)}{' '}
-                <span className="text-xs font-semibold text-slate-500">{isAshapura ? 'Sheets' : 'CFT'}</span>
+                -{isAshapura ? plywoodMetrics.dispatchedSqft.toFixed(2) : cftMetrics.dispatchedCft.toFixed(2)}{' '}
+                <span className="text-xs font-semibold text-slate-500">{isAshapura ? 'Sq.Ft' : 'CFT'}</span>
               </h3>
             </div>
             <div className="p-2.5 bg-rose-50 text-rose-600 rounded-xl border border-rose-100">
@@ -305,7 +400,7 @@ export default function Dashboard({
             </div>
           </div>
           <span className="text-[11px] text-slate-500 mt-3 pt-2 border-t border-slate-100 block">
-            {totalStockOutQty.toLocaleString()} {isAshapura ? 'Sheets' : 'Pcs'} &bull; Customer Dispatches
+            {totalStockOutQty.toLocaleString()} {isAshapura ? 'Sheets' : 'Pcs'} &bull; {isAshapura ? 'Plywood Dispatches' : 'Customer Dispatches'}
           </span>
         </div>
 
@@ -315,7 +410,7 @@ export default function Dashboard({
             <div>
               <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Inventory Catalog</p>
               <h3 className="text-2xl font-black text-slate-900 mt-2">
-                {cleanInventory.length} <span className="text-xs font-semibold text-slate-500">Products</span>
+                {activeInventoryPool.length} <span className="text-xs font-semibold text-slate-500">Products</span>
               </h3>
             </div>
             <div className="p-2.5 bg-blue-50 text-blue-600 rounded-xl border border-blue-100">
@@ -330,14 +425,18 @@ export default function Dashboard({
           </span>
         </div>
 
-        {/* KPI 4: TOTAL CFT VOLUME */}
+        {/* KPI 4: TOTAL CFT VOLUME (WOODS) / TOTAL SQ.FT VOLUME (PLYWOOD) */}
         <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between">
           <div className="flex justify-between items-start">
             <div>
-              <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Total CFT Volume</p>
+              <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                {isAshapura ? 'Total Plywood Sq.Ft' : 'Total CFT Volume'}
+              </p>
               <h3 className="text-2xl font-black text-amber-700 mt-2">
-                {cftMetrics.totalCft.toLocaleString('en-IN', { maximumFractionDigits: 2 })}{' '}
-                <span className="text-xs font-semibold text-slate-500">CFT</span>
+                {isAshapura
+                  ? plywoodMetrics.inventorySqft.toLocaleString('en-IN', { maximumFractionDigits: 2 })
+                  : cftMetrics.totalCft.toLocaleString('en-IN', { maximumFractionDigits: 2 })}{' '}
+                <span className="text-xs font-semibold text-slate-500">{isAshapura ? 'Sq.Ft' : 'CFT'}</span>
               </h3>
             </div>
             <div className="p-2.5 bg-amber-50 text-amber-600 rounded-xl border border-amber-100">
@@ -345,7 +444,9 @@ export default function Dashboard({
             </div>
           </div>
           <span className="text-[11px] text-slate-500 mt-3 pt-2 border-t border-slate-100 block">
-            Inv: {cftMetrics.inventoryCft.toFixed(1)} &bull; Out: {cftMetrics.dispatchedCft.toFixed(1)} &bull; Orders: {cftMetrics.pendingOrderCft.toFixed(1)}
+            {isAshapura
+              ? `Sheets: ${plywoodMetrics.totalSheets.toLocaleString()} • Out: ${plywoodMetrics.dispatchedSqft.toFixed(1)} Sq.Ft`
+              : `Inv: ${cftMetrics.inventoryCft.toFixed(1)} • Out: ${cftMetrics.dispatchedCft.toFixed(1)} • Orders: ${cftMetrics.pendingOrderCft.toFixed(1)}${cftMetrics.vehicleCft > 0 ? ` • Fleet: ${cftMetrics.vehicleCft.toFixed(1)}` : ''}`}
           </span>
         </div>
 
@@ -413,10 +514,14 @@ export default function Dashboard({
                       {t.item_name || t.inventory_items?.name || 'Stock Material'}
                     </p>
                     <p className="text-xs font-black font-mono text-slate-900">
-                      {isIn ? '+' : '-'}{Number(t.quantity || 0)} <span className="text-slate-500 font-bold">{t.unit || 'pcs'}</span>
-                      {getTransactionCft(t) > 0 && (
-                        <span className="text-amber-700 font-bold"> &bull; {getTransactionCft(t).toFixed(2)} CFT</span>
-                      )}
+                      {isIn ? '+' : '-'}{Number(t.quantity || 0)} <span className="text-slate-500 font-bold">{t.unit || (isPlywoodTransaction(t) ? 'Sheets' : 'Pcs')}</span>
+                      {isPlywoodTransaction(t)
+                        ? (getTransactionSqft(t) > 0 && (
+                            <span className="text-amber-700 font-bold"> &bull; {getTransactionSqft(t).toFixed(2)} Sq.Ft</span>
+                          ))
+                        : (getTransactionCft(t) > 0 && (
+                            <span className="text-amber-700 font-bold"> &bull; {getTransactionCft(t).toFixed(2)} CFT</span>
+                          ))}
                     </p>
                   </div>
                   <div className="flex items-center gap-3 text-[11px] text-slate-500">
@@ -591,7 +696,7 @@ export default function Dashboard({
             invoices: cleanInvoices,
             totalStockInQty,
             totalStockOutQty,
-            inventory: cleanInventory,
+            inventory: activeInventoryPool,
             vehicles: cleanVehicles
           }}
         />

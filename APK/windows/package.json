@@ -17,12 +17,19 @@
   "build": {
     "appId": "com.shashwatgroup.crm",
     "productName": "Shashwat Group CRM",
+    "files": [
+      "main.js",
+      "package.json",
+      "assets/**/*",
+      "app-dist/**/*"
+    ],
     "directories": {
       "output": "dist-installer"
     },
     "win": {
       "target": "nsis",
-      "icon": "assets/icon.ico"
+      "icon": "assets/icon.ico",
+      "requestedExecutionLevel": "asInvoker"
     },
     "nsis": {
       "oneClick": false,

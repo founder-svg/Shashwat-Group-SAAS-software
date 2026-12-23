@@ -1,0 +1,15 @@
+============================================================
+SHASHWAT GROUP CRM - WINDOWS 10 / 11 INSTALLATION GUIDE
+============================================================
+
+1. Extract this ZIP folder completely onto the customer's Windows PC.
+2. Double-click "Shashwat Group CRM Setup 1.0.0.exe".
+3. Choose installation folder (or keep default) and click Install.
+4. Once finished:
+   - A Desktop Shortcut named "Shashwat Group CRM" is created automatically.
+   - The Desktop & Start Menu shortcuts display the official SW logo icon.
+   - Launch "Shashwat Group CRM" to open the live software (includes offline fallback).
+
+Portable Option:
+- You can also run "Shashwat-Group-CRM-Portable\Shashwat Group CRM.exe" directly without installing.
+============================================================

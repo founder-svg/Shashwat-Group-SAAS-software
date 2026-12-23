@@ -54,3 +54,9 @@ Thumbs.db
 JULES_REPORT.md
 
 client/client/
+
+# Desktop installer build artifacts
+APK/windows/dist-installer/
+APK/windows/release/
+APK/windows/app-dist/
+*.zip

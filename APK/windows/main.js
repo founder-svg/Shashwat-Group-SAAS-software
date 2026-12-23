@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu } = require('electron');
+const { app, BrowserWindow, Menu, shell } = require('electron');
 const path = require('path');
 
 let mainWindow;
@@ -20,11 +20,32 @@ function createWindow() {
   // Remove default menu for a clean enterprise dashboard feel
   Menu.setApplicationMenu(null);
 
+  // Open external WhatsApp / Drive / mailto links in default Windows browser
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (
+      url.startsWith('https://api.whatsapp.com') ||
+      url.startsWith('https://wa.me') ||
+      url.startsWith('mailto:') ||
+      url.startsWith('https://drive.google.com')
+    ) {
+      shell.openExternal(url);
+      return { action: 'deny' };
+    }
+    return { action: 'allow' };
+  });
+
+  const fallbackHtml = path.join(__dirname, 'app-dist', 'index.html');
+  mainWindow.webContents.on('did-fail-load', (_event, errorCode, _desc, validatedURL) => {
+    if (errorCode !== -3 && validatedURL && !validatedURL.startsWith('file://')) {
+      mainWindow.loadFile(fallbackHtml).catch(() => {});
+    }
+  });
+
   // Load the live deployed CRM (custom domain on GitHub Pages)
   const productionUrl = 'https://www.shashwatgroupcrm.online';
   mainWindow.loadURL(productionUrl).catch(() => {
-    // Fallback to local built index.html if offline
-    mainWindow.loadFile(path.join(__dirname, '../../client/dist/index.html'));
+    // Fallback to bundled offline build if offline
+    mainWindow.loadFile(fallbackHtml).catch(() => {});
   });
 
   mainWindow.on('closed', () => {

@@ -206,28 +206,30 @@ export const authService = {
       let merged = Array.from(map.values()).filter(
         (u) => u && !revoked.has(String(u.email || '').toLowerCase())
       );
-      // Tombstone filter: accounts previously synced to the cloud but now
-      // absent from it were deleted on another device - drop them here too
-      // instead of resurrecting them (and never backfill them back).
+      // Tombstone filter: ONLY apply when the cloud table actually has rows
+      // (data.length > 0), so an empty/reset cloud table never wipes valid
+      // local accounts. Also never tombstone-delete the primary HQ Boss account.
       const cloudEmailsEarly = new Set((data || []).map((ru) => String(ru.email || '').toLowerCase()));
-      const tombstoned = new Set(
-        Array.from(getCloudSyncedEmails()).filter((e) => !cloudEmailsEarly.has(e))
-      );
-      if (tombstoned.size > 0) {
-        merged = merged.filter((u) => !tombstoned.has(String(u.email || '').toLowerCase()));
+      if (cloudEmailsEarly.size > 0) {
+        const tombstoned = new Set(
+          Array.from(getCloudSyncedEmails()).filter(
+            (e) => e && e !== 'info@shashwatashapurawoods.com' && !cloudEmailsEarly.has(e)
+          )
+        );
+        if (tombstoned.size > 0) {
+          merged = merged.filter((u) => !tombstoned.has(String(u.email || '').toLowerCase()));
+        }
       }
       localStorage.setItem(REGISTERED_USERS_KEY, JSON.stringify(merged));
-      // Self-healing backfill: push local-only accounts (created before the
-      // cloud table existed, or whose first cloud save failed) so the same
-      // login works on other devices/browsers. Guard: never re-push accounts
-      // that were previously synced but are now absent from the cloud (they
-      // were deleted on another device - the synced-emails set remembers them).
+      // Self-healing backfill: push non-revoked local accounts absent from
+      // the cloud so logins stay synced across devices (if cloud was empty,
+      // re-sync all local accounts back up).
       const cloudEmails = new Set((data || []).map((ru) => String(ru.email || '').toLowerCase()));
       const previouslySynced = getCloudSyncedEmails();
       cloudEmails.forEach((e) => markUserCloudSynced(e));
       merged.forEach((u) => {
         const em = String(u?.email || '').toLowerCase();
-        if (u && em && !cloudEmails.has(em) && !previouslySynced.has(em)) {
+        if (u && em && !cloudEmails.has(em) && (cloudEmails.size === 0 || !previouslySynced.has(em))) {
           this.saveUserToCloud(u).catch(() => {});
         }
       });

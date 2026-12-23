@@ -720,12 +720,11 @@ export default function App() {
       localStorage.removeItem('shashwat_deleted_invoice_ids');
       localStorage.removeItem('shashwat_deleted_vehicle_ids');
       localStorage.removeItem('shashwat_deleted_pending_ids');
-      localStorage.removeItem('shashwat_registered_users');
-      localStorage.removeItem('shashwat_cloud_synced_user_emails');
-      localStorage.removeItem('shashwat_revoked_users');
-      localStorage.removeItem('shashwat_remembered_login_email');
+      // NOTE: Preserve user login accounts (shashwat_registered_users,
+      // shashwat_cloud_synced_user_emails, shashwat_revoked_users, crm_users)
+      // during Factory Reset so staff & boss accounts are never wiped.
 
-      // 2. If Supabase cloud database is connected, delete remote rows (preserving system config)
+      // 2. If Supabase cloud database is connected, delete remote operational rows (preserving system config & user accounts)
       if (isConfigured && supabase) {
         try {
           await supabase.from('invoice_items').delete().neq('id', '00000000-0000-0000-0000-000000000000');
@@ -736,7 +735,6 @@ export default function App() {
           await supabase.from('drive_files').delete().neq('id', '00000000-0000-0000-0000-000000000000');
           await supabase.from('pending_orders_sync').delete().neq('record_type', 'system_config');
           await supabase.from('work_activity_logs').delete().neq('id', '00000000-0000-0000-0000-000000000000');
-          await supabase.from('crm_users').delete().neq('id', '__factory_reset_none__');
           await supabase.from('wood_categories').delete().neq('id', '__factory_reset_none__');
         } catch (dbErr) {
           console.warn('Database clear notice:', dbErr);

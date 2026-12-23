@@ -299,7 +299,7 @@ export const inventoryService = {
       created_by_email: actor.user_email,
       created_by_name: actor.user_name,
       created_by_role: actor.user_role,
-      id: `local-${Date.now()}`
+      id: `local-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
     };
     items.push(newItem);
     saveCachedItems(items);

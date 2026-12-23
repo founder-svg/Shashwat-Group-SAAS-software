@@ -306,7 +306,7 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
   // --------------------------------------------------------------------------
   // SUBMIT HANDLERS
   // --------------------------------------------------------------------------
-  const handleCreateSubmit = (e) => {
+  const handleCreateSubmit = async (e) => {
     e.preventDefault();
     const validLines = productLines.filter((l) => (l.name || '').trim());
     if (validLines.length === 0) {
@@ -319,7 +319,8 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
     const finalUnit = unit || (isPly ? 'Sheet' : 'Peace');
     woodCategoryService.ensureCategoryExists(finalCategory, isPly ? 'plywood' : 'wood');
 
-    validLines.forEach((line, idx) => {
+    for (let idx = 0; idx < validLines.length; idx += 1) {
+      const line = validLines[idx];
       const m = computeLineMetrics(line, isPly);
       const finalSku = (line.sku || '').trim() || `${isAshapura && isPly ? 'SAW-PLY' : isAshapura ? 'SAW-WD' : 'SW-WD'}-${Math.floor(1000 + Math.random() * 9000)}-${idx + 1}`;
       let peaceCount = m.pcs;
@@ -333,7 +334,7 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
         ? `[Plywood: ${m.l}ft × ${m.w}ft × ${m.t}${m.tUnit} | ${m.sqft} Sq.Ft | ${peaceCount} Peace] `
         : `[Specs: ${m.l}L × ${m.w}W × ${m.t}${m.tUnit} | ${finalCft} CFT] `;
 
-      onAddItem({
+      await onAddItem({
         sku: finalSku,
         name: line.name.trim(),
         firm_id: firm?.id || 'shashwat_woods',
@@ -359,7 +360,7 @@ export default function ProductManagement({ firm, inventory = [], onAddItem, onU
         tally_sections: idx === 0 ? tallySections : [],
         tally_date: '21/11/2026'
       });
-    });
+    }
 
     setCustomCategoryMode(false);
     setIsManualCft(false);

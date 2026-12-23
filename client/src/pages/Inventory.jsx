@@ -109,26 +109,6 @@ export default function Inventory({
   const [itemDriveId, setItemDriveId] = useState(() => driveService.getDefaultTargetDrive());
   const [tallySections, setTallySections] = useState([]);
   const [invBatchLines, setInvBatchLines] = useState(() => [createEmptyBatchLine({ width: '4', thickness: '18', thicknessUnit: 'mm', length: '8', peace: '1', stock: '0' })]);
-  const [extraLines, setExtraLines] = useState([]);
-
-  const handleAddInvLine = () => {
-    setExtraLines(prev => [
-      ...prev,
-      {
-        id: `inv-line-${Date.now()}-${prev.length}`,
-        sku: '',
-        name: name || '',
-        length: length || '',
-        width: width || '',
-        thickness: thickness || '',
-        thicknessUnit: thicknessUnit || 'mm',
-        peace: '1',
-        initialStock: '0'
-      }
-    ]);
-  };
-  const handleRemoveInvLine = (idx) => setExtraLines(prev => prev.filter((_, i) => i !== idx));
-  const handleChangeInvLine = (idx, key, val) => setExtraLines(prev => prev.map((r, i) => (i === idx ? { ...r, [key]: val } : r)));
 
   const openEditModal = (item) => {
     setEditingItem(item);
@@ -193,7 +173,7 @@ export default function Inventory({
     return { totalIn, totalOut };
   };
 
-  const handleCreateSubmit = (e) => {
+  const handleCreateSubmit = async (e) => {
     e.preventDefault();
     const validLines = invBatchLines.filter((l) => (l.name || '').trim());
     if (validLines.length === 0) {
@@ -205,7 +185,8 @@ export default function Inventory({
     const isPlyCat = isPlywoodItem({ category: finalCat, name: validLines[0].name, unit });
     woodCategoryService.ensureCategoryExists(finalCat, isPlyCat ? 'plywood' : 'wood');
 
-    validLines.forEach((line, idx) => {
+    for (let idx = 0; idx < validLines.length; idx += 1) {
+      const line = validLines[idx];
       const m = computeLineMetrics(line, isPlyCat);
       const lSku = (line.sku || '').trim() || `SWS-${Math.floor(1000 + Math.random() * 9000)}-${idx + 1}`;
       let pCount = m.pcs;
@@ -219,7 +200,7 @@ export default function Inventory({
         ? (parseFloat(line.stock) || 0)
         : pCount;
 
-      onAddItem({
+      await onAddItem({
         sku: lSku,
         name: line.name.trim(),
         firm_id: firm?.id || 'shashwat_woods',
@@ -242,13 +223,12 @@ export default function Inventory({
         tally_sections: idx === 0 ? tallySections : [],
         tally_date: '21/11/2026'
       });
-    });
+    }
 
     setCustomCategoryMode(false);
     setShowAddModal(false);
     setTallySections([]);
     setInvBatchLines([createEmptyBatchLine({ width: '4', thickness: '18', thicknessUnit: 'mm', length: '8', peace: '1', stock: '0' })]);
-    setExtraLines([]);
   };
 
   const handleEditSubmit = (e) => {
